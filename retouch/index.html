@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>사진 보정실</title>
+<meta name="claude:search" content="사진 보정실은 브라우저에서 바로 쓰는 인물 사진 보정 도구입니다. 사진을 열면 얼굴을 찾아 피부, 얼굴형, 눈, 치아, 메이크업을 사람마다 따로 또는 한꺼번에 다듬고, 색상 조절, 필터, 자르기, 모양 밀기, 지우기, 배경 흐림까지 한 뒤 JPG나 PNG로 저장합니다. 어두운 작업 화면에 사진, 조절 패널, 도구 줄이 나란히 놓여 있습니다. 포토 에디터, 얼굴 보정, 뷰티 리터칭 앱으로도 부를 수 있습니다.">
+<meta name="description" content="얼굴을 찾아 피부·얼굴형·눈·치아를 다듬고 색상·필터·자르기까지 하는 사진 보정 도구. 사진은 기기 밖으로 나가지 않습니다.">
+<meta name="robots" content="noindex">
+<meta name="google" content="notranslate">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app" data-tool="portrait" data-doc="0">
+
+  <header class="bar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19z" fill="currentColor"/></svg>
+      <h1>사진 보정실</h1>
+    </div>
+    <div class="bar-actions">
+      <button type="button" class="btn" id="btnOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h3.6l1.6 2h7.8A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/></svg><span>사진 열기</span></button>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn icon needs-doc" id="btnUndo" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button type="button" class="btn icon needs-doc" id="btnRedo" aria-label="다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l4.5 4.5L15 16"/><path d="M19 11.5h-9a5 5 0 0 0 0 10h3"/></svg></button>
+      <button type="button" class="btn needs-doc" id="btnCompare" title="누르고 있는 동안 원본을 보여줍니다" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 3v18"/></svg><span>원본 보기</span></button>
+      <button type="button" class="btn needs-doc" id="btnReset" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M5 5v4h4"/></svg><span>초기화</span></button>
+      <button type="button" class="btn primary needs-doc" id="btnSave" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg><span>저장</span></button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="overlay" aria-label="사진 작업 영역"></canvas>
+
+    <div class="empty" id="empty">
+      <div class="empty-card">
+        <p class="empty-kicker">인물 사진 보정</p>
+        <h2>사진을 열어 보정을 시작하세요</h2>
+        <p class="empty-lead">얼굴을 자동으로 찾아 한 사람씩, 또는 모두 한꺼번에 다듬습니다. 단체 사진도 됩니다.</p>
+        <button type="button" class="btn primary big" id="btnOpen2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>사진 고르기</span></button>
+        <p class="empty-drop">또는 여기로 끌어다 놓기 · 붙여넣기(Ctrl+V)</p>
+        <ul class="empty-list">
+          <li><b>인물</b>피부 · 얼굴형 · 눈 · 치아 · 메이크업 · 체형</li>
+          <li><b>사진</b>색상 · 필터 · 자르기 · 선명도 · 배경 흐림</li>
+          <li><b>붓</b>모양 밀기 · 잡티와 물건 지우기</li>
+        </ul>
+        <p class="empty-note">사진은 이 기기 안에서만 처리되고 어디로도 전송되지 않습니다.</p>
+      </div>
+    </div>
+
+    <div class="chips" id="chips">
+      <div class="seg facebar" id="facebar" role="group" aria-label="보정할 얼굴" hidden>
+        <button type="button" data-mode="one" aria-pressed="false">개별</button>
+        <button type="button" data-mode="all" aria-pressed="true">전체</button>
+        <span class="facebar-count" id="faceCount"></span>
+      </div>
+      <div class="status" id="status" role="status" hidden></div>
+    </div>
+    <div class="zoom" id="zoom" hidden>
+      <button type="button" id="zoomOut" aria-label="축소">−</button>
+      <button type="button" id="zoomFit" title="화면에 맞추기">맞춤</button>
+      <button type="button" id="zoomIn" aria-label="확대">+</button>
+    </div>
+    <div class="compare-tag" id="compareTag" hidden>원본</div>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="조절"></aside>
+  <nav class="rail" id="rail" aria-label="도구"></nav>
+
+  <div class="sheet-back" id="saveSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+      <h2 id="saveTitle">사진 저장</h2>
+      <div class="sheet-row">
+        <span class="sheet-label" id="lblFmt">형식</span>
+        <div class="seg" role="group" aria-labelledby="lblFmt" id="saveFmt">
+          <button type="button" data-v="jpg" aria-pressed="true">JPG</button>
+          <button type="button" data-v="png" aria-pressed="false">PNG</button>
+        </div>
+      </div>
+      <div class="sheet-row">
+        <span class="sheet-label" id="lblSize">크기</span>
+        <div class="seg" role="group" aria-labelledby="lblSize" id="saveSize">
+          <button type="button" data-v="0" aria-pressed="true">원본</button>
+          <button type="button" data-v="2048" aria-pressed="false">2048</button>
+          <button type="button" data-v="1080" aria-pressed="false">1080</button>
+        </div>
+      </div>
+      <p class="sheet-info" id="saveInfo"></p>
+      <div class="sheet-result" id="saveResult" hidden>
+        <img id="saveImg" alt="보정한 사진">
+        <p>사진을 길게 누르거나 마우스 오른쪽 버튼으로 저장하세요.</p>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn" id="saveCancel">닫기</button>
+        <button type="button" class="btn" id="saveShare" hidden>공유</button>
+        <button type="button" class="btn primary" id="saveGo">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file" accept="image/*" hidden>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
