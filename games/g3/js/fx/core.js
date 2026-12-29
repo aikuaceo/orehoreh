@@ -63,7 +63,7 @@ mat2 rot2(float a){ float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 #define HIDE gl_Position=vec4(0.,0.,2.,1.); return
 `;
 export const FRAG = /* glsl */`
-uniform float uTime; uniform sampler2D uAtlas,uNoise,uRamp,uBrush,uFlame,uInk,uCrack,uFrost,uMarks; uniform float uBright; uniform vec3 uStage;   // uStage: 무대 빛(낮=1). 먼지·연기·바위처럼 스스로 빛나지 않는 것에 곱한다
+uniform float uTime; uniform sampler2D uAtlas,uNoise,uRamp,uBrush,uFlame,uInk,uCrack,uFrost,uMarks; uniform float uBright; uniform vec3 uStage,uSoil; uniform vec4 uSee;   // uStage: 무대 빛(낮=1). 먼지·연기·바위처럼 스스로 빛나지 않는 것에 곱한다
 vec3 ramp(float u,float row){ return texture2D(uRamp,vec2(clamp(u,0.,1.)*.984+.008,(row+.5)/${NROW}.)).rgb; }
 float h11(float n){ return fract(sin(n*127.1+3.7)*43758.5453); }
 float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -79,8 +79,17 @@ vec3 flip(sampler2D t,vec2 uv,float f,float loop,float wrap){
 float st(float e,float x){ float w=fwidth(x)*.75+1e-4; return smoothstep(e-w,e+w,x); }        // 화면 화소에 맞춘 딱딱한 경계
 // 만화 불 색: 뜨거움 h 를 다섯 단으로 끊는다(테두리·붉음·주황·노랑·흰빛)
 vec3 fireTone(float h,float row){ vec3 c=ramp(.95,row)*.55; c=mix(c,ramp(.70,row),st(.20,h)); c=mix(c,ramp(.42,row),st(.36,h)); c=mix(c,ramp(.20,row),st(.58,h)); return mix(c,ramp(.04,row),st(.82,h)); }
+// 주인공을 덮는 조각은 주인공 둘레(가로 0.75m, 세로 1.1m)에서 옅어진다: 효과가 아무리 커도 주인공은 보인다. 땅 자국은 빼고(NOSEE), 발 획은 덜(GAPMIN)
+#ifndef GAPMIN
+#define GAPMIN .20
+#endif
+#ifdef NOSEE
+#define heroGap() 1.
+#else
+float heroGap(){ if(uSee.z<=0.||1./gl_FragCoord.w>uSee.w*1.03) return 1.; vec2 q=(gl_FragCoord.xy-uSee.xy)/(uSee.z*.56); q.y*=.68; return mix(GAPMIN,1.,smoothstep(.62,1.25,length(q))); }
+#endif
 // 곱해진 알파로 내보낸다. solid=1 이면 덮어 칠하기, 0 이면 더하기
-void put(vec3 c,float a,float solid){ if(a<.004) discard; gl_FragColor=vec4(c*a,a*solid);
+void put(vec3 c,float a,float solid){ a*=heroGap(); if(a<.004) discard; gl_FragColor=vec4(c*a,a*solid);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -89,7 +98,7 @@ void put(vec3 c,float a,float solid){ if(a<.004) discard; gl_FragColor=vec4(c*a,
 export function createCore(THREE, { quality = 'high' } = {}) {
   const U = {
     uTime: { value: 0 }, uGroundTex: { value: null }, uGroundBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uGroundOn: { value: 0 },
-    uAtlas: { value: null }, uNoise: { value: null }, uBrush: { value: null }, uFlame: { value: null }, uInk: { value: null }, uCrack: { value: null }, uFrost: { value: null }, uMarks: { value: null }, uSword: { value: null }, uStage: { value: new THREE.Vector3(1, 1, 1) }, uRamp: { value: bakeRamps(THREE) }, uBright: { value: 1 },
+    uAtlas: { value: null }, uNoise: { value: null }, uBrush: { value: null }, uFlame: { value: null }, uInk: { value: null }, uCrack: { value: null }, uFrost: { value: null }, uMarks: { value: null }, uSword: { value: null }, uStage: { value: new THREE.Vector3(1, 1, 1) }, uRamp: { value: bakeRamps(THREE) }, uBright: { value: 1 }, uSoil: { value: new THREE.Color('#2a211c') }, uSee: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   const core = { THREE, U, quality, low: quality === 'low', pools: [], time: 0, meshes: [], group: new THREE.Group(), rnd: Math.random };
   core.group.name = 'fx';
@@ -100,7 +109,7 @@ export function createCore(THREE, { quality = 'high' } = {}) {
     uniforms: { ...U, ...(o.uniforms || {}) }, vertexShader: VERT + vert, fragmentShader: FRAG + frag,
     transparent: o.opaque ? false : true, depthWrite: !!o.opaque, depthTest: o.depthTest !== false, side: o.side ?? THREE.DoubleSide,
     ...(o.opaque ? {} : { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }),
-    ...(o.extra || {}),
+    ...(o.see === false ? { defines: { NOSEE: 1 } } : o.gap ? { defines: { GAPMIN: o.gap.toFixed(2) } } : {}), ...(o.extra || {}),
   });
 
   // 오려낸 재질(불길): 깊이를 적어 병사와 앞뒤가 맞고, 여러 겹이어도 덧칠이 적다. 셰이더에서 cut(색, 알파) 로 끝낸다

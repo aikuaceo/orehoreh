@@ -25,7 +25,7 @@ export async function open(app, p) {
   hud = createHud({app, b, battle: B, info, onPause: menu, onLog: log}); el.append(hud.el); hud.show(false); hud.autoLeaders(!!save.cfg.autoSkill);
   b.on('end', e => { if (ended) return; ended = true; finish(e); });
   // 우리 자리로 포탄이 오면 붉은 동그라미가 먼저 뜬다. 처음 한 번만 무슨 뜻인지 말해 준다
-  b.on('cue', e => { const k = 'timed_' + e.mode; if (e.id !== 'timed' || save.d.seen[k] || app.auto || over) return; save.d.seen[k] = 1; save.save(); hud?.radio(id === 'strait' ? '너울' : crew ? '무전' : '마루', '때를 잘 맞췄습니다. 잠시 ' + (e.mode === 'defend' ? '더 단단히 버팁니다.' : '더 세게 몰아칩니다.')); });
+  b.on('cue', e => { const k = 'timed_' + e.mode; if (e.id !== 'timed' || save.d.seen[k] || app.auto || over) return; save.d.seen[k] = 1; save.save(); hud?.radio(id === 'strait' ? '너울' : crew ? '무전' : '마루', '제때였습니다. 잠시 ' + (e.mode === 'defend' ? '더 단단히 버팁니다.' : '더 세게 몰아칩니다.') + ' 지휘관 기술도 빨리 찹니다.'); });
   b.on('cue', e => { if (e.id !== 'shell' || save.d.seen.shell || app.auto || over) return; save.d.seen.shell = 1; save.save(); if (!guide?.aside(e)) hud?.radio(id === 'strait' ? '너울' : crew ? '무전' : '마루', `붉은 동그라미는 포탄이 떨어질 자리입니다. 그 소대를 비켜 ${crew && id !== 'strait' ? '세우십시오' : '세우십쇼'}.`); });
   b.on('dialog', async e => { pause(true, 1); await say(e.lines); e.resume?.(); pause(false); });
   const story = async () => (await import('../data/story.js')).STORY?.[id] || st0.story || null;

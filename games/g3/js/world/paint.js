@@ -162,6 +162,7 @@ export function makePaint(THREE, {quality='high'}={}){
       vec3 shadeC=col*uShade; vec3 sunC=col*uSunCol;
       vec3 alb=col; col=mix(shadeC,sunC,lit_)+col*uSkyCol*.16;
       col*=mix(vec3(1.),vec3(.40,.33,.52),smoothstep(.02,.95,sp.a+(b.r-.5)*.22*step(.03,sp.a)));
+      { /* 주인공 발밑: 부드러운 어두운 고리와 그 바깥의 옅은 밝은 테. 어느 땅에서도 선 자리가 읽힌다 */ float hl=length((vW.xz-uFocus2.xy))+(c.r-.5)*.10; float in_=smoothstep(1.05,.10,hl),rg=smoothstep(.26,.0,abs(hl-.98)),out_=smoothstep(2.5,1.25,hl)*smoothstep(1.02,1.3,hl); col*=mix(vec3(1.),vec3(.42,.38,.52),uFocus2.z*clamp(in_*.55+rg*.62,0.,.80)); col*=1.+uFocus2.z*out_*.16; }
       col+=fxLight(alb,n,vW);
       col=fogMix(col,vW); gl_FragColor=vec4(col,1.); ${OUT}
     }`}));

@@ -19,11 +19,11 @@
 .stop .sp{flex:1}
 .slb{display:flex;align-items:baseline;gap:8u;text-shadow:0 1u 3u rgba(0,0,0,.8)}
 .slb b{font:400 16t/1 var(--ft)}.slb span{font:400 12t/1 var(--fb);color:#efe3cb}
-.stb{pointer-events:auto;height:40u;padding:0 10u;display:flex;align-items:center;gap:5u;font-family:var(--fb);font-size:12.5t;color:#f3e9d4;text-shadow:0 1u 3u rgba(0,0,0,.85)}
+.stb{pointer-events:auto;height:44u;min-width:44u;padding:0 10u;display:flex;align-items:center;gap:5u;font-family:var(--fb);font-size:12.5t;color:#f3e9d4;text-shadow:0 1u 3u rgba(0,0,0,.85)}
 .stb .ic{font-size:15u}
 .stb.on{color:#ffb59f}.stb.on .ic{animation:spin 2.4s linear infinite}
 .stb.sk{position:relative;isolation:isolate;margin-left:4u;padding:0 14u}
-.stb.sk::before{content:'';position:absolute;inset:6u 0;z-index:-1;background:rgba(20,16,12,.66);-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat}
+.stb.sk::before{content:'';position:absolute;inset:8u 0;z-index:-1;background:rgba(20,16,12,.66);-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat}
 @keyframes spin{0%,100%{transform:none}50%{transform:translateX(3u)}}
 
 .sbu{position:absolute;bottom:58u;width:292u;height:290u;pointer-events:none;opacity:0;transition:opacity .28s,transform .34s cubic-bezier(.2,.8,.3,1),filter .28s}
@@ -106,3 +106,41 @@
 .ld-bar{height:9u;width:250u;margin:14u 0 8u;position:relative;background:rgba(244,234,214,.22);-webkit-mask:url(../assets/ui/line_a.webp) left/100% 100% no-repeat;mask:url(../assets/ui/line_a.webp) left/100% 100% no-repeat}
 .ld-bar i{position:absolute;inset:0;background:var(--redl);transform-origin:left;transform:scaleX(0);transition:transform .3s}
 .ld-tip{position:absolute;z-index:2;left:44u;right:44u;bottom:18u;display:flex;align-items:center;gap:9u;font:400 13t/1.5 var(--fb);color:#e9dec8}
+
+/* 여는 장면: '시작'에서 첫 싸움까지 (ui/opening.js) */
+.opn{position:absolute;inset:0;overflow:hidden;background:#0e0c0a;pointer-events:auto;color:#f8efdc}
+.op-ps,.op-p,.op-b,.op-d,.op-ms,.op-t{position:absolute;inset:0}
+.op-p{overflow:hidden;animation:fade .5s both}.op-p.same{animation-duration:.14s}
+.op-b{background:#0e0c0a center/cover no-repeat;transform-origin:var(--ox) var(--oy);animation:opz var(--T) cubic-bezier(.25,.1,.5,1) both}
+@keyframes opz{from{transform:scale(var(--z0))}to{transform:scale(var(--z1))}}
+.op-d{background:linear-gradient(90deg,rgba(9,11,17,.2),rgba(9,10,14,.82) 62%)}
+.op-v{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(12,9,7,.62),rgba(12,9,7,0) 30%),linear-gradient(0deg,rgba(12,9,7,.92),rgba(12,9,7,.66) 24%,rgba(12,9,7,0) 52%)}
+.op-f{position:absolute;top:40%;width:44u;height:44u;margin:-22u 0 0 -22u;border-radius:50%;background:radial-gradient(circle,rgba(255,238,200,.98),rgba(255,150,70,.55) 28%,rgba(255,110,40,0) 68%);opacity:0;animation:opf 2.1s .3s infinite}.op-f.b{animation-delay:1.08s}
+@keyframes opf{0%,14%,100%{opacity:0;transform:scale(.5)}2.5%{opacity:1;transform:scale(2.7)}7%{opacity:.45;transform:scale(3.4)}}
+.nf .op-f{animation:none;opacity:.35}
+.op-m{position:absolute;bottom:19%;width:47u;height:78u;margin-left:-23u;fill:#0a0a0c;filter:drop-shadow(0 0 1.2u rgba(255,184,120,.55));animation:opm .85s cubic-bezier(.2,.7,.3,1) both;transform-origin:50% 100%}
+@keyframes opm{from{opacity:0;transform:translateY(34u) scale(calc(var(--f)*var(--s)),var(--s))}45%{opacity:1}to{opacity:1;transform:translateY(0) scale(calc(var(--f)*var(--s)),var(--s))}}
+.op-t{pointer-events:none}
+.op-c{position:absolute;left:calc(26u + var(--sl));top:20u;font:400 34t/1.1 var(--fw);letter-spacing:.03em;text-shadow:0 1u 5u rgba(0,0,0,.75);animation:fade .5s .1s both}
+.op-c i{display:block;height:5u;margin-top:3u;background:var(--redl);-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;transform-origin:left;animation:opl .55s .25s cubic-bezier(.3,.8,.3,1) both}
+@keyframes opl{from{transform:scaleX(0)}}
+.op-x{position:absolute;left:8%;right:8%;bottom:42u;text-align:center;text-shadow:0 1u 4u rgba(0,0,0,.9)}
+.op-x p{font:400 21t/1.62 var(--fb);text-wrap:balance;word-break:keep-all}
+.op-x p span{display:inline-block;animation:opw .42s both}
+@keyframes opw{from{opacity:0;transform:translateY(5u);filter:blur(2u)}}
+.op-x.vo{text-align:left;bottom:64u}.op-x.vo.r{left:calc(7% + var(--sl));right:44%}.op-x.vo.l{left:47%;right:calc(5% + var(--sr))}
+.op-x.vo p{font:400 27t/1.42 var(--ft)}
+.op-x .nm{display:inline-grid;place-items:center;height:28u;padding:0 18u;margin:0 0 7u -4u;isolation:isolate;position:relative;font:400 17t/1 var(--ft);letter-spacing:.05em;text-shadow:none;animation:fade .3s both}
+.op-x .nm::before{content:'';position:absolute;inset:0;z-index:-1;background:#1b1612;-webkit-mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat}.op-x.l .nm::before{background:var(--red)}
+.op-w{position:absolute;bottom:-16u;width:346u;height:346u;animation:opi .5s cubic-bezier(.2,.8,.3,1) both}.op-w.r{right:calc(4% + var(--sr));--k:40u}.op-w.l{left:calc(3% + var(--sl));--k:-40u}
+.op-w i{position:absolute;inset:0;background:center bottom/contain no-repeat;filter:drop-shadow(0 0 1.2u rgba(247,238,220,.9)) drop-shadow(0 0 12u rgba(0,0,0,.6))}.op-w.flip i{transform:scaleX(-1)}
+.op-w.shout{width:420u;height:420u;bottom:-34u;animation:ops .32s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes opi{from{opacity:0;transform:translateX(var(--k))}}
+@keyframes ops{from{opacity:.2;transform:scale(1.22)}}
+.op-big{position:absolute;left:48%;right:3%;top:50%;transform:translateY(-50%)}
+.op-big b{display:block;font:400 56t/1.16 var(--fw);letter-spacing:.02em;white-space:nowrap;text-shadow:0 2u 8u rgba(0,0,0,.7);-webkit-mask:linear-gradient(97deg,#000 0,#000 40%,transparent 60%) 100% 0/260% 100% no-repeat;mask:linear-gradient(97deg,#000 0,#000 40%,transparent 60%) 100% 0/260% 100% no-repeat;animation:write .62s cubic-bezier(.4,.1,.4,1) both}
+.op-big b+b{color:#ffd9b8}
+.opn.shk .op-ps{animation:shk .5s}
+.op-n{position:absolute;left:50%;bottom:15u;transform:translateX(-50%);display:flex;gap:7u;pointer-events:none}
+.op-n i{width:30u;height:2.6u;background:rgba(248,239,220,.26)}.op-n u{display:block;height:100%;background:#f3e3c4;transform-origin:left;transform:scaleX(0)}.op-n .d u{transform:none}.op-n .on u{animation:opn linear both}
+@keyframes opn{from{transform:scaleX(0)}to{transform:none}}

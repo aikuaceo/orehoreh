@@ -22,8 +22,9 @@ def west(nat='us'):
     cottonband(b, 'bando', N['WEB'], off=.016); cottonband(b, 'bando2', N['WEB'], sg=-1, off=.024); share(b, 'bando2', 'bando'); bottle(b, 'can', '#858a5e', -112); hipbag(b, 'bag', N['WEB']); fieldpack(b, 'pack', '#969564', N['T2'], tool=True); neckcloth(b, 'scarf', N['SC']); bluearm(b, 'arm', 'slv', '#3f78c9'); coatroll(b, 'roll', N['T2'])
     gar(b, 'm1'); blade(b, 'bayo', .66, .98); carb(b, 'carb'); autor(b, 'bar')
     # winter
-    parka(b, 'park', N['PK']); mitts(b, 'mit', '#59664a'); cartbelt(b, 'beltw', N['WEB']); share(b, 'beltw', 'belt'); cottonband(b, 'bandow', N['WEB'], off=.014); share(b, 'bandow', 'bando'); neckcloth(b, 'scarfw', N['SC'], .098, .050); share(b, 'scarfw', 'scarf')
-    greatcoat(b, 'gc', N['GC']); cartbelt(b, 'beltg', N['WEB']); share(b, 'beltg', 'belt'); cottonband(b, 'bandog', N['WEB'], off=.014); share(b, 'bandog', 'bando'); neckcloth(b, 'scarfg', N['SC'], .088, .048); share(b, 'scarfg', 'scarf')
+    parka(b, 'park', N['PK']); mitts(b, 'mit', '#59664a'); cartbelt(b, 'beltw', N['WEB']); share(b, 'beltw', 'belt'); cottonband(b, 'bandow', N['WEB'], off=.026); share(b, 'bandow', 'bando'); neckcloth(b, 'scarfw', N['SC'], .098, .050); share(b, 'scarfw', 'scarf')
+    greatcoat(b, 'gc', N['GC']); cartbelt(b, 'beltg', N['WEB']); share(b, 'beltg', 'belt'); cottonband(b, 'bandog', N['WEB'], off=.024); share(b, 'bandog', 'bando'); neckcloth(b, 'scarfg', N['SC'], .088, .048); share(b, 'scarfg', 'scarf')
+    b.lay = LAY_OURS
     man_ = 'head top slv legs belt rh '; roll_ = 'head top slr legs belt rh '; R = lambda *k: {x: RIG[x] for x in k}; W_ = 'head park legs boot beltw mit '; RW = lambda *k: {**dict(hel='hel', flap='flap', pile='pile pileu', piled='pile piled', scarf='scarfw', bando='bandow', can='can', m1='m1', carb='carb', bayo='bayo'), **dict(k)}      # the padded coat is heavy: no pack, no automatic rifle
     WV = [['hel', 'flap', 'scarf', 'm1', 'bayo'], ['pile', 'bando', 'm1', 'can'], ['hel', 'flap', 'carb', 'scarf'], ['piled', 'scarf', 'm1', 'bayo'], ['hel', 'm1', 'can', 'flap', 'bando'], ['piled', 'bando', 'carb', 'scarf']]
     T = dict(

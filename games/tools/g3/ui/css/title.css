@@ -30,16 +30,16 @@
 .tl-fig .hill{opacity:0}
 
 /* 처음 길잡이 */
-.guide{position:absolute;inset:0;z-index:30;pointer-events:auto;transition:opacity .25s;animation:fade .3s}
-.guide.out{opacity:0;pointer-events:none}
-.g-ring{position:absolute;border-radius:16u;box-shadow:0 0 0 1000u rgba(12,9,7,.46);transition:all .3s cubic-bezier(.3,.8,.3,1)}
-.g-ring::after{content:'';position:absolute;inset:-3u;border:2.4u solid #f4e8cf;border-radius:19u 15u 20u 14u;opacity:.9;animation:gr 1.2s ease-in-out infinite alternate}
-@keyframes gr{to{inset:-6u;opacity:.45}}
-.g-box{position:absolute;width:256u;padding:11u 16u 9u;color:var(--ink);background:#f1e8d5;border-radius:3u;box-shadow:0 3u 10u rgba(0,0,0,.45);animation:rise .25s}
-.g-box::before{content:'';position:absolute;inset:-7u;z-index:-1;background:none;border:14u solid;border-image:url(../assets/ui/sheet.webp) 60 fill/18u/0 stretch}
-.g-box{background:none;box-shadow:none;isolation:isolate;z-index:1}
-.g-box small{font:700 10t/1 var(--fn);color:var(--red)}
-.g-box b{display:block;font:400 16.5t/1.25 var(--ft);margin:3u 0 3u}
-.g-box p{font:400 12.5t/1.5 var(--fb);color:#33291f;word-break:keep-all}
-.g-b{display:flex;justify-content:space-between;align-items:center;margin:3u -4u -2u -6u}.g-b .b1{min-width:78u;min-height:34u;font-size:14t}
-.g-skip{height:40u;padding:0 8u;font:400 12t/1 var(--fb);color:var(--mut)}
+.guide{position:absolute;inset:0;z-index:12;pointer-events:none;transition:opacity .25s}
+.guide.out{opacity:0}.guide.out *{pointer-events:none!important}
+.g-ring{position:absolute;pointer-events:none;border:2.4u solid #f6ead0;border-radius:19u 15u 20u 14u;filter:drop-shadow(0 0 1.4u rgba(20,12,6,.9)) drop-shadow(0 0 6u rgba(255,206,130,.7));animation:gr 1s ease-in-out infinite alternate}
+@keyframes gr{to{transform:scale(1.035);opacity:.72}}
+/* 끄는 손가락 흉내: 둥근 자리에서 점 하나가 오른쪽 위로 끌려 간다 */
+.g-hand{position:absolute;width:78u;height:78u;margin-left:-39u;pointer-events:none;background:url(../assets/ui/ring.webp) center/100% 100% no-repeat;filter:invert(1) sepia(.3) drop-shadow(0 0 1.4u rgba(0,0,0,.7));opacity:.92}
+.g-hand i{position:absolute;left:50%;top:50%;width:32u;height:32u;margin:-16u;background:#17130f;-webkit-mask:url(../assets/ui/dot_c.webp) center/100% 100% no-repeat;mask:url(../assets/ui/dot_c.webp) center/100% 100% no-repeat;animation:gh 1.7s cubic-bezier(.4,0,.3,1) infinite}
+@keyframes gh{0%,12%{transform:none;opacity:0}22%{opacity:1}62%,80%{transform:translate(27u,-19u);opacity:1}94%,100%{transform:translate(27u,-19u);opacity:0}}
+.g-slip{position:absolute;pointer-events:auto!important;display:flex;align-items:center;gap:10u;min-height:54u;padding:8u 14u 9u 17u;text-align:left;color:var(--ink);isolation:isolate}
+.g-slip::before{content:'';position:absolute;inset:0;z-index:-1;background:#f5ecd8;-webkit-mask:url(../assets/ui/pane_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/pane_b.webp) center/100% 100% no-repeat;transition:background .15s}
+.g-slip.in{animation:rise .3s both}.g-slip.ok::before{background:#ffe2ae}
+.g-i{flex:1;min-width:0}.g-i b{display:block;font:400 15.5t/1.25 var(--ft)}.g-p{display:block;margin-top:2u;font:400 12t/1.42 var(--fb);color:#33291f;word-break:keep-all}
+.g-nx{flex:none;font:400 13t/1 var(--ft);color:var(--red);padding:6u 0 6u 11u;border-left:1u solid rgba(60,45,30,.28)}

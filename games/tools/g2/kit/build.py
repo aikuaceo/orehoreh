@@ -91,6 +91,13 @@ def clean(d):
     d['n'] = d['n'] / np.linalg.norm(d['n'], axis=1, keepdims=True); u = np.zeros(len(d['v']), bool); u[d['tri']] = 1
     if not u.all(): m = np.cumsum(u) - 1; d['tri'] = m[d['tri']]; [d.__setitem__(x, np.asarray(d[x])[u]) for x in ('v', 'n', 'uv', 'r', 'c') + (('W',) if d.get('W') is not None else ())]
     assert np.isfinite(d['v']).all() and np.isfinite(d['n']).all(); return d
+def unflip(d):
+    """법선 셋이 모두 면의 반대쪽을 보는 작은 세모(먼 머리의 귀·입가)의 점은 둘레 면에서 법선을 다시 낸다"""
+    for _ in range(3):
+        t = d['tri']; fn = np.cross(d['v'][t[:, 1]] - d['v'][t[:, 0]], d['v'][t[:, 2]] - d['v'][t[:, 0]]); bad = ((fn[:, None] * d['n'][t]).sum(2) < 0).all(1)
+        if not bad.any(): break
+        g = np.zeros_like(d['v']); [np.add.at(g, t[:, i], fn) for i in range(3)]; k = np.unique(t[bad]); f1 = np.zeros_like(g); [np.add.at(f1, t[bad][:, i], fn[bad]) for i in range(3)]; u = lambda x: x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12); d['n'][k] = u(u(g[k]) + (1 + _) * u(f1[k]))
+    return d
 def main():
     out = arg('--out', OUT); os.makedirs(out, exist_ok=True); os.makedirs(CACHE, exist_ok=True); L, rows = atlas.layout(); idx = dict(v=2, size=atlas.SIZE, bones=NAMES, parent=[int(x) for x in PARENT], parts={}, weapons={}, packs={}, need_y=rows); packs = {}; todo = []
     def blob(p): return packs.setdefault(p, Blob(dict(m={})))
@@ -101,9 +108,9 @@ def main():
         for lvn in ('near', 'mid', 'far'):
             h = heads.mesh(n, lvn); d = dict(v=h['v'], n=h['n'], uv=h['uvl'], r=np.array([h['r']] * len(h['v'])), c=np.ones((len(h['v']), 3)), W=h['W'], tri=h['tri']); ey = heads.eyes(n, lvn)
             if ey is not None: e = finish(ey); k = len(d['v']); d = {x: np.concatenate([d[x], e[x]]) for x in ('v', 'n', 'uv', 'r', 'c', 'W')} | dict(tri=np.r_[d['tri'], e['tri'] + k])
-            o.append(clean(d))
+            o.append(unflip(clean(d)))
         return o
-    HS = Src('heads.py', ()); hk = lambda f: HS.key(*HS.d[f], skip=('HEAD', 'face', 'get') if f != 'face' else ('HEAD',)); hh = sha(hk('mesh'), hk('eyes'), hk('get') if 'get' in HS.d else '')
+    HS = Src('heads.py', ()); hk = lambda f: HS.key(*HS.d[f], skip=('HEAD', 'face', 'get') if f != 'face' else ('HEAD',)); hh = sha('unflip1', hk('mesh'), hk('eyes'), hk('get') if 'get' in HS.d else '')
     for n in heads.HEAD:
         e = heads.HEAD[n]; items.append(('head_' + n, 'parts', e.get('pack', 'core'), dict(kind='head', bone='head', skin=1, **({'skel': e['skel']} if e.get('skel') else {})), sha(hh, {k: v for k, v in e.items() if k in ('base', 'f', 'macro', 'must', 'old', 'skel', 'hair', 'eyes', 'close', 'grow', 'iris')}), lambda n=n: head(n)))
     def gear_(n, p):
@@ -127,7 +134,7 @@ def main():
         if time.time() - t > .6: print('  ', n, round(time.time() - t, 1), flush=True)
         if n.startswith('head_'): info = {**info, 'fit': hatfit(n[5:])}
         pack = PACK.get(n, pack); B = blob(pack); B.h['m'][('w_' if kind == 'weapons' else '') + n] = [put(B, d, L) for d in ls]; idx[kind][n] = dict(pack=pack, tris=[len(d['tri']) for d in ls], **info)
-    if STALE: globals()['BUDGET'] = time.time() - T0 + 7
+    if STALE: globals()['BUDGET'] = time.time() - T0 + float(arg('--paint', '7'))
     im = images(L)
     if STALE and im is not None: print('이번에 빠진 것', todo); todo = []
     if todo or im is None: print('남음', len(todo), todo[:12], '그림 남음' if im is None else '', round(time.time() - T0, 1), '초'); sys.exit(3)
@@ -145,7 +152,7 @@ def images(L):
     from PIL import Image; S = atlas.SIZE; e = atlas.PAD; A_, Hs = Src('atlas.py', ('region', 'strip')), Src('heads.py', ()); names = list(L); f_of = {}
     def key(n):
         if n in A_.items: return sha(A_.key(*A_.items[n]), A_.key(*A_.d['paint'], skip=('REG', 'PAINT')))
-        h = n[5:] if n.startswith('head_') else None; return sha(Hs.key(*Hs.d['face'], skip=('HEAD',)) if h else Hs.key(*Hs.d.get('eye_', Hs.d['eyes']), skip=('HEAD',)), heads.HEAD.get(h, n), A_.key(*A_.d['paint'], skip=('REG', 'PAINT')))
+        h = n[5:] if n.startswith('head_') else None; return sha(Hs.key(*Hs.d['face'], skip=('HEAD',)) if h else Hs.key(*Hs.d.get('eye_', Hs.d['eyes']), skip=('HEAD',)), heads.HEAD.get(h, n), A_.key(*A_.d['paint'], skip=('REG', 'PAINT')), *([open(p, 'rb').read()] if h and os.path.exists(p := f'{HERE}/faces/{h}.png') else []))      # 구운 얼굴 그림(facebake.py)이 새로 생기면 다시 그린다
     miss = 0
     for n in names:
         x, y, w, h = L[n]; f = f_of[n] = f'{CACHE}/{n}_{key(n)}_{w}x{h}.npz'

@@ -2,7 +2,7 @@
 //   신호: sabang{kind,on,n,open} · sabangStrike · shout{text,big,x,y,z} · sasin{i,word} (fx/skills_muin/play.js). 신호가 없으면 skill 만 보고 스스로 센다.
 import {h,u,tap} from './dom.js'; import {KIT} from '../data/kit.js'; import {SKILLS} from '../data/skills.js'; import {SPIRITS,SABANG} from '../data/skills_muin.js'; import {putBust} from './art.js'; import {app,sfx} from './app.js';
 export const muin=KIT.id==='muin', shoutMood=muin?'shout':undefined;
-if(muin&&typeof document!=='undefined'){ document.documentElement.classList.add('muin'); document.title='무명 — 늙은 광복군이 1950년에 다시 일어섰습니다' }
+if(muin&&typeof document!=='undefined'){ document.documentElement.classList.add('muin'); document.title='무명: 1950년, 이름 없이 다시 일어선 사람' }
 const COL={dragon:'#3fe0c0',tiger:'#a9dcff',bird:'#ff7434',turtle:'#6f98ff'}, NM={dragon:'청룡',tiger:'백호',bird:'주작',turtle:'현무'};
 // 등 뒤에서 본 자리: 좌청룡 우백호 전주작 후현무
 const AT={dragon:180,tiger:0,bird:-90,turtle:90}, NS='http://www.w3.org/2000/svg';

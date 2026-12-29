@@ -79,6 +79,22 @@ function packOld(g) {   // 거름을 쓰지 않던 때의 꼴(견주어 볼 때�
 export function extra() { const r = [...normals()].map(([as, f]) => ({as, data: fs.readFileSync(f)})); for (const [n, g] of groups()) r.push({as: `assets/env/kit/${n}.json`, data: Buffer.from(packOf(g))}); return r }
 export const _test = {groups, packOf, packOld};
 
+// ---------- 미리 받을 목록(assets/ui/ahead.json) ----------
+/** 목록은 예전 묶음의 전쟁 시험에서 나왔다. 사람 묶음의 이름(해시)과, 장소가 쓰는 소품 묶음의 번호를 지금 것으로 고쳐 담는다. 안 고치면 없는 파일을 부르다가 미리 받기가 멎는다 */
+function freshAhead(A) {
+  const now = {}, place = {}, by = {}, KIT = /^assets\/env\/kit\/p\d+\.json$/, has = (s, i) => parseInt(s[i >> 2] || '0', 16) >> (i & 3) & 1;
+  for (const f of rd('g2/assets/chars/kit/index.json').match(/[a-z0-9_]+_[0-9a-f]{8}\.(?:json|webp)/g) || []) now[f.replace(/_[0-9a-f]{8}\./, '.')] = 'assets/chars/kit/' + f;
+  for (const f of fs.readdirSync(path.join(G, 'g2/js/data')).filter(f => /^missions_\w+\.js$/.test(f)).sort()) { let b = null; for (const m of rd('g2/js/data/' + f).matchAll(/battle:\s*['"](\w+)['"]|env:\s*\{\s*id:\s*['"](\w+)['"]/g)) if (m[1]) b = m[1]; else if (b) place[b] ||= m[2] }
+  for (const [n, g] of groups()) for (const p of g.places) (by[p] ||= []).push(`assets/env/kit/${n}.json`);
+  const name = f => /^assets\/chars\/kit\/.+_[0-9a-f]{8}\./.test(f) ? now[path.basename(f).replace(/_[0-9a-f]{8}\./, '.')] : f, at = new Map(), k0 = A.f.findIndex(f => KIT.test(f)), sets = {}; let kit = 0, person = 0;
+  A.f.forEach((f, i) => { const n = name(f); if (n !== f) person++; if (n && !at.has(n)) at.set(n, i) });
+  for (const [b, s] of Object.entries(A.m)) { const S = sets[b] = new Set(), mine = by[place[b]]; A.f.forEach((f, i) => { if (!has(s, i) || mine && KIT.test(f)) return; const n = name(f); if (n) S.add(n) }); for (const n of mine || []) { S.add(n); if (!at.has(n)) at.set(n, k0 < 0 ? 1e6 : k0); const i = A.f.indexOf(n); if (i < 0 || !has(s, i)) kit++ } }
+  const F = [...new Set(Object.values(sets).flatMap(S => [...S]))].sort((a, b) => at.get(a) - at.get(b) || (a < b ? -1 : 1)), m = {};
+  for (const [b, S] of Object.entries(sets)) { let t = ''; for (let i = 0; i < F.length; i += 4) { let v = 0; for (let k = 0; k < 4; k++) if (S.has(F[i + k])) v |= 1 << k; t += v.toString(16) } m[b] = t.replace(/0+$/, '') }
+  if (person || kit) say.push(`미리 받을 목록을 지금 이름으로 고쳐 담음: 사람 묶음 ${person}개, 소품 묶음 ${kit}곳(전투 ${Object.keys(m).length}곳)`); return {f: F, m};
+}
+export const _ahead = freshAhead;
+
 // ---------- 파일마다 ----------
 export function slim(as, file) {
   if (/rapier3d\.mjs$/.test(as)) { const s = fs.readFileSync(file, 'utf8'), m = s.match(/oC\.toByteArray\("([A-Za-z0-9+/=]{1000000,})"\)\.buffer/); if (!m) { say.push('rapier3d.mjs 의 꼴이 바뀌어 누르지 못했습니다'); return null } const z = zlib.gzipSync(Buffer.from(m[1], 'base64'), {level: 9}).toString('base64');
@@ -86,6 +102,7 @@ export function slim(as, file) {
   if (as === 'js/world/kit/groups.js') { const by = {}; for (const [n, g] of groups()) for (const p of g.places) (by[p] ||= []).push(n); return Object.keys(by).length ? Buffer.from(`export const GROUPS = ${JSON.stringify(by)};\n`) : null }
   if (/^shared\/vendor\/three\..*\.js$/.test(as)) { const t = crush(file); if (t) return Buffer.from(t) }   // three.js 는 이름까지 짧게(1204KB → 787KB)
   if (/\.m?js$/.test(as)) { const s = fs.readFileSync(file, 'utf8'), t = slimJS(s); if (!same(s, t)) { say.push('줄이면 뜻이 달라져 그대로 둠: ' + as); return null } if (/^js\/(world|fx)\//.test(as) && t.includes('_n.jpg') && normals().size) return Buffer.from(t.replaceAll('_n.jpg', '_n.webp')); return t.length < s.length * .97 ? Buffer.from(t) : null }
+  if (as === 'assets/ui/ahead.json') return Buffer.from(JSON.stringify(freshAhead(JSON.parse(fs.readFileSync(file, 'utf8')))));
   if (/^assets\/.*\.json$/.test(as)) { const t = slimJSON(fs.readFileSync(file, 'utf8'), {store: STORE}); return t && Buffer.from(t) }
   return null;
 }

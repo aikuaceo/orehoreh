@@ -341,7 +341,7 @@ export const Combat = {
       const occ = d > 1.5 && this.phys.blocked(o, [a.pos.x, a.pos.y + 1, a.pos.z], L.STATIC), k = (1 - d / reach) * (occ ? .35 : 1);
       if (a.side !== 'enemy' || a.safe) {
         // 포탄 한 발에 우리 편이 쓰러지는 것은 둘까지: 나머지는 다치고 엎드린다(한 줄이 한순간에 사라지면 참매가 손쓸 틈이 없다)
-        if (by === 'enemy' && k > .42) { const d1 = .5 + k, many = d1 >= a.hp && ++fell > 2; this.hurtActor(a, {part: 'chest', point: [a.pos.x, a.pos.y + 1, a.pos.z], dir: [0, 1, 0], dmg: many ? Math.max(.01, Math.min(.3, a.hp - .12)) : d1}) }
+        if (by === 'enemy' && k > .42) { const d1 = (.5 + k) * (1 - .15 * this.ease), many = d1 >= a.hp && ++fell > 2; this.hurtActor(a, {part: 'chest', point: [a.pos.x, a.pos.y + 1, a.pos.z], dir: [0, 1, 0], dmg: many ? Math.max(.01, Math.min(.3, a.hp - .12)) : d1}) }
         else if (a.side !== 'enemy') a.halt = 1.5;
         continue;
       }
@@ -475,7 +475,7 @@ export const Combat = {
     audio.sfx(g.sfx, {vol: own === 'ally' ? .45 : .7, dist: clamp(d0 / 620), pan: this.panOf(f), delay: Math.min(1, d0 / 343) * .6});
     if (tgt) return this.shotAt(a, g, tgt, {f, T, D, dir, trace});
     // 참매를 겨눈 한 발. 드러난 정도, 거리, 연막, 숙임이 맞을 확률을 정한다.
-    let p = g.acc * (100 / Math.max(45, D)) * (.35 + .9 * this.exposure) * (this.scope.k > .5 ? 1 : .75) * this.diff.acc * a.skill * (this.smoked(f) ? .12 : 1) * (this.def.enemyAcc ?? 1);
+    let p = g.acc * (100 / Math.max(45, D)) * (.35 + .9 * this.exposure) * (this.scope.k > .5 ? 1 : .75) * this.diff.acc * a.skill * (this.smoked(f) ? .12 : 1) * (this.def.enemyAcc ?? 1) * this.easing.foe;
     if (P.duck > .55) p = 0;
     const hit = R() < p, m = hit ? .12 : .5 + R() * 1.9, an = R() * 6.283, ox = Math.cos(an) * m, oy = Math.sin(an) * m * .7 + (hit ? 0 : .15);
     const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
@@ -508,7 +508,7 @@ export const Combat = {
   // 병사끼리의 사격: 맞을 확률은 낮게 두어 참매의 한 발이 결과를 가르게 한다
   shotAt(a, g, tgt, {f, T, D, dir, trace}) {
     const R = this.R, ally = a.side === 'ally', veh = !!tgt.size;
-    const p = clamp(g.acc * (100 / Math.max(40, D)) * (tgt.speed > 2 ? .45 : 1) * (veh ? 2.5 : tgt.low ? .6 : 1) * (ally ? (this.def.allyAcc ?? .35) : (this.def.foeAcc ?? .5)));
+    const p = clamp(g.acc * (100 / Math.max(40, D)) * (tgt.speed > 2 ? .45 : 1) * (veh ? 2.5 : tgt.low ? .6 : 1) * (ally ? (this.def.allyAcc ?? .35) : (this.def.foeAcc ?? .5) * this.easing.foe));
     const hit = R() < p, e = hit ? .1 : .5 + D * .012, dx = (R() - .5) * e * 2, dy = (R() - .35) * e, dz = (R() - .5) * e * 2;
     dir.set(T.x + dx - f.x, T.y + dy - f.y, T.z + dz - f.z).normalize();
     const dv = [dir.x, dir.y, dir.z], at = [T.x + dx, 0, T.z + dz];

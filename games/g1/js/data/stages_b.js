@@ -6,7 +6,7 @@ const props = L => L.map(([id, x, y, f]) => ({t: 'prop', id, at: [x, y], flip: !
 export const STAGES_B = [
 // ───────────────────────── 13 형산강: 비에 불어난 강 ─────────────────────────
 // 한 문장: 열두 명이 먼저 물에 들어가 기관총 하나를 끄면, 그 틈으로 온 중대가 한꺼번에 강을 건넌다.
-{ id: 'g1-13', battle: 'hyeongsan', name: '형산강 도하', mode: 'cross', time: 250, par: {alive: .55, best: .75}, light: 'dawn', weather: 'rain', wind: [-10, 4], grade: {amb: [1.14, 1.14, 1.12]}, power: .8,
+{ id: 'g1-13', battle: 'hyeongsan', name: '형산강 도하', mode: 'cross', time: 250, par: {alive: .55, best: .75}, light: 'dawn', weather: 'rain', wind: [-10, 4], grade: {amb: [1.14, 1.14, 1.12]}, power: .83,
   map: {w: 72, h: 56, seed: 1309, base: 'grass', season: 'autumn', features: [
     // 바다와 강: 왼쪽 산에서 내려와 오른쪽 바다로 빠진다
     {t: 'sea', poly: [[62, -4.45], [75, -5.1], [75, 56.9], [66, 57.35], [63.5, 44.48], [61, 36.6], [60, 31.65], [61, 24.6], [63, 15.5]]}, {t: 'area', kind: 'beach', poly: [[58, -4.25], [63, -4.5], [63.5, 15.47], [61.5, 23.57], [60, 28.25], [57.5, 26.77], [58, 16.75]]}, {t: 'area', kind: 'beach', poly: [[57, 36.4], [61, 37.2], [64, 45.45], [66.5, 57.33], [61, 57.6], [59, 45.7]]},
@@ -65,13 +65,13 @@ export const STAGES_B = [
   deploy: {zone: [19.6, 69.6, 17, 9], face: 'N'}, zones: {b1: [28, 58, 5], b2: [28, 39.4, 5], plaza: [28, 13.4, 6]},
   waves: [
     {hold: true, from: [23.4, 56.2], to: 'b1', face: 90, units: {nk_mg: 1, nk_rifle: 12}, name: '첫 바리케이드'}, {hold: true, from: [32.8, 56.2], to: 'b1', face: 90, units: {nk_mg: 1, nk_rifle: 12, nk_officer: 1}, name: '첫 바리케이드 오른쪽'},
-    {hold: true, from: [23.2, 36.8], to: 'b2', face: 90, units: {nk_mg: 2, nk_rifle: 12}, name: '둘째 바리케이드'}, {hold: true, from: [32.8, 36.8], to: 'b2', face: 90, units: {nk_mg: 1, nk_rifle: 12, nk_officer: 1}, name: '둘째 바리케이드 오른쪽'},
+    {hold: true, when: {zone: 'b1', n: 5}, from: [23.2, 36.8], to: 'b2', face: 90, units: {nk_mg: 2, nk_rifle: 12}, name: '둘째 바리케이드'}, {hold: true, when: {zone: 'b1', n: 5}, from: [32.8, 36.8], to: 'b2', face: 90, units: {nk_mg: 1, nk_rifle: 12, nk_officer: 1}, name: '둘째 바리케이드 오른쪽'},
     {pre: true, at: 2, from: [28, 45], to: 'b1', units: {nk_rifle: 30, nk_smg: 12, nk_officer: 1}, order: 'charge', say: '큰길로 떼 지어 뛰어 내려옵니다!'},
     {at: 22, from: [7, 47.6], to: 'b1', units: {nk_rifle: 24, nk_smg: 8}, order: 'charge', banner: '왼쪽 골목', sub: '가로길을 타고 옆으로 나옵니다'},
     {when: {obj: 'b1'}, delay: 4, from: [49, 47.6], to: 'b1', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'},
     {when: {obj: 'b1'}, delay: 14, from: [28, 20], to: 'b1', units: {nk_rifle: 28, nk_smg: 10, nk_officer: 1}, order: 'charge'},
     {when: {obj: 'b1'}, delay: 33, from: [8, 27.6], to: 'b2', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'}, {when: {obj: 'b1'}, delay: 41, from: [48, 27.6], to: 'b2', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'},
-    {hold: true, from: [28, 16.4], to: 'plaza', face: 90, units: {nk_mg: 2, nk_rifle: 20, nk_officer: 1}, name: '중앙청 앞'},
+    {hold: true, when: {zone: 'b2', n: 5}, from: [28, 16.4], to: 'plaza', face: 90, units: {nk_mg: 2, nk_rifle: 20, nk_officer: 1}, name: '중앙청 앞'},
     {when: {obj: 'b2'}, delay: 3, from: [9, 10.6], to: 'plaza', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge', say: '중앙청 쪽에서 쏟아져 나옵니다. 여기가 마지막입니다!'}, {when: {zone: 'plaza', n: 4}, from: [47, 10.6], to: 'plaza', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'}],
   boss: {unit: 'su76', n: 1, when: {obj: 'b1'}, delay: 22, from: [28, 12], to: 'b2', name: '자주포 SU-76', escort: {nk_rifle: 10}, order: 'advance', say: '자주포가 큰길로 나왔습니다! 전차를 앞세우십시오.'},
   allies: [{at: 22, nation: 'US', units: {tank: 1, rifle: 14}, veh: 'm26', from: [28, 87], to: 'b2', name: '미 제1해병사단', greet: {native: 'Seoul, right?', ko: '서울 맞죠? 집에 모셔다드리죠.'}}],
@@ -82,7 +82,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 15 대동강 도하: 끊긴 다리와 섬 하나 ─────────────────────────
 // 한 문장: 눈앞에서 다리가 끊기자, 강 가운데 섬을 징검다리 삼아 여울을 건너 평양 쪽 강둑에 올라선다.
-{ id: 'g1-15', battle: 'northward', name: '대동강 도하', mode: 'cross', time: 260, par: {alive: .55, best: .75}, light: 'day', weather: null, wind: [-12, 2], power: .86, crowd: 1.02, plane: 'f51_rok', botSkills: ['charge', 'barrage', 'aid', 'rally'],
+{ id: 'g1-15', battle: 'northward', name: '대동강 도하', mode: 'cross', time: 260, par: {alive: .55, best: .75}, light: 'day', weather: null, wind: [-12, 2], power: .83, crowd: 1.02, plane: 'f51_rok', botSkills: ['charge', 'barrage', 'aid', 'rally'],
   map: {w: 80, h: 46, seed: 1519, base: 'grass', season: 'autumn', features: [
     // 북에서 남으로 흐르는 강. 위쪽에서 둘로 갈라져 섬을 안고, 아래쪽은 깊다
     {t: 'river', pts: [[43.24, -4], [41.52, 2], [37.39, 6.4], [35.65, 12.6], [36.13, 18.6], [39.4, 23]], w: 4.2}, {t: 'river', pts: [[43.24, -4], [43.52, 2], [46.97, 6.6], [47.25, 12.6], [45.35, 18.4], [40.4, 23]], w: 4.2}, {t: 'river', pts: [[40.24, 21], [39.56, 30], [37.8, 38], [37.36, 50]], w: 8.6},
@@ -118,7 +118,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 16 온정리·운산: 앞뒤가 막힌 골짜기 ─────────────────────────
 // 한 문장: 골짜기 길의 앞뒤가 한꺼번에 막히자, 트럭과 포를 버리고 달빛 아래 좁은 산길 하나로 사람만 데리고 빠져나간다.
-{ id: 'g1-16', battle: 'chosan', name: '온정리의 나팔', mode: 'breakout', time: 240, par: {alive: .5, best: .68}, light: 'night', weather: 'snow', wind: [7, 5], grade: {amb: [1.56, 1.44, 1.1], sat: .88}, power: .74, crowd: 1.2, uniform: 'winter', nightVision: 200, botSkills: ['charge', 'flare', 'aid', 'rally'],
+{ id: 'g1-16', battle: 'chosan', name: '온정리의 나팔', mode: 'breakout', time: 255, par: {alive: .5, best: .68}, light: 'night', weather: 'snow', wind: [7, 5], grade: {amb: [1.56, 1.44, 1.1], sat: .88}, power: .84, crowd: 1.1, uniform: 'winter', nightVision: 200, botSkills: ['charge', 'flare', 'aid', 'rally'],
   map: {w: 62, h: 82, seed: 1616, base: 'grass', season: 'autumn', features: [
     // 남북으로 길게 난 골짜기. 동쪽은 걸어 내려올 수 있는 비탈, 서쪽은 벼랑이고 산길 하나만 나 있다
     {t: 'hill', poly: [[-3, -3], [20, -3], [21, 10], [19.6, 22], [21, 34], [19.4, 46], [20.6, 60], [20, 85], [-3, 85]], lv: 1}, {t: 'hill', poly: [[-3, -3], [15, -3], [15.6, 12], [14, 24], [14.6, 34], [14, 46], [15.4, 60], [15, 85], [-3, 85]], lv: 2}, {t: 'hill', poly: [[-3, -3], [8, -3], [9, 10], [6.6, 18], [-3, 20]], lv: 3}, {t: 'hill', poly: [[-3, 42], [7, 43], [9, 54], [8, 85], [-3, 85]], lv: 3},
@@ -145,11 +145,11 @@ export const STAGES_B = [
     {when: {obj: 'notch'}, delay: .5, from: [26, 21], to: 'notch', units: {pva_rifle: 28, pva_smg: 10, pva_bugler: 1}, order: 'charge', bugle: true, say: '뒤에서 또 나팔입니다! 어서 올라가세요!', who: '가람 하사'}],
   allies: [{at: 20, nation: 'US', units: {rifle: 12, medic: 2}, from: [30, 12], to: [33.6, 31.6, 2], name: '미 제8기병연대', order: 'hold', greet: {native: 'Hear that?', ko: '들려요? 저 나팔은 우리 편이 아닙니다.'}}],
   radio: [{at: 4, who: '가람 하사', text: '산이 온통 연기입니다. 온정리 쪽은 대답이 없습니다.'}, {when: {obj: 'notch'}, who: '닉 의무병', text: '저는 남겠습니다. 걷지 못하는 분들이 있어요.'}],
-  objectives: [{id: 'gather', type: 'survive', time: 78, count: 16, text: '트럭 둘레에서 버티며 흩어진 사람을 모으세요'}, {id: 'notch', type: 'capture', zone: 'notch', time: 5, text: '서쪽 산길 어귀를 여세요'}, {id: 'out', type: 'reach', zone: 'pass', count: 22, exit: [-2, 25.6], text: '산길로 빠져나가세요'}] },
+  objectives: [{id: 'gather', type: 'survive', time: 90, count: 16, text: '트럭 둘레에서 버티며 흩어진 사람을 모으세요'}, {id: 'notch', type: 'capture', zone: 'notch', time: 7, text: '서쪽 산길 어귀를 여세요'}, {id: 'out', type: 'reach', zone: 'pass', count: 22, exit: [-2, 25.6], after: {obj: 'notch'}, text: '산길로 빠져나가세요'}] },
 
 // ───────────────────────── 17 군우리: 멈춘 트럭 한 대 ─────────────────────────
 // 한 문장: 고갯길을 막고 선 트럭 한 대를 길 밖으로 밀어내야, 부상자를 실은 여섯 대가 산 사이를 빠져나간다.
-{ id: 'g1-17', battle: 'kunuri', name: '군우리 고갯길', mode: 'escort', time: 270, par: {alive: .45, best: .62}, light: 'day', weather: 'snow', wind: [10, 3], power: .66, crowd: 1.2, plane: 'f51', botSkills: ['charge', 'airstrike', 'aid', 'rally'],
+{ id: 'g1-17', battle: 'kunuri', name: '군우리 고갯길', mode: 'escort', time: 270, par: {alive: .45, best: .62}, light: 'day', weather: 'snow', wind: [10, 3], power: .73, crowd: 1.2, plane: 'f51', botSkills: ['charge', 'airstrike', 'aid', 'rally'],
   map: {w: 58, h: 96, seed: 1717, base: 'snow', season: 'winter', features: [
     // 북쪽은 넓은 골짜기, 가운데는 산이 조여 든 고개, 남쪽 끝이 다시 열린다
     {t: 'hill', poly: [[-3, -3], [13, -3], [14.5, 12], [13, 24], [16, 34], [22, 41], [22.8, 52], [22, 63], [17, 70], [15, 82], [16, 99], [-3, 99]], lv: 1}, {t: 'hill', poly: [[-3, -3], [7, -3], [8, 14], [7.6, 28], [11, 38], [17, 43], [18, 52], [17.4, 62], [12, 70], [9, 82], [10, 99], [-3, 99]], lv: 2}, {t: 'hill', poly: [[-3, 34], [6, 37], [12, 44], [13, 53], [12.6, 62], [7, 70], [-3, 74]], lv: 3},
@@ -164,7 +164,7 @@ export const STAGES_B = [
   deploy: {zone: [17, 22.4, 23, 9], face: 'N'}, zones: {north: [28.6, 24, 6], truck: [28.8, 50, 3.8], mid: [28.6, 64, 5], south: [29, 82, 4]},
   movers: [{id: 'stuck', art: 'us_truck', show: true, when: {obj: 'push'}, path: [[28.6, 49.4], [33.8, 52.6]], speed: 26, solid: true, say: '하나, 둘, 셋! 밀어!', who: '마루 상사'}],
   waves: [
-    {hold: true, from: [20.2, 51.8], to: 'truck', face: 0, units: {pva_mg: 1, pva_rifle: 11}, name: '서쪽 비탈'}, {hold: true, from: [38.2, 51.8], to: 'truck', face: 180, units: {pva_mg: 1, pva_rifle: 11}, name: '동쪽 비탈'}, {hold: true, from: [28.8, 80.4], to: [28.8, 79, 4], face: -90, units: {pva_mg: 1, pva_rifle: 13, pva_officer: 1}, name: '남쪽을 막은 부대'},
+    {hold: true, from: [20.2, 51.8], to: 'truck', face: 0, units: {pva_mg: 1, pva_rifle: 11}, name: '서쪽 비탈'}, {hold: true, from: [38.2, 51.8], to: 'truck', face: 180, units: {pva_mg: 1, pva_rifle: 11}, name: '동쪽 비탈'}, {hold: true, when: {obj: 'push'}, from: [28.8, 80.4], to: [28.8, 79, 4], face: -90, units: {pva_mg: 1, pva_rifle: 13, pva_officer: 1}, name: '남쪽을 막은 부대'},
     {pre: true, at: 2, from: [27.4, 8], to: 'north', units: {pva_rifle: 30, pva_smg: 10, pva_grenadier: 4, pva_bugler: 1}, order: 'charge', bugle: true, say: '군우리 쪽에서 따라옵니다! 어귀에서 끊으십시오.'},
     {at: 13, from: [18, 5], to: 'north', units: {pva_rifle: 28, pva_smg: 10}, order: 'charge'}, {at: 24, from: [40.6, 6], to: 'north', units: {pva_rifle: 30, pva_smg: 12, pva_officer: 1}, order: 'charge'},
     {at: 38, from: [11.4, 47], to: [28.4, 39, 5], units: {pva_rifle: 28, pva_smg: 10}, order: 'charge', banner: '양쪽 산에서 적', sub: '고갯길 위에서 내려옵니다'}, {at: 40, from: [46, 47.4], to: [28.6, 41, 5], units: {pva_rifle: 28, pva_smg: 10}, order: 'charge'},
@@ -210,7 +210,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 20 1·4 후퇴: 언 강 위의 줄 ─────────────────────────
 // 한 문장: 포를 쓸 수 없는 언 강 위에서 사람들이 다 건널 때까지 소총으로 버티다가, 마지막으로 건너며 부교를 끊는다.
-{ id: 'g1-20', battle: 'retreat14', name: '언 강을 건너는 사람들', mode: 'rescue', time: 240, par: {alive: .5, best: .68}, light: 'day', weather: 'snow', wind: [-9, 5], power: .84, crowd: 1.25, botSkills: ['charge', 'smoke', 'aid', 'rally'],
+{ id: 'g1-20', battle: 'retreat14', name: '언 강을 건너는 사람들', mode: 'rescue', time: 240, par: {alive: .5, best: .68}, light: 'day', weather: 'snow', wind: [-9, 5], power: .87, crowd: 1.25, botSkills: ['charge', 'smoke', 'aid', 'rally'],
   map: {w: 72, h: 72, seed: 2014, base: 'snow', season: 'winter', features: [
     // 북쪽 둑 너머가 서울, 가운데가 언 한강. 얼음은 물골을 사이에 두고 네 장으로 갈라져 있다
     {t: 'river', pts: [[-4, 31.4], [20, 32], [46, 31.6], [76, 32.2]], w: 14}, {t: 'lake', ice: true, poly: [[-6, 25.4], [13, 25.4], [14.6, 29], [12.8, 34], [14, 38.2], [-6, 38.2]]}, {t: 'lake', ice: true, poly: [[16.8, 25.4], [28.4, 25.4], [28.8, 29], [27.4, 33], [28.6, 38.4], [17.6, 38.4], [15.8, 34], [17.8, 29]]}, {t: 'lake', ice: true, poly: [[30.4, 25.4], [46, 25.2], [44.6, 28.8], [46.2, 33.4], [45.2, 38.2], [31, 38.4], [30, 33], [31.2, 28.6]]}, {t: 'lake', ice: true, poly: [[48.4, 25.2], [78, 25.4], [78, 38.6], [47.8, 38.4], [48.8, 33.4], [47.2, 28.8]]},
@@ -240,7 +240,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 21 김량장·이천: 눈 덮인 151고지 ─────────────────────────
 // 한 문장: 포격이 멎으면 총검을 꽂고 하얀 언덕으로 뛰어오르고, 해가 지면 같은 언덕을 이번에는 우리가 지킨다.
-{ id: 'g1-21', battle: 'gimnyangjang', name: '눈 덮인 151고지', mode: 'capture', time: 260, par: {alive: .5, best: .7}, light: 'day', weather: 'snow', wind: [8, -4], power: .8, crowd: 1.1, nightVision: 230, botSkills: ['charge', 'barrage', 'aid', 'rally'],
+{ id: 'g1-21', battle: 'gimnyangjang', name: '눈 덮인 151고지', mode: 'capture', time: 260, par: {alive: .5, best: .7}, light: 'day', weather: 'snow', wind: [8, -4], power: .78, crowd: 1.1, nightVision: 230, botSkills: ['charge', 'barrage', 'aid', 'rally'],
   map: {w: 68, h: 60, seed: 2151, base: 'snow', season: 'winter', features: [
     // 북쪽에 민둥언덕, 그 발치 오른쪽에 김량장 마을, 남쪽에 눈 덮인 논과 우리 줄
     {t: 'hill', poly: [[9, 20], [13, 9.4], [24, 4.4], [36, 4.6], [47, 8], [52.6, 17], [49, 27], [39, 32.6], [26, 33], [14, 29.4]], lv: 1}, {t: 'hill', poly: [[17, 18], [21, 11.4], [31, 9], [41, 11.6], [45, 18.4], [41, 25], [32, 27.4], [22, 25.6]], lv: 2}, {t: 'hill', poly: [[24.6, 17], [28, 13.6], [34.6, 13.4], [38.4, 17], [36, 21], [28.4, 21.4]], lv: 3},
@@ -295,7 +295,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 24 문산: 하늘에서 내려온 사람들 ─────────────────────────
 // 한 문장: 하늘을 덮은 낙하산이 논 여기저기에 흩어진다. 흩어진 사람들을 모으고, 총 없는 의무대의 천막 앞을 지킨다.
-{ id: 'g1-24', battle: 'munsan', name: '문산 들의 낙하산', mode: 'hold', time: 220, par: {alive: .55, best: .75}, light: 'day', weather: null, wind: [12, 3], power: .92, crowd: 1.1, uniform: 'winter', plane: 'f51', ourTank: 'm46', botSkills: ['charge', 'airstrike', 'aid', 'rally'],
+{ id: 'g1-24', battle: 'munsan', name: '문산 들의 낙하산', mode: 'hold', time: 220, par: {alive: .55, best: .75}, light: 'day', weather: null, wind: [12, 3], power: .95, crowd: 1.1, uniform: 'winter', plane: 'f51', ourTank: 'm46', botSkills: ['charge', 'airstrike', 'aid', 'rally'],
   map: {w: 78, h: 60, seed: 2423, base: 'dirt', season: 'spring', features: [
     // 북쪽 끝 임진강, 북쪽 언덕, 가운데 논과 한 가닥 길, 남쪽에 읍내와 철길
     {t: 'river', pts: [[-3, 1.6], [18, .6], [40, 1.8], [60, .4], [81, 1.4]], w: 5.6}, {t: 'hill', poly: [[4, 9], [14, 5.4], [26, 7], [28, 12.6], [18, 16], [6, 15]], lv: 1}, {t: 'hill', poly: [[9, 10], [15, 8], [22, 9.4], [21, 12.4], [12, 13]], lv: 2}, {t: 'hill', poly: [[50, 8], [60, 5.6], [73, 7], [75, 14], [64, 16.4], [52, 14]], lv: 1}, {t: 'hill', poly: [[56, 9.4], [62, 8], [69, 9.4], [68, 12.8], [58, 13]], lv: 2}, {t: 'hill', poly: [[55, 31], [66, 28.4], [77, 30], [81, 38], [68, 41], [57, 38]], lv: 1}, {t: 'hill', poly: [[61, 32.4], [68, 31], [75, 33], [74, 37], [64, 37.4]], lv: 2},

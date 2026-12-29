@@ -13,7 +13,7 @@ const NK = (rifle, smg, o = {}) => ({nk_rifle: rifle, nk_smg: smg, nk_officer: 1
 export const STAGES_A = [
 // ───────────────────────── 01 대한해협 ─────────────────────────
 // 한 문장: 이름도 깃발도 없는 배에 탐조등을 비추니 갑판 가득 군인이 서 있고, 두 배가 나란히 달리며 갑판에서 갑판으로 쏘는 밤, 포장 밑에 숨긴 포를 멎게 해 부산을 지킨다.
-{ id: 'g1-01', battle: 'strait', name: '밤바다의 두 갑판', mode: 'boss', time: 215, par: {alive: .6, best: .8}, light: 'night', weather: null, wind: [0, 0], nightVision: 230, power: 1, reach: 1.25, swimHome: [18, 8.4], pull: false, noRout: true, plane: 'f51_rok',
+{ id: 'g1-01', battle: 'strait', name: '밤바다의 두 갑판', mode: 'boss', time: 215, par: {alive: .6, best: .8}, light: 'night', grade: {amb: [1.46, 1.4, 1.16]}, weather: null, wind: [0, 0], nightVision: 230, power: 1, reach: 1.25, swimHome: [18, 8.4], pull: false, noRout: true, plane: 'f51_rok',
   map: {w: 50, h: 28, seed: 11, base: 'beach', season: 'summer', features: [
     {t: 'sea', poly: [[-4, -4], [54, -4], [54, 32], [-4, 32]]},
     // 뱃머리는 둘 다 부산이 있는 왼쪽(남서)을 본다
@@ -165,7 +165,7 @@ export const STAGES_A = [
   objectives: [{id: 'hold', type: 'hold', zone: 'pass', time: 210, grace: 22, text: '다부동 골짜기 길목을 지키세요'}, {id: 'porter', type: 'escort', count: 12, optional: true, text: '지게부대를 산으로 올리기'}, {id: 't34', type: 'destroy', unit: 't34', count: 3, optional: true, text: '전차 세 대 멈춰 세우기'}] },
 // ───────────────────────── 08 포항 ─────────────────────────
 // 한 문장: 군번 없는 학생들이 캄캄한 새벽 학교 담장 안에서, 시내 사람들이 형산강을 다 건널 때까지 교문과 무너진 담을 번갈아 막는다.
-{ id: 'g1-08', battle: 'pohang', name: '학교 담장 안에서', mode: 'hold', time: 205, par: {alive: .5, obj: 'people'}, light: 'night', weather: null, nightVision: 200, grade: {amb: [1.3, 1.3, 1.2]}, power: 1.2, crowd: 1.28, botSkills: ['rally', 'charge', 'fortify', 'aid'],
+{ id: 'g1-08', battle: 'pohang', name: '학교 담장 안에서', mode: 'hold', time: 205, par: {alive: .5, obj: 'people'}, light: 'night', weather: null, nightVision: 200, grade: {amb: [1.3, 1.3, 1.2]}, power: 1.22, crowd: 1.28, botSkills: ['rally', 'charge', 'fortify', 'aid'],
   map: {w: 62, h: 50, seed: 81, base: 'grass', season: 'summer', features: [
     // 소티재와 학교 뒷산
     {t: 'hill', poly: [[-3, -3], [22, -3], [20, 3], [13, 8.4], [5, 11.4], [-3, 12]], lv: 1}, {t: 'hill', poly: [[-3, -3], [9, -3], [8, 2.4], [3, 6], [-3, 7]], lv: 2, steep: true}, {t: 'hill', poly: [[-3, 24], [5, 23], [11.4, 27], [11, 34], [4, 37], [-3, 37]], lv: 1},
@@ -199,7 +199,7 @@ export const STAGES_A = [
   radio: [{at: 2, who: '솔', text: '아직 쏘지 마. 담에 붙어. 옆 사람 옷자락 잡고.'}, {at: 86, who: '한들', text: '솔아. 편지 다음 줄, 생각났냐.'}, {at: 90, who: '솔', text: '…오늘은 해가 떴다고 쓸 거야.'}, {at: 97, who: '한들', text: '서쪽 담에 뭘 쌓고 있어. 담에서 떨어져!'}],
   events: [{at: 102, do: 'boom', to: [17.4, 25.4, 1.6], n: 3, gap: .25, dmg: 190, big: false, banner: '서쪽 담이 무너졌습니다', sub: '왼쪽 틈을 막으세요', kind: 'danger'}, {at: 158, do: 'order', wave: 7, order: 'charge', to: 'yard'}, {at: 168, do: 'order', wave: 2, order: 'charge', to: 'yard'}],
   turns: [{at: 78, light: 'dawn', sec: 14}, {at: 150, light: 'day', sec: 16}],
-  objectives: [{id: 'hold', type: 'hold', zone: 'yard', time: 205, text: '학교 운동장을 지키세요'}, {id: 'people', type: 'escort', count: 20, optional: true, text: '스무 사람을 강 건너로'}] },
+  objectives: [{id: 'hold', type: 'hold', zone: 'yard', time: 205, grace: 22, text: '학교 운동장을 지키세요'}, {id: 'people', type: 'escort', count: 20, optional: true, text: '스무 사람을 강 건너로'}] },
 // ───────────────────────── 06 함안 ─────────────────────────
 // 한 문장: 달 밝은 밤 고갯마루를 해병과 나란히 붙든 중대가, 해 질 무렵 전차와 함께 불탄 함안으로 내려가 되찾고, 이튿날 짙은 안개 속에서 그 읍내를 지킨다.
 { id: 'g1-06', battle: 'haman', name: '고개의 밤, 안개의 아침', mode: 'night', time: 300, par: {alive: .5, best: .7}, light: 'night', weather: null, nightVision: 210, grade: {amb: [1.45, 1.4, 1.28]}, power: 1.4, refill: false, botSkills: ['volley', 'barrage', 'aid', 'rally'],

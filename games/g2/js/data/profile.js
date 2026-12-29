@@ -35,6 +35,10 @@ export const blockLevel=id=>profile.town[id]||0;
 export const blockOpen=b=>profile.settings.openAll||winCount()>=b.need;
 export function buildBlock(id){ const b=BLOCKS.find(x=>x.id===id), l=blockLevel(id); if(!b||l>=2||!blockOpen(b)||!spend(b.cost[l])) return false; profile.town[id]=l+1; save(); return true }
 
+// 물러난 횟수(임무마다 셋까지): 다시 할수록 임무가 조금씩 완만해진다(mission.js setEase). 이기면 지운다
+export const fell=id=>profile.fell?.[id]||0;
+export function countFall(id,win){ const f={...profile.fell}; if(win) delete f[id]; else f[id]=Math.min(3,(f[id]||0)+1); profile.fell=f; save() }
+
 // 임무 결과 반영. {first, supplies, best:{stars,acc,longest}} 를 돌려준다.
 export function applyResult(mission, r){ const old=profile.wins[mission.id], first=r.win&&!old, sup=reward(r,first), acc=r.shots?r.hits/r.shots:0; profile.plays++; profile.supplies+=sup; profile.shots+=r.shots||0; profile.hits+=r.hits||0; profile.longest=Math.max(profile.longest,r.longest||0); profile.last=mission.id;
   const rec={newStars:r.win&&(!old||r.stars>old.stars), newLong:r.win&&(r.longest||0)>(old?.longest||0)&&!!old};

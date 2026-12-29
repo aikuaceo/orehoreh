@@ -34,7 +34,7 @@ def bake():
     def put(g, c):
         nonlocal n0
         if c not in seen:
-            a = clips.build(c, R0); b = g.split('@')[0]; fps = RATE.get(b, 24) if '@' not in g or b != 'idle' else 5; loop = bool(a.loop) and b not in ONCE; n = max(2, int(round(a.dur * fps))); cnt = n if loop else n + 1; rows.append(mats(a, np.arange(cnt) / n * (len(a.lq) - 1))); sp = round((a.meta.get('speed') or 0) * LEG, 3); seen[c] = dict(start=n0, count=cnt, fps=round(n / a.dur, 4), dur=round(float(a.dur), 4), loop=loop, speed=sp, **({'mid': round(sp * 1.48, 3)} if b == 'walk' and c.startswith('k_walk') else {})); n0 += cnt; print(f'  {c:14s} {cnt:3d} rows', flush=True)      # mid: faster than this the game takes the run
+            a = clips.build(c, R0); b = g.split('@')[0]; fps = RATE.get(b, 24) if '@' not in g or b != 'idle' else 5; loop = bool(a.loop) and b not in ONCE; n = max(2, int(round(a.dur * fps))); cnt = n if loop else n + 1; rows.append(mats(a, np.arange(cnt) / n * (len(a.lq) - 1))); sp = round((a.meta.get('speed') or 0) * LEG, 3); seen[c] = dict(start=n0, count=cnt, fps=round(n / a.dur, 4), dur=round(float(a.dur), 4), loop=loop, speed=sp, **({'mid': round(sp * (1.72 if 'staff' in c else 1.48), 3)} if b == 'walk' and c.startswith('k_walk') else {})); n0 += cnt; print(f'  {c:14s} {cnt:3d} rows', flush=True)      # mid: faster than this the game takes the run
         return seen[c]
     for s, d in SETS.items():
         out[s] = {g: put(g, c) for g, c in d.items()}

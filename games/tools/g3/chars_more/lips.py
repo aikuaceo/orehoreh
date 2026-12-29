@@ -50,7 +50,7 @@ def shadow(groups, *a, **k):
 def render(groups, w, h, eye, at, fov, aa=3, line=2.6, **k):
     global SHOT
     g = ns['render_rows'].__globals__; g['FS'], g['CS'] = PT.FS, PT.CS; hd = [x for x in groups if x[6] == 2][0]; f = np.asarray(at, float) - np.asarray(eye, float); f /= np.linalg.norm(f); u = np.cross(np.cross(f, (0, 1, 0)), f); u /= np.linalg.norm(u); fl = (h / 2) / np.tan(np.radians(fov) / 2); p = hd[0] - np.asarray(eye, float); y = h / 2 - (p @ u) / (p @ f) * fl
-    lo, hi = y.min(), y.max(); mid = lo + .66 * (hi - lo); out = [np.zeros((h, w, 4), np.float32) for _ in VAR]; BAND.clear(); g['Shadow'] = shadow      # upper band: eyes, lower band: mouth. Each band is drawn calm and changed
+    lo, hi = y.min(), y.max(); mid = lo + .77 * (hi - lo); out = [np.zeros((h, w, 4), np.float32) for _ in VAR]; BAND.clear(); g['Shadow'] = shadow      # upper band: eyes, lower band: mouth. Each band is drawn calm and changed
     for i0, vs, (a, b) in ((0, (0, 1), (lo + .34 * (hi - lo), mid)), (0, (0, 2, 3), (mid, lo + 1.0 * (hi - lo)))):
         ROWS[:] = [max(0, int(a)), min(h, int(b) + 1)]; BAND.append(tuple(ROWS))
         for i in vs: im = ns['render_rows']([(*x[:5], TEX[i], x[6]) for x in groups], w, h, eye, at, fov, aa=aa, line=line, **k); out[i][ROWS[0]:ROWS[1]] = im[ROWS[0]:ROWS[1]]

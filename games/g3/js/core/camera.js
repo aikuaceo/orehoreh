@@ -1,10 +1,10 @@
 // 카메라: 주인공 뒤 위에서 앞을 본다. 움직이는 쪽을 조금 앞서 보고, 적이 많을수록 물러난다. 흔들림은 방향이 있는 용수철.
 // 방식 0 전장(기본) · 1 가까이 뒤따름 · 2 높은 곳에서 한눈에
 import * as THREE from 'three';
-export const CAM_MODES=[{name:'전장',back:10.4,up:5.15,look:3.9,ly:1.35,fov:39.5,yawK:.55},{name:'등 뒤',back:7.6,up:3.35,look:4.2,ly:1.55,fov:46,yawK:1.4},{name:'높은 곳',back:12.5,up:10.4,look:1.4,ly:.6,fov:42,yawK:.3}];
+export const CAM_MODES=[{name:'전장',back:9.2,up:4.62,look:3.2,ly:1.08,fov:39.5,yawK:.55},{name:'등 뒤',back:7.6,up:3.35,look:4.2,ly:1.55,fov:46,yawK:1.4},{name:'높은 곳',back:12.5,up:10.4,look:1.4,ly:.6,fov:42,yawK:.3}];
 const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)), wrap=a=>{ a%=Math.PI*2; return a>Math.PI?a-Math.PI*2:a<-Math.PI?a+Math.PI*2:a };
 export function createRig(camera,{world,shakeAmount=1}={}){
-  const R={mode:0,yaw:0,yawT:0,x:0,y:0,z:0,lx:0,lz:0,wide:0,zoom:1,shake:shakeAmount,cuts:[],bars:0,manual:0}; const S={x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,vr:0,tr:0}; const P=new THREE.Vector3(),L=new THREE.Vector3(),cP=new THREE.Vector3(),cL=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),m=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0); let back=10.6,up=5.25,look=3.9,ly=1.35,fov=42,cutK=0,gy=0,T=0,cur=null,pull=1;
+  const R={mode:0,yaw:0,yawT:0,x:0,y:0,z:0,lx:0,lz:0,wide:0,zoom:1,shake:shakeAmount,cuts:[],bars:0,manual:0}; const S={x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,vr:0,tr:0}; const P=new THREE.Vector3(),L=new THREE.Vector3(),cP=new THREE.Vector3(),cL=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),m=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0); let back=9.4,up=4.7,look=3.2,ly=1.08,fov=42,cutK=0,gy=0,T=0,cur=null,pull=1;
   R.setMode=i=>{ R.mode=((i%3)+3)%3 }; R.next=()=>{ R.setMode(R.mode+1); return R.mode };
   // p 세기 0..1, (dx,dz) 미는 방향(없으면 아무 쪽)
   R.kick=(p,dx=0,dz=0)=>{ if(!R.shake) return; p*=R.shake; const l=Math.hypot(dx,dz); if(l>.01){ S.vx+=dx/l*p*7; S.vz+=dz/l*p*7 } S.vy-=p*6.5; S.vr+=(l>.01?-dx/l:1)*p*.22; S.tr=Math.min(1,S.tr+p*.55) };
@@ -12,7 +12,7 @@ export function createRig(camera,{world,shakeAmount=1}={}){
   R.cut=c=>{ c.t=0; c.in??=.16; c.out??=.34; R.cuts.length=0; R.cuts.push(c); return c }; R.endCut=()=>{ for(const c of R.cuts) c.t=Math.max(c.t,c.dur-c.out) }; R.inCut=()=>R.cuts.length>0;
   R.snap=(x,z)=>{ R.x=x; R.z=z; R.lx=R.lz=0; gy=world.heightAt(x,z); R.update(1e-3,{x,z,vx:0,vz:0,n:0},true) };
   R.update=(dt,f,snap=false)=>{ T+=dt; const M=CAM_MODES[R.mode], k=snap?1e6:1; // f: {x,y,z,vx,vz,n(둘레 적 수),focus:{x,z,w}}
-    const wide=Math.min(1,Math.max(0,(f.n||0)-6)/34); R.wide=damp(R.wide,wide,.9*k,dt); const z=R.zoom*(1+(f.zoom||0)); back=damp(back,M.back*(1+R.wide*.13)*z,3*k,dt); up=damp(up,M.up*(1+R.wide*.18)*z,3*k,dt); look=damp(look,M.look,3*k,dt); ly=damp(ly,M.ly,3*k,dt); fov=damp(fov,M.fov+(f.fov||0),6*k,dt);
+    const wide=Math.min(1,Math.max(0,(f.n||0)-6)/34); R.wide=damp(R.wide,wide,.9*k,dt); const z=R.zoom*(1+(f.zoom||0)); back=damp(back,M.back*(1+R.wide*.05)*z,3*k,dt); up=damp(up,M.up*(1+R.wide*.11)*z,3*k,dt); look=damp(look,M.look,3*k,dt); ly=damp(ly,M.ly,3*k,dt); fov=damp(fov,M.fov+(f.fov||0),6*k,dt);
     R.x=damp(R.x,f.x,9*k,dt); R.z=damp(R.z,f.z,9*k,dt); gy=damp(gy,world.heightAt(f.x,f.z)+(f.air||0)*.35,5*k,dt); const sp=Math.hypot(f.vx||0,f.vz||0); R.lx=damp(R.lx,(f.vx||0)*.24,2*k,dt); R.lz=damp(R.lz,(f.vz||0)*.24,2*k,dt);
     if(f.yaw!==undefined&&f.yaw!==null&&R.manual<=0) R.yawT=f.yaw; if(R.manual>0) R.manual-=dt; R.yaw+=wrap(R.yawT-R.yaw)*(1-Math.exp(-M.yawK*k*dt));
     let fx=R.x+R.lx,fz=R.z+R.lz; const s=Math.sin(R.yaw),c=Math.cos(R.yaw); if(f.focus){ /* 우두머리 쪽으로 당기되, 주인공의 발이 화면 아래로 나가지 않을 만큼만 */ const dx=(f.focus.x-fx)*f.focus.w,dz=(f.focus.z-fz)*f.focus.w, F1=Math.max(-2.4,Math.min(back*.13,-(dx*s+dz*c))), L1=Math.max(-3.4,Math.min(3.4,dx*c-dz*s)); fx+=-s*F1+c*L1; fz+=-c*F1-s*L1 } // yaw 0 = 카메라가 +Z 에서 -Z 를 봄

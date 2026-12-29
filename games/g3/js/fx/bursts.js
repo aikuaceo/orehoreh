@@ -12,8 +12,8 @@ varying vec2 vUv; varying vec4 vP,vQ; varying float vS;
 void main(){
   float u=vP.x,kind=vP.w,row=vP.y; vec3 c; float a;
   if(kind<1.5){                                  // 0,1 먹 두 가지: 붓을 턴 진한 획이 한순간 튀고, 그 아래 물에 풀린 옅은 먹이 번지다 흩어진다. 먼 것은 더 옅다
-    float k=pow(u,.80); vec3 s=flip(uInk,vUv,k*31.,0.,0.); float d=kind<.5?s.r:s.g,far=smoothstep(13.,28.,vQ.y); float wash=st(.17+.14*k,d),dk=st(.52+.08*k+.06*far,d); a=wash*(.44+.54*dk)*(1.-k*k*k*k)*mix(1.,.78,far);
-    c=mix(mix(vec3(.100,.086,.120),vec3(.20,.185,.24),far),mix(vec3(.010,.009,.016),vec3(.060,.055,.085),far*.8),dk); if(row<${ROW.ink}.-.5||row>${ROW.ink}.+.5) c=mix(ramp(.85,row),ramp(.25,row),dk); }
+    float k=pow(u,.80); vec3 s=flip(uInk,vUv,k*31.,0.,0.); float d=kind<.5?s.r:s.g,far=smoothstep(13.,28.,vQ.y); float wash=st(.17+.14*k,d),dk=st(.52+.08*k+.06*far,d); a=wash*(.30+.42*dk)*(1.-k*k*k)*mix(1.,.78,far);
+    c=mix(mix(uSoil*2.6+vec3(.030,.026,.050),vec3(.20,.185,.24),far),mix(uSoil*.9+vec3(.006,.005,.012),vec3(.060,.055,.085),far*.8),dk); if(row<${ROW.ink}.-.5||row>${ROW.ink}.+.5) c=mix(ramp(.85,row),ramp(.25,row),dk); }
   else if(kind<2.5){                             // 2 흙먼지: 물에 푼 흙빛 물감처럼 번지는 뭉치. 가장자리는 풀리고 속은 붓결이 비친다. 해 쪽 면을 밝힌 두 톤, 무대 빛을 받는다
     vec2 q=vUv-.5; float sd=vS*.37,n1=nz(q*.8+vec2(sd,sd*.7-u*.10)).r,n2=nz(q*1.6+vec2(-sd,sd+u*.14)).r,f=pow(u,.8)*27.; vec2 w=(vec2(n1,n2)-.5)*.12; float sg=vS<0.?-1.:1.; float d=flip(uInk,vUv+w,f,0.,0.).b,o=flip(uInk,vUv+w+vec2(.06*sg,.09),f,0.,0.).b;
     float e=d*(1.15-.75*abs(n2-.52)*2.-.35*u*n1); float lit=smoothstep(-.10,.26,d-o+(n1-.5)*.30); a=smoothstep(.0,.72,e)*.58*smoothstep(0.,.06,u)*(1.-smoothstep(.50,1.,u)); c=mix(ramp(1.,row)*.90,ramp(.0,row)*1.04,lit)*uStage; }

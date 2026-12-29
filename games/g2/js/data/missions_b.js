@@ -29,7 +29,7 @@ const lowerGun = M => {
   a.actSafe = function (dt) { this.speed = 0; if (this.t < 9) { this.faceTo(-14, -120); return this.play('idle_guard') } delete this.actSafe; this.safe = 'flee'; this.goal = [this.pos.x - 6, this.pos.z - 40] };
 };
 
-// 김량장: 총구가 불을 뿜는 동안 그 아래 줄은 눈에 엎드려 못 오른다. 눌러 두거나 막으면 다시 일어선다.
+// 김량장: 총구가 불을 뿜는 동안 그 아래 줄은 눈에 엎드려 못 오른다. 눌러 두거나 막으면 다시 일어선다. 다시 하는 판(M.ease)에서는 기어서라도 오르고, 빈 총을 잇는 사람이 준다.
 // [총구 자리(장소의 이름), 그 아래를 오르는 줄]
 const LANES = [['top_l', 'tr1'], ['top_m', 'tr2'], ['top_r', 'tr3']];
 const atGun = (M, gun) => M.actors.find(a => (a.gid === gun || a.gid === 'nx_' + gun) && a.alive && !a.safe && !a.gone);
@@ -37,7 +37,7 @@ const pinLanes = M => {
   for (const [gun, tr] of LANES) {
     const g = atGun(M, gun);
     if (!g || g.script || g.pinned > 0) continue;
-    for (const a of M.actors) if (a.gid === tr && a.alive && a.path && a.ps > a.path.len * .2 && a.ps < a.path.len * .9) a.halt = Math.max(a.halt || 0, .7);
+    for (const a of M.actors) if (a.gid === tr && a.alive && a.path && a.ps > a.path.len * .2 && a.ps < a.path.len * .9) a.halt = Math.max(a.halt || 0, M.ease ? .3 - .08 * M.ease : .7);
   }
 };
 // 빈 총으로 고개 너머에서 한 사람이 달려와 잇는다: 총구마다 두 번까지, 비고 나서 10초 뒤
@@ -48,7 +48,7 @@ const relieve = M => {
     const h = M.env.spots?.mg?.find(s => s.id === gun)?.pos, e = 'empty' + i, n = 'next' + i;
     if (!h || M.fightT < 1 || atGun(M, gun)) { F[e] = 0; return }
     F[e] ||= M.fightT;
-    if (M.fightT - F[e] < 10 + i || (F[n] || 0) >= 2) return;
+    if (M.fightT - F[e] < 10 + i || (F[n] || 0) >= Math.max(0, 2 - M.ease)) return;
     F[n] = (F[n] || 0) + 1; F[e] = 0; F.relief = true;
     const [a] = M.spawnGroup({id: 'nx_' + gun, type: 'pva_mg', n: 1, at: [h[0] + 1.5, h[2] - 13], spread: 0, ai: 'gunner', alarmed: true, label: '이어받은 사수', skill: .8});
     a.script = (a, dt) => { if (a.walkTo(h[0], h[2], 4.4, dt)) { a.script = null; a.pos.y = h[1] } a.low = false; a.play(a.moveClip() || 'run'); return true };
@@ -109,7 +109,7 @@ export const MISSIONS_B = [
 // 강을 걸어서 건널 길을 아는 것은 고향이 저 건너인 병사 하나뿐이다. 포 옆의 탄약 상자, 오른쪽 언덕 위의 쌍안경.
 { id: 'g2-15', battle: 'northward', name: '여울을 아는 병사', kind: 'chain',
   env: {id: 'taedong_river', variant: {season: 'autumn', time: 'day', weather: 'clear'}},
-  weapon: 'unertl', time: 122, autoEnd: false, auto: {avoid: ['gun_a', 'gun_b']}, temp: 13, wind: {speed: 1.2, dir: .25, gust: .15}, enemyAcc: .5, enemyFocus: .7, foeAcc: .5, allyKills: 2, smoke: false,
+  weapon: 'unertl', time: 122, autoEnd: false, auto: {avoid: ['gun_a', 'gun_b']}, temp: 13, wind: {speed: 1.2, dir: .25, gust: .15}, enemyAcc: .5, enemyFocus: .7, foeAcc: .32, allyKills: 2, smoke: false,
   brief: {place: '평양, 대동강 동쪽 강둑', date: '1950년 10월 19일', goal: '대동강을 건너는 부대를 엄호한다'},
   intro: [
     {t: 0, pos: [-26, 24, 18], look: [4, 4, -200], fov: 50}, {t: 3.4, pos: [-3, 11, 5], look: [-14, 3, -190], fov: 38},
@@ -145,8 +145,8 @@ export const MISSIONS_B = [
     {id: 'gate', type: NK, n: 6, path: 'gun_run_left', from: .12, ai: 'assault', stay: true, cols: 2, delay: 53, alarmed: true},
   ],
   objectives: [
-    {id: 'cross', text: '강을 건넌 사람 {n}/{of}', type: 'reach', group: ['ford1', 'ford2', 'ford3'], of: 8, main: true},
-    {id: 'keep', text: '여울의 병사 지키기', type: 'protect', group: ['ford1', 'ford2', 'ford3'], total: 12, max: 4, main: true},
+    {id: 'cross', text: '강을 건넌 사람 {n}/{of}', type: 'reach', group: ['ford1', 'ford2', 'ford3'], of: 7, main: true},
+    {id: 'keep', text: '여울의 병사 지키기', type: 'protect', group: ['ford1', 'ford2', 'ford3'], total: 12, max: 5, main: true},
     {id: 'eye', text: '언덕 위 관측병', type: 'special', ids: ['eye'], of: 1, main: false},
     {id: 'box_a', text: '왼쪽 탄약 상자', type: 'destroy', ids: ['ammo_gun_a'], of: 1, main: false, hidden: true},
     {id: 'box_b', text: '오른쪽 드럼통', type: 'destroy', ids: ['drum_shore'], of: 1, main: false, hidden: true},

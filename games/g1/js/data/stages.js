@@ -9,7 +9,7 @@ const CORE = [
     {t: 'paddy', poly: [[7, 28], [20, 27], [21, 36], [8, 37]], ang: .06}, {t: 'paddy', poly: [[45, 38], [57, 37], [58, 46], [46, 47]], ang: -.05}, {t: 'paddy', poly: [[14, 2], [25, 1], [26, 9], [16, 10.5]], ang: .1},
     {t: 'sandbag', pts: [[28.5, 23.4], [32.4, 22.8]]}, {t: 'sandbag', pts: [[39.6, 22.8], [43.5, 23.4]]}, {t: 'sandbag', pts: [[22, 24.2], [26, 23.8]]}, {t: 'sandbag', pts: [[46.6, 23.8], [49.4, 24]]}, {t: 'sandbag', pts: [[53.6, 24], [56.4, 23.8]]}, {t: 'wire', pts: [[25, 21.4], [32.4, 21.3]]}, {t: 'wire', pts: [[39.6, 21.3], [46, 21.4]]},
     {t: 'village', at: [23, 41], n: 6, kind: 'mixed'}, {t: 'village', at: [64, 40], n: 5, kind: 'choga'}, {t: 'village', at: [60, 9.6], n: 3, kind: 'choga'}, {t: 'prop', id: 'zelkova', at: [43, 32]},
-    {t: 'forest', poly: [[-2, -2], [13, -2], [13, 6], [-2, 7]], kind: 'mixed', density: .5}, {t: 'forest', poly: [[61, -2], [76, -2], [76, 6], [63, 6]], kind: 'pine', density: .5}, {t: 'trees', at: [29, 8], n: 5, r: 4}, {t: 'trees', at: [8, 45], n: 7, r: 5}, {t: 'trees', at: [70, 26], n: 6, r: 4}, {t: 'trees', at: [16, 24.5], n: 5, r: 4}, {t: 'rocks', at: [59, 13.4], n: 4, r: 3}, {t: 'rocks', at: [19, 13], n: 4, r: 4},
+    {t: 'forest', poly: [[-2, -2], [13, -2], [13, 6], [-2, 7]], kind: 'mixed', density: .5}, {t: 'forest', poly: [[61, -2], [76, -2], [76, 6], [63, 6]], kind: 'pine', density: .5}, {t: 'trees', at: [21.4, 12.8], n: 4, r: 2.2}, {t: 'trees', at: [8, 45], n: 7, r: 5}, {t: 'trees', at: [70, 26], n: 6, r: 4}, {t: 'trees', at: [16, 24.5], n: 5, r: 4}, {t: 'rocks', at: [59, 13.4], n: 4, r: 3}, {t: 'rocks', at: [19, 13], n: 4, r: 4},
     {t: 'poles', pts: [[33.6, 1], [33.6, 11]], gap: 150}, {t: 'poles', pts: [[33, 32.4], [34.6, 46]], gap: 160}, {t: 'explosive', at: [40.5, 9]}, {t: 'explosive', at: [41.2, 9.6]}, {t: 'explosive', id: 'ammo', at: [30.5, 10.5]}, {t: 'crater', at: [38, 12], n: 3}, {t: 'crater', at: [36, 25], n: 3}, {t: 'camp', at: [30, 36], n: 3, med: 1}]},
   deploy: {zone: [22, 22, 28, 8.4], face: 'N'}, zones: {bridge: [36, 23.6, 4.6], ford: [51.5, 24, 4], north: [36, 9, 5]},
   waves: [
@@ -90,7 +90,7 @@ const CORE = [
   objectives: [{id: 'dyke', type: 'hold', zone: 'dyke', time: 118, text: '둑을 지키세요'}, {id: 'land', type: 'capture', zone: 'landing', time: 5, after: {obj: 'dyke'}, text: '뗏목이 닿는 물가를 되찾으세요'}, {id: 'fordz', type: 'capture', zone: 'ford', time: 5, after: {obj: 'dyke'}, text: '물속 다리 어귀를 되찾으세요'}, {id: 'cut', type: 'hold', zone: 'ford', time: 24, after: {obj: 'fordz'}, grace: 20, text: '물속 다리를 끊을 때까지 지키세요'}] },
 
 // ───────────────────────── 12 인천: 해벽 넘기 ─────────────────────────
-{ id: 'g1-12', battle: 'incheon', name: '해벽을 넘어', mode: 'capture', time: 285, par: {alive: .6, obj: 'homes'}, light: 'dusk', weather: null, power: .64, force: 'marine', plane: 'f4u', ourTank: 'm26', wind: [14, 2], botSkills: ['charge', 'airstrike', 'aid', 'smoke'],
+{ id: 'g1-12', battle: 'incheon', name: '해벽을 넘어', mode: 'capture', time: 285, par: {alive: .6, obj: 'homes'}, light: 'dusk', weather: null, power: .67, force: 'marine', plane: 'f4u', ourTank: 'm26', wind: [14, 2], botSkills: ['charge', 'airstrike', 'aid', 'smoke'],
   map: {w: 84, h: 48, seed: 915, base: 'dirt', season: 'autumn', features: [
     {t: 'area', poly: [[24, -4], [88, -4], [88, 52], [24, 52]], kind: 'city'}, {t: 'sea', poly: [[-6, -6], [12, -6], [13, 8], [12, 18], [13.4, 28], [12, 38], [13, 54], [-6, 54]]}, {t: 'area', poly: [[11, -6], [16.4, -6], [15.6, 8], [16.8, 18], [15.8, 30], [16.6, 40], [16, 54], [11, 54]], kind: 'mud'}, {t: 'area', poly: [[15.6, -6], [23, -6], [23, 54], [15.8, 54], [16.4, 40], [15.8, 30], [16.6, 18], [15.4, 8]], kind: 'beach'},
     {t: 'seawall', pts: [[22.2, -4], [22.4, 4], [22.2, 11.8]]}, {t: 'seawall', pts: [[22.2, 14.6], [22.5, 18], [22.2, 21.6]]}, {t: 'seawall', pts: [[22.2, 24.4], [22.5, 28], [22.2, 32]]}, {t: 'seawall', pts: [[22.2, 34.8], [22.4, 42], [22.2, 53]]},
@@ -108,7 +108,7 @@ const CORE = [
   waves: [
     {hold: true, from: [26.6, 16.6], to: 'wall', units: {nk_rifle: 16, nk_mg: 3}, face: 180, counter: 130, mods: {hp: 1.3, dmg: 1.3}}, {hold: true, from: [26.6, 29.4], to: 'wall', units: {nk_rifle: 16, nk_mg: 3}, face: 180, counter: 130, mods: {hp: 1.3, dmg: 1.3}},
     {pre: true, at: 4, from: [31, 23], to: [20.4, 23, 3], units: {nk_rifle: 26, nk_smg: 13, nk_officer: 1}, order: 'charge', say: '해벽 틈으로 쏟아져 나옵니다!'},
-    {at: 21, from: [43, 21], to: 'wall', units: {nk_rifle: 26, nk_smg: 12}, order: 'charge'},
+    {at: 19, from: [43.6, 11], to: 'wall', units: {nk_rifle: 14, nk_smg: 6}, order: 'charge'}, {at: 21, from: [43.8, 34.6], to: 'wall', units: {nk_rifle: 12, nk_smg: 6}, order: 'charge'},
     {when: {obj: 'wall'}, delay: 2, from: [46, 24], to: 'wall', units: {nk_rifle: 28, nk_smg: 14, nk_officer: 1}, order: 'charge', say: '시내에서 되받아 옵니다. 해벽을 등지고 서세요!'},
     {when: {obj: 'wall'}, delay: 14, from: [26, 5], to: 'wall', units: {nk_rifle: 26, nk_smg: 12}, order: 'charge', say: '북쪽 부두 길로도 옵니다!', banner: '북쪽에서도 적', sub: '해벽 위를 비우지 마세요'},
     {when: {obj: 'wall'}, delay: 27, from: [26, 42], to: 'wall', units: {nk_rifle: 26, nk_smg: 14}, order: 'charge', say: '이번에는 남쪽입니다!'},
@@ -124,7 +124,7 @@ const CORE = [
   turns: [{at: 100, light: 'night', sec: 24}],
   objectives: [{id: 'wall', type: 'capture', zone: 'wall', time: 5, text: '해벽 위를 빼앗으세요'}, {id: 'keep', type: 'hold', zone: 'wall', time: 54, after: {obj: 'wall'}, grace: 20, text: '해벽 위를 지키세요'}, {id: 'yard', type: 'capture', zone: 'yard', time: 5, after: {obj: 'keep'}, text: '부두 창고를 빼앗으세요'}, {id: 'hill', type: 'capture', zone: 'hill', time: 6, after: {obj: 'yard'}, text: '시내가 보이는 언덕을 차지하세요'}, {id: 'homes', type: 'protect', tag: 'home', count: 5, optional: true, text: '집 다섯 채 넘게 지키기'}] },
 // ───────────────────────── 18 장진호: 눈 속의 한 줄 길 ─────────────────────────
-{ id: 'g1-18', battle: 'jangjin', name: '눈보라 속 한 줄 길', mode: 'breakout', time: 285, par: {alive: .5, obj: 'all4'}, light: 'dusk', weather: 'blizzard', power: .72, uniform: 'winter', plane: 'f4u', ourTank: 'm26', wind: [-22, 9], botSkills: ['charge', 'airstrike', 'aid', 'rally'],
+{ id: 'g1-18', battle: 'jangjin', name: '눈보라 속 한 줄 길', mode: 'breakout', time: 285, par: {alive: .5, obj: 'all4'}, light: 'dusk', weather: 'blizzard', power: .69, uniform: 'winter', plane: 'f4u', ourTank: 'm26', wind: [-22, 9], botSkills: ['charge', 'airstrike', 'aid', 'rally'],
   map: {w: 104, h: 52, seed: 1127, base: 'snow', season: 'winter', features: [
     {t: 'hill', poly: [[-4, -4], [34, -4], [40, 3], [34, 9], [20, 10.4], [6, 7], [-4, 7]], lv: 1}, {t: 'hill', poly: [[-4, -4], [28, -4], [30, 2], [20, 6], [6, 3.4], [-4, 3]], lv: 2}, {t: 'hill', poly: [[-4, 29], [12, 27], [26, 30], [40, 34.4], [42, 44], [36, 56], [-4, 56]], lv: 1}, {t: 'hill', poly: [[-4, 34], [12, 32.4], [25, 35], [34, 40], [32, 56], [-4, 56]], lv: 2},
     {t: 'hill', poly: [[62, -4], [108, -4], [108, 12], [94, 15], [78, 13], [66, 9]], lv: 1}, {t: 'hill', poly: [[72, -4], [108, -4], [108, 7], [92, 9], [78, 6.4]], lv: 2}, {t: 'hill', poly: [[60, 40], [74, 36.4], [90, 37.6], [108, 36], [108, 56], [58, 56]], lv: 1}, {t: 'hill', poly: [[68, 45], [82, 42], [108, 42.4], [108, 56], [66, 56]], lv: 2},
@@ -184,7 +184,7 @@ const CORE = [
   objectives: [{id: 'ring', type: 'hold', zone: 'village', time: 200, grace: 14, text: '날이 밝을 때까지 마을을 지키세요'}] },
 
 // ───────────────────────── 36 백마고지: 고지의 주인 ─────────────────────────
-{ id: 'g1-36', battle: 'baekma', name: '고지의 주인', mode: 'hold', time: 215, par: {alive: .45, best: .65}, light: 'night', weather: null, power: .75, refill: true, ourTank: 'm46', plane: 'f51_rok', wind: [10, -4], nightVision: 240, botSkills: ['charge', 'barrage', 'aid', 'rally'],
+{ id: 'g1-36', battle: 'baekma', name: '고지의 주인', mode: 'hold', time: 215, par: {alive: .45, best: .65}, light: 'night', weather: null, power: .77, refill: true, ourTank: 'm46', plane: 'f51_rok', wind: [10, -4], nightVision: 240, botSkills: ['charge', 'barrage', 'aid', 'rally'],
   map: {w: 72, h: 60, seed: 395, base: 'dirt', season: 'autumn', features: [
     {t: 'area', poly: [[-4, 46], [24, 44], [50, 45], [76, 43], [76, 64], [-4, 64]], kind: 'grass'}, {t: 'area', poly: [[-4, -4], [76, -4], [76, 9], [50, 10], [22, 9], [-4, 11]], kind: 'grass'},
     {t: 'hill', poly: [[6, 21], [18, 14], [36, 12.4], [54, 14.4], [66, 21], [68, 31], [60, 40], [42, 44], [24, 43.4], [10, 38], [4, 30]], lv: 1}, {t: 'hill', poly: [[14, 23], [24, 17.6], [37, 16.6], [50, 18], [59, 23.6], [59, 31], [51, 37], [38, 39.4], [24, 38], [14.6, 32]], lv: 2}, {t: 'hill', poly: [[23, 24.6], [30, 21.6], [38, 21], [46, 22.4], [50.4, 26], [48, 31], [40, 33.6], [30, 33], [23.4, 29.6]], lv: 3},

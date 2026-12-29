@@ -18,7 +18,7 @@ const DIS_V=/*glsl*/`
   // 흩어질 때 몸이 바람 쪽으로 붓 자국처럼 끌려간다
   vec3 disMove(vec3 p,vec3 r){ if(uDis<.001) return p; float n=texture2D(uBrushT,vec2(r.z*.31+r.x*.2,r.y*.8+r.x*.5)).r; float k=uDis*uDis; return p+uDrift*k*(.15+1.9*n*n); }
 `;
-const SEE={value:new THREE.Vector4(0,0,0,0)};   // 주인공의 화면 자리(px)·반경(px)·깊이
+const SEE=TOON.SEE;   // 주인공의 화면 자리(px)·반경(px)·깊이
 const DIS_F=/*glsl*/`
   uniform float uDis,uTime; uniform sampler2D uBrushT; uniform vec4 uDisDir,uSee; varying vec3 vR; varying vec4 vX;
   // 신수가 카메라와 주인공 사이를 지나면 주인공 둘레가 부드럽게 비친다
@@ -47,7 +47,7 @@ const END=/*glsl*/`
 const BLEND={transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
 const shared=()=>({uTime:TOON.G.uTime,uBrushT:TOON.G.uBrushT,uRes:TOON.G.uRes,uLineK:TOON.G.uLineK,uSee:SEE});
 // 짐승 하나의 재질들이 함께 쓰는 값
-const _sv=new THREE.Vector4(); function seeAt(c){ const p=TOON.peekPos?.(), r=TOON.G.uRes.value; if(!p||!(p.w>0)){ SEE.value.set(0,0,0,0); return } c.updateMatrixWorld(); _sv.set(p.x,p.y,p.z,1).applyMatrix4(c.matrixWorldInverse).applyMatrix4(c.projectionMatrix); const w=_sv.w; if(w<=.2){ SEE.value.set(0,0,0,0); return } SEE.value.set((_sv.x/w*.5+.5)*r.x,(_sv.y/w*.5+.5)*r.y,1.35*c.projectionMatrix.elements[5]/w*r.y*.5,w) }
+const seeAt=TOON.seeAt;
 export const spiritUniforms=(o={})=>({uDis:{value:0},uDrift:{value:V(0,.9,-1.6)},uDisDir:{value:new THREE.Vector4(0,0,.25,.35)},uFade:{value:1},uGlow:{value:1},uFlash:{value:0},uTint:{value:new THREE.Vector4(1,1,1,0)},uLV:{value:V(0,1,0)},uAura:{value:1},...o});
 
 /** 툰 + 비침 + 가장자리 빛 + 흩어짐.

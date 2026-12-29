@@ -53,7 +53,7 @@ def tippath(s, D, v, z, x, up=.075, ph=.5, soft=.06):
     T = s.dur; u = (s.t / T + ph) % 1.; Lg = v * D * T; a = np.clip((u - D) / (1 - D), 0, 1); e = a * a * (3 - 2 * a); return np.stack([np.broadcast_to(x, u.shape), .012 + np.where(u < D, 0, up * np.sin(np.pi * a) ** .9), np.where(u < D, z + Lg / 2 - v * T * u, z - Lg / 2 + Lg * e)], 1)
 def jog(s, v=2.7, lean=13, arms=1.):
     """a hurried run with short steps and low feet, so that the feet stay under skirt and coat"""
-    runner(s, v, .40, -.085, [(.20, -.36, .225, 46), (.42, -.17, .262, 42), (.64, .09, .210, 22), (.84, .29, .136, 0)], 38, -.062, .016, lean, (0, lean + 7), 8, width=.078, ct=9., pt=8.); t, w = s.t, s.w1
+    runner(s, v, .40, -.085, [(.18, -.315, .168, 40), (.40, -.150, .190, 33), (.63, .09, .168, 16), (.84, .28, .124, -2)], 36, -.066, .014, lean, (0, lean + 7), 8, width=.078, ct=9., pt=8.); t, w = s.t, s.w1
     for k, g in (('r', 1), ('l', -1)): a = g * np.cos(w * t - .25); b = g * np.cos(w * t - .75); s.hand[k].fk[:] = cat(8 + 24 * a * arms, 17 + 3 * a, 16 + 6 * a, 92 + 12 * b * arms, 10, 4 - 6 * b, 0 * t); s.fingers(k, 'relax*.5+fist*.5')
     s.meta['prop'] = None; return s
 def st(R, name, dur, **k): return start(R, name, dur, True, prop=None, **k)
@@ -131,9 +131,9 @@ def strapl(s, b=0.): reach(s, 'l', [(0, 'chest', (.118, .085, .175), ([-.34, .28
 @clip('k_walk_staff', 'g3k')
 def k_walk_staff(R):
     """under the frame: bent forward, heavy short steps, the staff goes with the left foot"""
-    s = st(R, 'k_walk_staff', 1.14); v = 1.05; wk(s, v=v, D=.65, lean=4., bob=.012, sway=.027, yawp=4., arms=.4, hs=-12, to=40, width=.098, turn=2.); w = TAU / s.dur
+    s = st(R, 'k_walk_staff', 1.08); v = 1.32; wk(s, v=v, D=.63, lean=4., bob=.012, sway=.027, yawp=4., arms=.4, hs=-12, to=40, width=.098, turn=2.); w = TAU / s.dur
     for k in S2: s.foot[k].knee[:] = 9
-    s.pel[:, 1] -= .026 * s.h; s.pel[:, 2] -= .045 * s.h; s.pel_r[:, 1] += 7; s.chest[:, 1] += 19; s.head[:, 1] = 8 - np.cos(2 * w * s.t - .9); tip = tippath(s, .62, v * LEG, .16, -.355, .080, 0.); stick(s, tip, (-.325, .215 + .055 * np.cos(w * s.t)), STAFF); return strapl(s, np.cos(2 * w * s.t - 1.7))
+    s.pel[:, 1] -= .034 * s.h; s.pel[:, 2] -= .045 * s.h; s.pel_r[:, 1] += 7; s.chest[:, 1] += 19; s.head[:, 1] = 8 - np.cos(2 * w * s.t - .9); tip = tippath(s, .62, v * LEG, .16, -.355, .080, 0.); stick(s, tip, (-.325, .215 + .055 * np.cos(w * s.t)), STAFF); return strapl(s, np.cos(2 * w * s.t - 1.7))
 @clip('k_run_staff', 'g3k')
 def k_run_staff(R):
     """quick short steps under the load, the staff carried level"""

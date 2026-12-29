@@ -72,7 +72,7 @@ class Mission {
     this.quality = this.settings.quality === 'auto' ? 'high' : this.settings.quality;
     this.diff = {...(DIFF[this.settings.difficulty] || DIFF.normal), ...(this.def.diff || {})};
     this.seed = this.settings.seed ?? this.def.seed ?? 7; this.R = rng(this.seed);
-    this.bus = emitter(); this.on = (n, f) => this.bus.on(n, f); this.audio = audio;
+    this.bus = emitter(); this.on = (n, f) => this.bus.on(n, f); this.audio = audio; this.setEase(this.settings.ease || 0);
 
     this.t = 0; this.fightT = 0; this.rt = 0; this.phase = 'load'; this.paused = false; this.manual = false;
     this.actors = []; this.timers = []; this.groups = {}; this.spawned = {}; this.pending = []; this.paths = {}; this.allies_ = []; this.foes_ = [];
@@ -86,6 +86,13 @@ class Mission {
     this.state = newState();
   }
   emit(n, d) { this.bus.emit(n, d) }
+  // 완만함 0~3: 물러난 임무를 다시 할수록 한 단계씩(화면 ui/play.js 가 센다). 적의 발과 사격이 늦어지고, 시간과 지킬 것의 한도가 조금 늘어난다.
+  // 쉬움은 한 단계에서 시작하고, 어려움에는 없다. 싸우는 도중에 불러도 된다(목표 수는 objectives.js 가 맞춘다)
+  setEase(n) {
+    const D = this.settings.difficulty, e = this.ease = D === 'hard' ? 0 : Math.min(3, Math.max(0, (n | 0) + (D === 'easy' ? 1 : 0)));
+    this.easing = {foot: 1 - .075 * e, foe: 1 - .22 * e, slack: e, time: 1 + .1 * e};
+    this.timeCap = this.def.time ? this.def.time * (this.def.timeWins || this.def.noFire ? 1 : this.easing.time) : 0; this.script?.ease();
+  }
   // 임무 자료에 고칠 것이 있을 때 남기는 쪽지. 시험 도구(test/g2_mission.mjs)가 모아 보여 준다.
   note(t) { if (!this.notes.includes(t)) { this.notes.push(t); console.info('[임무 ' + this.def.id + '] ' + t) } }
   event(n, d) { this.bus.emit(n, d) }
@@ -490,7 +497,8 @@ class Mission {
       P.heat = Math.max(0, P.heat - w.cool * dt * (P.firing && !P.over ? .25 : 1));
       if (P.over && P.heat < .35) P.over = false;
     }
-    // 눈길: 손가락을 뗀 자리에서 멈춘다(관성 없음)
+    // 눈길: 손가락을 뗀 자리에서 멈춘다(관성 없음). 쉬움·보통에서는 겨눈 표적이 걸으면 함께 돈다
+    this.follow(dt);
     const k = 1 - Math.exp(-rdt * (s.k > .5 ? 22 : 26)), y0 = P.yaw, p0 = P.pitch, r = Math.max(rdt, 1e-3), f = s.k > .5 ? 9 : 1;
     P.yaw += (P.wy - P.yaw) * k; P.pitch += (P.wp - P.pitch) * k;
     P.moving.x = damp(P.moving.x, 0, 10, rdt); P.moving.y = damp(P.moving.y, 0, 10, rdt);

@@ -2,6 +2,7 @@
 // 열차는 앞차(기관차)를 따라 이어진 칸으로 움직이고, 참매가 그 위에 탈 수도 있다(ride).
 import * as THREE from 'three';
 import {clamp, damp, dampAngle, wrapAngle, Spring} from './util.js';
+import {L} from './physics.js';
 
 // 지붕 없는 배: 뱃전과 바닥만 총알을 막는다. 상자 하나로 두면 안에 탄 사람이 보이지 않는 벽에 가려 하나도 맞지 않는다. [반크기, 가운데] (배 기준 m)
 const OPEN = {
@@ -116,7 +117,7 @@ export class Vehicles {
   }
   drive(v, dt) {
     const M = this.M, P = v.path;
-    let want = M.fightT < v.start ? 0 : v.want * v.mobil;
+    let want = M.fightT < v.start ? 0 : v.want * v.mobil * (v.side === 'enemy' ? M.easing.foot : 1);
     if (v.def.stopAt != null) { const d = v.def.stopAt * P.len - v.s; if (d < 14) want = Math.min(want, Math.max(0, d * .45)); if (d < .6) want = 0 }
     // 앞차와 부딪히지 않게(부서진 차가 길을 막으면 적의 뒤차는 선다)
     let wreck = null;
@@ -295,6 +296,24 @@ export class Vehicles {
     }
     return best;
   }
+  // 이 방향으로 날아온 대전차탄이 값을 하는가: 궤도면 끊기고, 다른 곳은 넉넉히 뚫려야 한다(가장 약하게 터져도)
+  pierces(v, at, d) {
+    const z = this.zoneAt(v, at, d); if (!z) return false; if (z.name === 'track') return true;
+    let cos = 1; if (z._n) { _n.copy(z._n).transformDirection(v.group.matrixWorld); cos = Math.max(.05, Math.abs(_n.x * d[0] + _n.y * d[1] + _n.z * d[2])) }
+    return (this.M.ammo?.heat || 60) * .86 > (z.armor ?? 40) / cos * (z.name === 'front' ? 1.9 : 1);
+  }
+  // 대전차탄으로 노릴 자리: 눈에서 보아 뚫리는 곳 가운데 가장 넓게 보이는 것(구역의 번호). 없으면 -1. 고른 곳은 막히기 전까지 바꾸지 않는다
+  weakSpot(v, eye, keep = -1) {
+    v.group.updateWorldMatrix(true, false); let best = -1, B = 0; const Z = v.m.zones;
+    for (let i = 0; i < Z.length; i++) {
+      const z = Z[i]; if (!/side|engine|rear|track/.test(z.name)) continue;
+      z.box.getCenter(_v).applyMatrix4(v.group.matrixWorld); const c = [_v.x, _v.y, _v.z], D = Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]), d = [(c[0] - eye[0]) / D, (c[1] - eye[1]) / D, (c[2] - eye[2]) / D];
+      const at = [c[0] - d[0] * 6, c[1] - d[1] * 6, c[2] - d[2] * 6]; if (!this.pierces(v, at, d) || this.M.phys.blocked(eye, c, L.STATIC, 1.6)) continue;
+      const s = Math.sin(v.yaw), k = Math.cos(v.yaw), f = Math.abs(d[0] * s + d[2] * k), g = Math.abs(d[0] * k - d[2] * s), w = (z.box.max.x - z.box.min.x) * f + (z.box.max.z - z.box.min.z) * g, a = w * (z.box.max.y - z.box.min.y) * (i === keep ? 2.2 : 1);
+      if (a > B) { B = a; best = i }
+    }
+    return best;
+  }
   // 대전차탄: 관통력(mm)과 장갑 두께, 맞은 각도로 정한다. 정면에 얕게 맞은 로켓은 튕긴다.
   heatHit(v, r, at, d) {
     const M = this.M, z = this.zoneAt(v, at, d), zone = z?.name || 'side';
@@ -318,7 +337,7 @@ export class Vehicles {
   // 멈춰 선 차에서 병사들이 뛰어내린다
   stop(v) {
     v.want = 0; v.mobil = 0;
-    if (v.bailed) return;
+    if (v.bailed || v.def.wreck) return;                       // wreck: 멈추는 것으로는 모자라고 터져야 하는 차
     v.bailed = true;
     for (const a of v.crew) if (a.alive && a.seat) this.M.after(.4 + this.M.R() * 1.4, () => { if (a.alive && a.seat) { a.leaveSeat(); a.startle('near', null, .1) } });
     this.M.onVehicle(v, 'stop');

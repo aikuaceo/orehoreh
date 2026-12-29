@@ -131,7 +131,7 @@ export async function lushen(k, P, { season = P.kind || k.v.season || 'summer', 
 //   lushen(dress)이 저절로 부르므로 풀을 그것으로 심는 장소는 할 일이 없다(끄기: near: false, 고치기: near: { grass, stone, no, keep }). 그 밖의 곳은 relight 앞에서 한 번: await underfoot(k, { sheet: await k.veg('grass_a'), ids: { low: […], tall: […] }, raw: [r, g, b], season: 'winter' })
 //   no = 풀도 돌도 두지 않는 땅의 겹 번호들(얼음·부두 바닥돌), keep(x, z) → 0~1 심어도 되는 몫, grass·stone = 많고 적음, raw = 그림의 빛깔에 바로 곱할 값(땅색과 섞지 않음)
 const cell = (i, j, s) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(s, 974634777) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 };
-export async function underfoot(k, { season = null, sheet = null, ids = null, grass = 1, stone = 1, gain = null, mix = null, tint = null, keep = null, raw = null, no = [], reach = 10 } = {}) {
+export async function underfoot(k, { season = null, sheet = null, ids = null, grass = 1, stone = 1, gain = null, mix = null, tint = null, keep = null, raw = null, no = [], reach = 13 } = {}) {
   const f = k.field, S = k._lush || {}, src = sheet || S.sheet; if (k.peek || !f || k._under || (!src && !stone)) return k._under || null; k._under = {};
   const T = k.THREE, N = k.N, e = k.eye || [0, 2, 0], sea = season || S.season || k.v.season || 'summer', dry = /early|winter|autumn/.test(sea), snowy = sea === 'winter', G0 = tint || S.C || (LEAF[sea] || LEAF.summer).grass, tone = groundTone(k), MAX = k.low ? 170 : 380, g1 = gain ?? S.gain ?? 1.12, m1 = mix ?? S.mix ?? .5, face = S.facing || (() => 1), AVG = dry ? [.17, .14, .085] : [.10, .11, .045];
   const lumi = c => .30 * c[0] + .59 * c[1] + .11 * c[2], shade = g => clamp(lumi(g) / lumi(G0) * 1.7, .36, 1), I = src?.idx || S.idx || {}, NM = ids || (dry ? { low: ['sw_b', 'tf_a', 'sw_b', 'tf_a', 'tf_b'], tall: ['tf_b', 'tf_a'] } : { low: ['sw_b', 'tf_a', 'sw_b', 'tf_a', 'tf_w', 'sw_w'], tall: ['tf_b', 'tf_w', 'tf_b'] });
@@ -155,14 +155,14 @@ export async function underfoot(k, { season = null, sheet = null, ids = null, gr
   const hard = (x, z) => { if (!no.length) return 0; const q = clamp(Math.round(f.az.idx(z)), 0, f.n - 1) * f.n + clamp(Math.round(f.ax.idx(x)), 0, f.n - 1); let s = 1e-6, b = 0; for (let l = 0; l < 4; l++) { const w = f.W[l]?.[q] || 0; s += w; if (no.includes(l)) b += w } return clamp(b / s) };
   // 심기: 카메라 (cx,cy,cz) 가 (ux,uz) 를 볼 때. 자리는 땅의 눈금에서 정하므로 카메라가 조금 움직여도 풀이 옮겨 다니지 않는다
   const plant = (cx, cy, cz, ux, uz, hw) => {
-    const rx = -uz, rz = ux, TY = k.y(cx + ux * 4.4, cz + uz * 4.4) + .14, L = [], Q = [];
-    const cap = (a, b, y) => { const side = Math.abs(b); if (a > 5.2) return .8; const line = lerp(cy, TY, clamp(a / 4.4)) - y - .03, s0 = .42 + a * .10; return side > s0 ? lerp(Math.max(.10, line), .75, smooth(s0, s0 + .5, side)) : Math.max(.07, line) }; // 카메라에서 표적의 발치로 가는 눈길 아래
+    const rx = -uz, rz = ux, TY = k.y(cx + ux * 6.6, cz + uz * 6.6) + .20, L = [], Q = [];
+    const cap = (a, b, y) => { const side = Math.abs(b); if (a > 9.6) return .8; const line = lerp(cy, TY, clamp(a / 6.6)) - y - .03, s0 = .42 + a * .07; return side > s0 ? lerp(Math.max(.12, line), .75, smooth(s0, s0 + .5, side)) : Math.max(.09, line) }; // 카메라에서 표적(5~9m)의 발치로 가는 눈길 아래
     const each = (g, sd, r, fn) => { const x0 = Math.floor((cx - r) / g), x1 = Math.ceil((cx + r) / g), z0 = Math.floor((cz - r) / g), z1 = Math.ceil((cz + r) / g); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const X = (i + cell(i, j, sd) * .9) * g, Z = (j + cell(i, j, sd + 1) * .9) * g, dx = X - cx, dz = Z - cz, a = dx * ux + dz * uz, b = dx * rx + dz * rz; if (a > .85 && a < r && Math.abs(b) < a * hw * 1.12 + .55) fn(X, Z, a, b, i, j) } };
     if (me) {
       each(k.low ? .50 : .34, 11, reach, (X, Z, a, b, i, j) => {
         const y = k.y(X, Z); if (drowned(y) || rough(X, Z, y, .20)) return; const t0 = tone(X, Z), lu = lumi(t0), green = snowy ? .12 : dry ? .62 : smooth(.84, 1.10, t0[1] / Math.max(.004, t0[0])), snow = snowy ? smooth(.22, .34, lu) : smooth(.34, .46, lu), n = .5 + 1.25 * N.fbm(X * .42 + 3, Z * .42, 2);
         const p = lerp(.16 + .62 * green, .10, snow) * clamp(.25 + 1.05 * n) * grass * (keep ? keep(X, Z) : 1) * (1 - hard(X, Z)); if (cell(i, j, 13) > p) return;
-        const tall = cell(i, j, 14) < (snow > .5 ? .34 : .16) && (Math.abs(b) > .5 + a * .12 || a > 5.4), ls = tall ? NM.tall : NM.low, id = ls[Math.floor(cell(i, j, 15) * ls.length)], m = I[id]; if (!m) return;
+        const tall = cell(i, j, 14) < (snow > .5 ? .34 : .16) && (Math.abs(b) > .5 + a * .10 || a > 9), ls = tall ? NM.tall : NM.low, id = ls[Math.floor(cell(i, j, 15) * ls.length)], m = I[id]; if (!m) return;
         const h = Math.min((tall ? lerp(.26, .52, cell(i, j, 16)) : lerp(.11, .24, cell(i, j, 16)) * (/^sw_/.test(id) ? .84 : 1)) * lerp(.8, 1.12, clamp(n)), cap(a, b, y)); if (h < .06) return;
         const s = h / m.h, M = clamp(m1 * lerp(.7, 1.25, cell(i, j, 18))), v = lerp(.84, 1.16, cell(i, j, 19)) * face(X, Z), dk = shade(t0), c = t0.map((q, o) => (snow > .5 ? G0[o] * .82 : lerp(q * 1.06, G0[o] * dk, M)) * g1 * v), av = m.m || AVG;
         L.push([a, X, y - .062 * h, Z, m.uv, m.w * s * lerp(.9, 1.25, cell(i, j, 17)), h, cell(i, j, 20) < .5 ? 1 : -1, h * .02, raw ? raw.map(q => q * v) : c.map((q, o) => clamp(q / Math.max(.004, av[o]), .05, 2)), t0]) });
@@ -170,30 +170,33 @@ export async function underfoot(k, { season = null, sheet = null, ids = null, gr
       for (let i = 0; i < n; i++) { const [, x, y, z, uv, w, h, fl, sw, c, t] = L[i]; P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; U.set(uv, i * 4); W[i * 4] = w; W[i * 4 + 1] = h; W[i * 4 + 2] = fl; W[i * 4 + 3] = sw; for (let o = 0; o < 3; o++) { C[i * 4 + o] = clamp(c[o] * .5) * 255; D[i * 4 + o] = clamp(Math.sqrt(Math.max(0, t[o]))) * 255 } C[i * 4 + 3] = 246; D[i * 4 + 3] = raw ? 0 : 255 }
       for (const q of ['iPos', 'iUv', 'iSz', 'iTint', 'iGr']) A[q].needsUpdate = true; g.instanceCount = n; k.stat.near = n; me.visible = n > 0 }
     if (!tried) stones(); if (st) {
-      each(k.low ? .95 : .62, 31, reach * .9, (X, Z, a, b, i, j) => { const y = k.y(X, Z); if (drowned(y) || rough(X, Z, y, .22)) return; const t0 = tone(X, Z), green = dry ? .4 : smooth(.84, 1.10, t0[1] / Math.max(.004, t0[0])); const wh = smooth(.24, .42, lumi(t0)); if (cell(i, j, 33) > lerp(.62, .22, green) * lerp(1, .42, wh) * stone * (1 - hard(X, Z))) return; Q.push([a, X, y, Z, Math.min(lerp(.022, .062, cell(i, j, 34)) * (cell(i, j, 35) < .12 ? 2.1 : 1), a < 5 && Math.abs(b) < .5 ? .07 : .16), cell(i, j, 36) * 6.283, t0]) });
+      each(k.low ? .95 : .62, 31, reach * .9, (X, Z, a, b, i, j) => { const y = k.y(X, Z); if (drowned(y) || rough(X, Z, y, .22)) return; const t0 = tone(X, Z), green = dry ? .4 : smooth(.84, 1.10, t0[1] / Math.max(.004, t0[0])); const wh = smooth(.24, .42, lumi(t0)); if (cell(i, j, 33) > lerp(.62, .22, green) * lerp(1, .42, wh) * stone * (1 - hard(X, Z))) return; Q.push([a, X, y, Z, Math.min(lerp(.022, .062, cell(i, j, 34)) * (cell(i, j, 35) < .12 ? 2.1 : 1), a < 8 && Math.abs(b) < .5 ? .08 : .16), cell(i, j, 36) * 6.283, t0]) });
       Q.sort((p, q) => p[0] - q[0]); const g = st.geometry, P = g.attributes.position.array, NA = g.attributes.normal.array, C = g.attributes.aCol.array, n = Math.min(NS, Q.length);
       for (let s = 0; s < n; s++) { const [, x, y, z, r, yw, t0] = Q[s], c = Math.cos(yw), q = Math.sin(yw), v = lerp(.72, 1.30, cell(s, Math.round(x * 9), 37)), wh = smooth(.24, .42, lumi(t0)), W = [.150, .138, .120].map((w, i) => lerp(w * (1 - .42 * wh), t0[i] * 1.15, .55 * (1 - .86 * wh)) * v); // 눈밭의 돌은 눈빛을 닮지 않고 어둡게
         for (let i = s * NV; i < (s + 1) * NV; i++) { const X = base.P[i * 3], Z = base.P[i * 3 + 2], a = base.N[i * 4], b = base.N[i * 4 + 2]; P[i * 3] = x + (X * c + Z * q) * r; P[i * 3 + 1] = y + base.P[i * 3 + 1] * r; P[i * 3 + 2] = z + (Z * c - X * q) * r; NA[i * 4] = a * c + b * q; NA[i * 4 + 2] = b * c - a * q; for (let o = 0; o < 3; o++) C[i * 4 + o] = clamp(W[o] / AV[o] * .5) * 255 } }
       g.setDrawRange(0, n * g.index.count / NS); for (const q of ['position', 'normal', 'aCol']) g.attributes[q].needsUpdate = true; st.visible = n > 0; k.stat.nearStones = n } };
-  let on = false, at = null, last = [1e9, 0, 0]; const d = new T.Vector3();
+  let on = false, at = null, last = [1e9, 0, 0], dir = [0, 0]; const d = new T.Vector3();
   k.ups.push((dt, t, cam) => {
     if (!cam) return; const p = cam.position, mv = Math.hypot(p.x - last[0], p.y - last[1], p.z - last[2]); last = [p.x, p.y, p.z];
     const up = Math.hypot(p.x - e[0], p.z - e[2]) > 9 ? p.y - k.y(p.x, p.z) : 99, side = k.near.value > 0 && k.nearS.value === 0; // side = 게임이 '맞는 순간을 옆에서 본다' 고 알린 때(setScope 의 둘째 값)
-    if (!(up < 2.4 && up > -.2 && (side || mv < .4))) { if (on) { on = false; if (me) me.visible = false; if (st) st.visible = false } return }
-    cam.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, ux = d.x / l, uz = d.z / l; if (on && Math.hypot(p.x - at[0], p.z - at[1]) < 1.3 && ux * at[2] + uz * at[3] > .95) return;
+    cam.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, ux = d.x / l, uz = d.z / l, cut = ux * dir[0] + uz * dir[1] < .8; dir = [ux, uz]; // cut = 탄을 따라가다 표적 옆으로 화면이 바뀐 순간
+    if (!(up < (side ? 4.5 : 2.4) && up > -.2 && (mv < .4 || side && cut))) { if (on) { on = false; if (me) me.visible = false; if (st) st.visible = false } return } // 탄을 따라 빠르게 나는 동안에는 심지 않는다
+    if (on && Math.hypot(p.x - at[0], p.z - at[1]) < 1.3 && ux * at[2] + uz * at[3] > .95) return;
     at = [p.x, p.z, ux, uz]; on = true; plant(p.x, p.y, p.z, ux, uz, Math.tan((cam.fov || 46) * Math.PI / 360) * Math.min(1.6, cam.aspect || .5)) });
   return k._under = { me, get stones() { return st } };
 }
 
-// 카메라 코앞의 나무·풀을 점으로 흩뿌려 지우지 않고 한 그루씩 통째로 움츠린다(점묘가 보이지 않는다). 조준경을 들 때는 7.6~9.4m, 탄환 카메라가 맞는 순간을 옆에서 볼 때는 5.2~6.6m 안쪽만.
+// 카메라 코앞의 나무·풀을 점으로 흩뿌려 지우지 않고 한 그루씩 통째로 움츠린다(점묘가 보이지 않는다). 조준경을 들 때는 7.6~9.4m 안쪽. 탄환 카메라가 맞는 순간을 옆에서 볼 때는 코앞(풀 2.4~3.2m, 큰 것 4.6~5.8m)과, 화면 가운데 눈길을 막는 큰 나무·덤불(11m 까지)만.
 // 나무와 풀을 모두 심은 뒤, relight 앞에서 한 번
 export function nearCut(k) {
-  if (k.peek) return; const R = { value: new k.THREE.Vector2(7.6, 9.4) }, D = /if\(uNear>\.002\)\{[^}]*discard; \}/, A = 'vec3 wp=iPos+R*(q.x*iSz.x*iSz.z)+vec3(0.,q.y*iSz.y,0.);', TL = 'wp.y+=q.x*iSz.x*iSz.z*iTl;';
-  k.ups.push(() => { const side = k.near.value > 0 && k.nearS.value === 0; R.value.set(side ? 5.2 : 7.6, side ? 6.6 : 9.4) });
+  if (k.peek) return; const R = { value: new k.THREE.Vector3(7.6, 9.4, 0) }, D = /if\(uNear>\.002\)\{[^}]*discard; \}/, A = 'vec3 wp=iPos+R*(q.x*iSz.x*iSz.z)+vec3(0.,q.y*iSz.y,0.);', TL = 'wp.y+=q.x*iSz.x*iSz.z*iTl;';
+  k.ups.push(() => { const side = k.near.value > 0 && k.nearS.value === 0; R.value.z = side ? 1 : 0 });
   k.group.traverse(o => { const m = o.isMesh && o.material; if (m?.name !== 'veg' || !m.onBeforeCompile || m.userData?._cut) return; const old = m.onBeforeCompile, ck = m.customProgramCacheKey();
     m.onBeforeCompile = (s, r) => { old.call(m, s, r); if (!s.vertexShader.includes(A) || !D.test(s.fragmentShader)) { console.info('[env] 나무 재질이 바뀌어 코앞 나무 손질을 건너뜁니다'); return } s.uniforms.uNr = R; s.fragmentShader = s.fragmentShader.replace(D, '');
-      s.vertexShader = s.vertexShader.replace('attribute vec3 iPos;', 'uniform float uNear; uniform vec2 uNr; attribute vec3 iPos;').replace(A, 'float nC=1.-uNear*(1.-smoothstep(uNr.x,uNr.y,distance(cameraPosition.xz,iPos.xz)-abs(iSz.x)*.12)); vec3 wp=iPos+(R*(q.x*iSz.x*iSz.z)+vec3(0.,q.y*iSz.y,0.))*nC;').replace(TL, TL.replace('iTl;', 'iTl*nC;')) };
-    m.customProgramCacheKey = () => ck + '_cut1'; m.userData._cut = 1; m.needsUpdate = true });
+      s.vertexShader = s.vertexShader.replace('attribute vec3 iPos;', 'uniform float uNear; uniform vec3 uNr; attribute vec3 iPos;').replace(A, `float nC=1.; if(uNear>.002){ vec2 nr=iPos.xz-cameraPosition.xz; float nd=length(nr),nq=1.-smoothstep(uNr.x,uNr.y,nd-abs(iSz.x)*.12);
+ if(uNr.z>.5){ vec2 fw=-vec2(viewMatrix[0][2],viewMatrix[2][2]); fw/=max(length(fw),.001); float tl=smoothstep(.55,.90,iSz.y),al=dot(nr,fw); nq=max(1.-smoothstep(mix(2.4,4.6,tl),mix(3.2,5.8,tl),nd),tl*step(0.,al)*(1.-smoothstep(9.8,11.4,al))*(1.-smoothstep(.75,1.25,abs(nr.x*fw.y-nr.y*fw.x)-abs(iSz.x)*.33))); }
+ nC=1.-uNear*nq; } vec3 wp=iPos+(R*(q.x*iSz.x*iSz.z)+vec3(0.,q.y*iSz.y,0.))*nC;`).replace(TL, TL.replace('iTl;', 'iTl*nC;')) };
+    m.customProgramCacheKey = () => ck + '_cut2'; m.userData._cut = 1; m.needsUpdate = true });
 }
 
 // ---------- 땅 ----------

@@ -24,7 +24,7 @@ void main(){ float k=clamp(vS.z/uLife,0.,1.),s=vS.y,sg=vW.w<0.?-1.:1.,len=abs(vW
 // ── 맞는 순간: 들쭉날쭉한 별 모양 터짐(먹 테두리 + 흰 속), 끊어진 붓 고리, 바깥으로 튀는 쐐기 줄 ──
 const PV = /* glsl */`
 attribute vec4 a0,a1,a2; varying vec2 vP; flat varying vec4 vA,vB;
-void main(){ float age=uTime-a0.w,u=age/a1.y; if(u<0.||u>=1.){ HIDE; } vec4 mv=viewMatrix*vec4(a0.xyz,1.); vec2 c=position.xy*2.-1.; vP=c; float pop=u<.10?mix(.45,1.12,u/.10):mix(1.12,1.,smoothstep(.10,.28,u)); float nr=mix(.42,1.,smoothstep(3.5,10.,-mv.z)); mv.xy+=rot2(a1.z)*(c*a1.x*nr*pop*vec2(1.,a2.w)); mv.z+=a1.x*.30*nr; vA=vec4(u,age,a2.x,a1.w); vB=vec4(a2.y,a2.z,0.,0.); gl_Position=projectionMatrix*mv; }`;
+void main(){ float age=uTime-a0.w,u=age/a1.y; if(u<0.||u>=1.){ HIDE; } vec4 mv=viewMatrix*vec4(a0.xyz,1.); vec2 c=position.xy*2.-1.; vP=c; float pop=u<.10?mix(.45,1.12,u/.10):mix(1.12,1.,smoothstep(.10,.28,u)); float nr=mix(.42,1.,smoothstep(3.5,10.,-mv.z)); mv.xy+=rot2(a1.z)*(c*a1.x*nr*pop*.86*vec2(1.,a2.w)); mv.z+=a1.x*.30*nr; vA=vec4(u,age,a2.x,a1.w); vB=vec4(a2.y,a2.z,0.,0.); gl_Position=projectionMatrix*mv; }`;
 const PF = /* glsl */`
 varying vec2 vP; flat varying vec4 vA,vB;
 float spk(float an,float n,float seed,float lo){ float x=an*n+seed*7.,f=fract(x),i=floor(x),h0=h11(i+seed*31.),h1=h11(mod(i+1.,n)+floor(seed*7.)+seed*31.); float L=lo+(1.-lo)*(.12+.88*h0*h0+.10*h1),c=.5+(h1-.5)*.34; float t=f<c?(c-f)/c:(f-c)/(1.-c); return mix(L,lo*.86,pow(t,.46)); }
@@ -35,7 +35,7 @@ void main(){ float u=vA.x,row=vA.z,seed=vA.w,big=vB.x,ink=vB.y,d=length(vP),an=a
   // 붓 고리
   float rr=mix(.30,.92,1.-pow(1.-u,3.)),rw=.11*(1.-u*.75),q=(d-rr)/rw*.5+.5; float rg=q>0.&&q<1.?st(.30+.8*u,stroke(3.,vec2(fract(an+seed),q)))*step(.5,big)*step(.42,nz(vec2(an*2.6+seed*5.,seed)).r):0.; c=mix(c,mix(ramp(.60,row),ramp(.28,row),st(.45,q)),rg); a=max(a,rg*.95);
   // 별 터짐: 먹 → 빛깔 → 흰 속
-  float R=spk(an,big>.5?15.:10.,seed,.30)*.86*mix(1.,.62,k); float o=st(d,R*1.10+.025)*step(n*.9,1.-ed*1.1)*ink,m=st(d,R*.98)*step(n*.95,1.-ed*1.15),z=st(d,R*mix(.72,.10,smoothstep(.10,.50,u)));
+  float R=spk(an,big>.5?15.:10.,seed,.30)*.86*mix(1.,.62,k); float o=st(d,R*1.06+.014)*step(n*.9,1.-ed*1.1)*ink*.8,m=st(d,R*.98)*step(n*.95,1.-ed*1.15),z=st(d,R*mix(.72,.10,smoothstep(.10,.50,u)));
   c=mix(c,vec3(.016,.016,.030),o); a=max(a,o); c=mix(c,ramp(.42,row),m); a=max(a,m); z*=step(u,.62); c=mix(c,ramp(.06,row),z); a=max(a,z); put(c*uBright,a,1.); }`;
 
 const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -48,7 +48,7 @@ export function createKicks(k, { scene = null } = {}) {
   // ── 띠 그물 하나를 모든 붓 자국이 나눠 쓴다
   const N = 720, geo = new T.BufferGeometry(), mk = (n) => { const a = new T.BufferAttribute(new Float32Array(N * 2 * n), n); a.setUsage(T.DynamicDrawUsage); return a; }, aP = mk(3), aT = mk(3), aS = mk(4), aW = mk(4);
   geo.setAttribute('position', aP); geo.setAttribute('aT', aT); geo.setAttribute('aS', aS); geo.setAttribute('aW', aW); const ix = new Uint16Array((N - 1) * 6); for (let i = 0; i < N - 1; i++) ix.set([i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2], i * 6); geo.setIndex(new T.BufferAttribute(ix, 1)); geo.setDrawRange(0, 0);
-  const mesh = core.addMesh(geo, core.mat(SV, SF, { uniforms: { uLife: { value: LIFE } } }), 32); mesh.name = 'fx:kick';
+  const mesh = core.addMesh(geo, core.mat(SV, SF, { gap: .55, uniforms: { uLife: { value: LIFE } } }), 32); mesh.name = 'fx:kick';
   const punchP = new Pool(core, { geo: gridGeo(T, 1, 1), mat: core.mat(PV, PF), max: 40, vecs: 3, order: 36, name: 'punch' });
 
   // ── 발과 손의 자리 ──

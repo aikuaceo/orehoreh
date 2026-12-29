@@ -37,7 +37,7 @@ export function registerSkills(map) {
 }
 
 export async function createFX({ THREE, scene, camera, renderer = null, quality = 'high', heightAt = null, bounds = { x0: -40, x1: 40, z0: -40, z1: 40 }, base = new URL('../../assets/fx/', import.meta.url).href }) {
-  const core = createCore(THREE, { quality }), U = core.U; scene.add(core.group); if (heightAt) core.setGround(heightAt, bounds);
+  const core = createCore(THREE, { quality }), U = core.U; U.uSoil = toon.G.uSoil; U.uSee = toon.SEE; scene.add(core.group); if (heightAt) core.setGround(heightAt, bounds);
   // 그림 불러오기(실패해도 빈 그림으로 계속 간다)
   const tune = (t, o) => { t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = o.tile ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = o.aniso || 1; return t; };
   const load = (name, o = {}) => new Promise((ok) => new THREE.TextureLoader().load(base + name, (t) => ok(tune(t, o)), undefined, () => { console.warn('효과 그림 없음', name); ok(null); }));
@@ -91,7 +91,7 @@ export async function createFX({ THREE, scene, camera, renderer = null, quality 
     update(dt, timeScale = 1) {
       dt = Math.min(dt, .1); const d = dt * timeScale; core.time += d;
       if (core.time > 900 && !casts.size) { const s = core.time; core.time = 0; for (const p of core.pools) p.shift(s); }   // 오래 켜 두어도 시각 정밀도를 지킨다
-      U.uTime.value = core.time; stage(); k.swords.small.reset(); for (const c of [...casts]) c.tick(d); for (const s of systems) s.update?.(d, camera); k.swords.small.flush(); for (const p of core.pools) p.sweep(core.time); k.S.update(); k.screen.update(camera, dt); k.weather.update(d, camera);
+      U.uTime.value = core.time; stage(); toon.seeAt(camera); k.swords.small.reset(); for (const c of [...casts]) c.tick(d); for (const s of systems) s.update?.(d, camera); k.swords.small.flush(); for (const p of core.pools) p.sweep(core.time); k.S.update(); k.screen.update(camera, dt); k.weather.update(d, camera);
     },
     // 셰이더를 미리 굽고 그림을 올려 첫 시전에서 끊기지 않게 한다
     async warmup(r = renderer) {

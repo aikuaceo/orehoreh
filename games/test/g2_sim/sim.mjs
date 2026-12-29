@@ -20,7 +20,7 @@ for (const id of list) for (const seed of o.seed.split(',')) for (const hand of 
   const def = find(id); if (!def) { say('임무 없음', id); continue }
   const e0 = errs.length, t0 = performance.now();
   const D = {...def, env: {...def.env, variant: {seed: def.seed || 7, ...def.env.variant}}, supports: supportsFor(def.supports || [{id: 'mortar', left: 1}], {})};
-  const m = await createMission({canvas: makeCanvas(), mission: D, viewport: {w: 195, h: 422, dpr: 1}, input: false, parts, loadout: {rifle: o.rifle || 'm1903a4', parts: {}, support: []}, settings: {difficulty: o.diff, quality: o.q, seed: +seed, renderScale: 1, bulletcam: 'off'}}), t1 = performance.now();
+  const m = await createMission({canvas: makeCanvas(), mission: D, viewport: {w: 195, h: 422, dpr: 1}, input: false, parts, loadout: {rifle: o.rifle || 'm1903a4', parts: {}, support: []}, settings: {difficulty: o.diff, ease: +o.ease || 0, quality: o.q, seed: +seed, renderScale: 1, bulletcam: 'off'}}), t1 = performance.now();
   if (o.god) m.auto.god = true;
   const log = [], odd = new Set(), who = new Map(); m.on('*', (n, d) => { if (n !== 'tick') log.push([+(m.fightT || 0).toFixed(1), n, d]) });
   m.manual = true; m.autoplay(true, hand); m.start();

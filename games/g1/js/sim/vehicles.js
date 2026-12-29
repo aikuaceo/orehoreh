@@ -36,17 +36,26 @@ function mg(w, u, V, T) {
 // 어디로 얼마나 빨리 갈지
 function plan(w, u, T, d, los) {
   const V = u.veh, D = V.def, g = u.g, M = w.M; if (D.boat) return row(w, u); if (V.revT > 0) { V.revT -= DT; V.ang = turnTo(V.ang, V.ang + u.side2, D.turn * .5 * DT); return -D.spd * .5; }
-  let gx, gy, stop = 24, k = 1;
-  if (u.path) { const p = u.path[u.pathI]; if (!p) { u.atGoal = true; return 0; } if (u.gates && shut(u)) return 0; gx = p[0]; gy = p[1]; if (Math.hypot(gx - u.x, gy - u.y) < 46) { u.pathI++; return V.spd; } if (u.cargo && !u.pass) { const f = foeNear(w, u); if (f < 120) k = .0; else if (f < 190) k = .55; } stop = 10; }
+  let gx, gy, stop = 24, k = 1; const giving = u.yieldT > 0;
+  if (giving) { u.yieldT -= DT; gx = u.yx; gy = u.yy; stop = 14; }   // 길을 비키는 중
+  else if (u.path) { const p = u.path[u.pathI]; if (!p) { u.atGoal = true; return 0; } if (u.gates && shut(u)) return 0; gx = p[0]; gy = p[1]; if (Math.hypot(gx - u.x, gy - u.y) < 46) { u.pathI++; return V.spd; } if (u.cargo && !u.pass) { const f = foeNear(w, u); if (f < 120) { u.pinT = Math.min(14, u.pinT + DT); k = u.pinT > 10 ? .45 : 0; } else { u.pinT = Math.max(0, u.pinT - DT * .5); if (f < 190) k = .55; } } /* 적이 붙으면 멈추지만 10초 묶이면 느리게라도 나아간다 */ stop = 10; }
   else if (g && g.side === 1) { const Z = g.zone; if (g.order === 'hold') { if (T && los && d < u.w1.range * .95) return 0; gx = u.homeX ?? u.x; gy = u.homeY ?? u.y; stop = 30; } else if (Z && Math.hypot(Z.x - u.x, Z.y - u.y) > Z.r * .55) { gx = Z.x; gy = Z.y; if (T && los && d < 230 && !u.tank0) { k = g.order === 'charge' ? .9 : u.cd < 1.3 && u.w1.kind === 'cannon' ? 0 : .55; } } else if (T) { gx = T.x; gy = T.y; stop = g.order === 'charge' ? 30 : 135; if (los && d < 150 && g.order !== 'charge') return 0; } else return 0; }
   else if (g) { if (g.aggr > 0 && T) { gx = T.x; gy = T.y; stop = 175; if (los && d < 200) return 0; } else { gx = g.ax + Math.cos(g.dir) * (30 + (u.i % 2) * 20) - Math.sin(g.dir) * (u.i % 2 ? 60 : -60); gy = g.ay + Math.sin(g.dir) * 30 + Math.cos(g.dir) * (u.i % 2 ? 60 : -60); stop = 34; } }
   else return 0;
   const dx = gx - u.x, dy = gy - u.y, r = Math.hypot(dx, dy); if (r < stop) return 0; let a = Math.atan2(dy, dx);
   if ((w.tick + u.i) % 6 === 0 || u.dirT <= 0) { u.dirT = 1; u.clear = lineFree(M, M.vcost, u.x, u.y, gx, gy); if (!u.clear || r > 200) { const F = w.fieldTo(gx, gy, true); if (F && flowDir(M, M.vcost, F, u.x, u.y, dv) >= 0 && (dv[0] || dv[1])) { u.pdx = dv[0]; u.pdy = dv[1]; u.clear = false; } else u.clear = true; } } if (!u.clear) a = Math.atan2(u.pdy, u.pdx);
   // 앞차가 막으면 기다린다
-  for (let i = 0; i < w.vehN; i++) { const o = w.vehs[i]; if (o === u || !o.live || o.veh.def.still && o.side !== u.side) continue; const ox = o.x - u.x, oy = o.y - u.y, l = Math.hypot(ox, oy); if (l < V.hl + o.veh.hl + 26 && (ox * Math.cos(V.ang) + oy * Math.sin(V.ang)) / l > .72 && (o.i < u.i || Math.abs(o.veh.spd) < 3)) { k = 0; if (Math.abs(o.veh.spd) < 3 && l < V.hl + o.veh.hl + 8) { u.waitT = (u.waitT || 0) + DT; if (u.waitT > 3) { u.waitT = 0; V.revT = 1.1; } } break; } }
+  if (u.ghostT > 0) u.ghostT -= DT; const k0 = k; if (!giving) for (let i = 0; i < w.vehN; i++) { const o = w.vehs[i]; if (o === u || !o.live || o.veh.def.still && o.side !== u.side || (u.ghostT > 0 && o.side === u.side)) continue; const ox = o.x - u.x, oy = o.y - u.y, l = Math.hypot(ox, oy); if (l < V.hl + o.veh.hl + 26 && (ox * Math.cos(V.ang) + oy * Math.sin(V.ang)) / l > .72 && (o.i < u.i || Math.abs(o.veh.spd) < 3)) { if (o.side === u.side && k > 0) { u.wtT += DT; if (u.path && !o.path && u.wtT > .7 && o.yieldT <= 0) giveWay(w, u, o); if (u.wtT > 9) { u.wtT = 0; u.ghostT = 5; } } k = 0; if (Math.abs(o.veh.spd) < 3 && l < V.hl + o.veh.hl + 8) { u.waitT = (u.waitT || 0) + DT; if (u.waitT > 3) { u.waitT = 0; V.revT = 1.1; } } break; } }
+  if (k === k0 && u.wtT > 0) u.wtT = Math.max(0, u.wtT - DT * .5);
   const e = angDiff(a, V.ang), tr = D.turn * (Math.abs(V.spd) < 6 ? 1.15 : 1); V.ang = turnTo(V.ang, a, tr * DT); const t = TERR[M.type[M.at(u.x, u.y)]], v = D.spd * k * (.35 + .65 * t.spd) * Math.max(0, Math.cos(e)) * (Math.abs(e) > .9 ? .15 : 1) * clamp(r / 60, .35, 1);
   if (v > 8 && Math.abs(V.spd) < 2.5) { V.stuckT += DT; if (V.stuckT > 2.6) { V.stuckT = 0; V.revT = 1.3; u.side2 = -u.side2; } } else V.stuckT = Math.max(0, V.stuckT - DT * 2); return v;
+}
+// 길 비켜 주기: 호송 차가 오는 길에 선 우군 차가 길 옆(갈 수 있는 쪽)으로 물러선다
+function giveWay(w, u, o) {
+  if (o.veh.def.still || o.veh.def.boat) return; const M = w.M, a = Math.atan2(o.y - u.y, o.x - u.x), h = u.veh.ang, R = o.veh.hw + u.veh.hw + 46, s0 = Math.sin(angDiff(a, h)) >= 0 ? 1 : -1;
+  for (const s of [s0, -s0]) for (const q of [R, R * .7]) { const x = o.x - Math.sin(h) * s * q, y = o.y + Math.cos(h) * s * q; if (x < 30 || y < 30 || x > M.w - 30 || y > M.h - 30 || !lineFree(M, M.vcost, o.x, o.y, x, y)) continue; o.yx = x; o.yy = y; o.yieldT = 7; return; }
+  o.yieldT = 2;
+  o.yx = o.x; o.yy = o.y;
 }
 // 배: 물 위의 길만 따라간다. 닿으면 병사를 내린다.
 function row(w, u) {

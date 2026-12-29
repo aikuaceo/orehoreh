@@ -11,7 +11,8 @@ export const STANCE = {defend: {take: .56, melee: .8, fire: .9, guard: .42}, att
 // 적 물결의 박자: 모이는 거리(px), 달려드는 힘이 이어지는 시간(초), 물러나 다시 모이는 거리
 // 지키는 적(고지·갑판·진지)의 박자: 호각에 맞춰 5초 동안 한꺼번에 쏘고, 8초 동안 장전하느라 뜸하다. cd = 다음 발까지의 시간에 곱하는 값, open = 뜸할 때 공격 모드로 쏘면 더 아픈 정도
 export const SALVO = {on: 5, off: 8, cdOn: .52, cdOff: 2.1, open: 1.3, reach: 345, least: 9};
-export const TIMED = {rush: 2.6, spent: 3.2, last: 4.5, guard: .68, hit: 1.3};   // 제때 누르기: 신호 뒤 이 초 안에 누르면 last 초 동안 피해가 guard 배로 줄거나(방어) 때리는 힘이 hit 배가 된다(공격)
+export const AUTO = {order: 2.8, skill: 4};   // 자동은 한 박자 늦다: 소대 명령 사이(초), 다 찬 지휘관 기술을 쓰기까지(초)
+export const TIMED = {rush: 2.6, spent: 3.2, last: 5, guard: .6, hit: 1.4, own: 6, all: 2};   // 제때 누르기: 신호 뒤 이 초 안에 누르면 last 초 동안 피해가 guard 배로 줄거나(방어) 때리는 힘이 hit 배가 된다(공격). 기술 기다림도 그 소대 지휘관은 own 초, 다른 지휘관은 all 초 줄어든다
 export const STAND = {from: .62, to: .24, most: .34, cry: .5, room: .2};   // 마지막 버티기: 남은 사람이 from 아래로 줄면 받는 피해가 줄기 시작해 to 에서 most 만큼 준다
 export const RHYTHM = {steam: .055, gather: 235, wait: 5.4, least: 3.2, rush: 5.6, press: 10.5, ebb: 165};   // least: 다 모여도 이만큼은 숨을 고른다(포탄을 떨어뜨릴 틈)   // press: 이만큼 밀어붙인 뒤에야 물러난다. rush 와 press 사이가 우리가 되받아칠 틈이다
 

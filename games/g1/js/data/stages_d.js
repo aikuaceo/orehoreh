@@ -11,7 +11,7 @@ const line = (t, ...L) => L.map(pts => ({t, pts})), prop = (id, x, y, o = {}) =>
 
 export const STAGES_D = [
 // ───────────────────────── 35 수도고지: 한밤에 내준 고지를 새벽에 참호 한 칸씩 되찾는다 ─────────────────────────
-{ id: 'g1-35', battle: 'sudo', name: '참호 한 칸씩', mode: 'capture', time: 240, par: {alive: .6, best: .8}, light: 'night', weather: null, nightVision: 250, power: 1.26,
+{ id: 'g1-35', battle: 'sudo', name: '참호 한 칸씩', mode: 'capture', time: 255, par: {alive: .6, best: .8}, light: 'night', weather: null, nightVision: 250, power: 1.3,
   map: {w: 62, h: 54, seed: 135, base: 'grass', season: 'summer', features: [
     {t: 'area', kind: 'dirt', poly: [[9, 5], [31, 2], [53, 5], [56, 20], [50, 33], [31, 36], [12, 33], [6, 20]]},
     {t: 'hill', poly: [[15, 16], [19, 9.6], [27, 7.4], [36, 7.6], [43, 10], [47, 16], [45.6, 23], [40, 27.4], [31, 28.4], [22, 27.4], [16.4, 23]], lv: 1}, {t: 'hill', poly: [[22.4, 15.6], [26, 12.4], [32, 11.6], [37.6, 12.6], [40, 16], [37.4, 20], [31, 21.2], [25, 20]], lv: 2},
@@ -38,7 +38,7 @@ export const STAGES_D = [
   allies: [{when: {obj: 'south'}, nation: 'KR', name: '수도사단 옆 중대', from: [8, 52], to: 'south', n: 14, greet: {native: '', ko: '옆 중대입니다! 왼쪽 참호는 저희가 맡겠습니다.'}}],
   objectives: [{id: 'mouth', type: 'hold', zone: 'mouth', time: 60, text: '교통호 어귀에서 버티세요'}, {id: 'south', type: 'capture', zone: 'south', time: 6, after: {t: 60}, text: '남쪽 참호 되찾기'}, {id: 'top', type: 'capture', zone: 'top', time: 5, after: {obj: 'south'}, text: '꼭대기 참호 되찾기'}, {id: 'keep', type: 'capture', zone: 'crest', time: 6, after: {down: 10, left: 7}, text: '마지막 역습 막아 내기'}] },
 // ───────────────────────── 37 저격능선: 바위틈 저격수의 눈을 피해 탄약 지게를 올리며, 낮에 오른 능선을 저녁까지 붙든다 ─────────────────────────
-{ id: 'g1-37', battle: 'jeogyeok', name: '바위 능선의 하루', mode: 'capture', time: 250, par: {alive: .55, obj: 'ammo'}, light: 'dawn', weather: null, uniform: 'winter', power: 1.02,
+{ id: 'g1-37', battle: 'jeogyeok', name: '바위 능선의 하루', mode: 'capture', time: 250, par: {alive: .55, obj: 'ammo'}, light: 'dawn', weather: null, uniform: 'winter', power: 1,
   map: {w: 72, h: 52, seed: 1137, base: 'dirt', season: 'autumn', features: [
     {t: 'area', kind: 'grass', poly: [[-3, 36], [16, 35], [36, 36.4], [56, 35], [75, 36], [75, 55], [-3, 55]]}, {t: 'area', kind: 'grass', poly: [[-3, -3], [75, -3], [75, 9], [56, 11], [36, 9.6], [18, 11], [-3, 9]]},
     {t: 'hill', poly: [[11, 23], [17, 17.4], [27, 15], [38, 16], [50, 13.8], [61, 17], [66, 23], [61, 28.6], [50, 30], [38, 31], [26, 30], [16, 29]], lv: 1}, {t: 'area', kind: 'rock', poly: [[17, 22.4], [26, 18.6], [38, 19.4], [50, 17.4], [59, 21], [53, 26.6], [38, 28], [26, 27]]}, {t: 'hill', poly: [[21, 22], [27, 19.2], [38, 19.8], [50, 18.2], [56.4, 21.4], [51, 25.4], [38, 26.4], [27, 25.6]], lv: 2},
@@ -70,7 +70,7 @@ export const STAGES_D = [
   radio: [{at: 26, who: '솔', text: '바위틈에서 번쩍했습니다. 바위 뒤로 붙어 가십시오!'}, {when: {down: 11, left: 22}, who: '솔', text: '눈입니다. 첫눈.'}],
   objectives: [{id: 'front', type: 'capture', zone: 'front', time: 6, text: '바위 능선 앞쪽 고지 오르기'}, {id: 'ammo', type: 'escort', count: 8, optional: true, text: '탄약 지게 여덟 올려 보내기'}, {id: 'dusk', type: 'capture', zone: 'front', time: 6, after: {down: 11, left: 7}, text: '저녁까지 능선을 내주지 마세요'}] },
 // ───────────────────────── 38 포크찹고지: 보름달 아래 사방이 열린 작은 고지. 세 번 밀려오는 적에게 메워진 교통호를, 암호 하나로 서로를 알아보며 태국 병사들과 되찾는다 ─────────────────────────
-{ id: 'g1-38', battle: 'porkchop', name: '암호는 망고', mode: 'night', time: 245, par: {alive: .5, best: .7}, light: 'night', weather: null, uniform: 'winter', nightVision: 250, grade: {amb: [1.5, 1.42, 1.22]}, refill: false, power: 1.15,
+{ id: 'g1-38', battle: 'porkchop', name: '암호는 망고', mode: 'night', time: 245, par: {alive: .5, best: .7}, light: 'night', weather: null, uniform: 'winter', nightVision: 250, grade: {amb: [1.5, 1.42, 1.22]}, refill: false, power: 1.03,
   map: {w: 66, h: 52, seed: 238, base: 'grass', season: 'autumn', features: [
     {t: 'stream', pts: [[-2, 7], [9, 10.4], [15, 18], [12, 28], [16, 38], [13, 54]], w: 1.5}, {t: 'paddy', poly: [[0, 13], [8, 13.6], [10, 20], [8, 27], [0, 27]]}, {t: 'paddy', poly: [[1, 34], [9, 33.4], [11, 40], [9, 48], [1, 48]]}, {t: 'paddy', poly: [[54, 4], [65, 3], [65, 13], [56, 14]], ang: .4}, {t: 'paddy', poly: [[55, 34], [65, 33], [65, 44], [53, 44]]},
     {t: 'area', kind: 'dirt', poly: [[17, 15], [22, 9.4], [31, 7], [42, 8.6], [49.6, 14.6], [51.4, 23], [47, 30.4], [39.6, 33.6], [35, 39], [34, 48], [24, 48], [24, 38], [20, 32.4], [16, 25]]},
@@ -96,7 +96,7 @@ export const STAGES_D = [
   radio: [{at: 90, who: '마루', text: '망고! …좋다, 우리 편이다!'}, {when: {down: 7, left: 10}, who: '제리', text: '잘 지키셨네요. 이제 저희가 잇죠.'}],
   objectives: [{id: 'top', type: 'hold', zone: 'top', time: 78, text: '통나무 벙커 둘레를 지키세요'}, {id: 'north', type: 'capture', zone: 'north', time: 6, after: {t: 78}, text: '메워진 앞 교통호 되찾기'}, {id: 'dawn', type: 'capture', zone: 'north', time: 6, after: {down: 7, left: 7}, text: '날이 밝을 때까지 지키기'}] },
 // ───────────────────────── 39 요크·엉클: 안개 낀 그믐밤, 철조망의 깡통이 우는 쪽으로 두 전초 사이를 오가고, 포병은 전초 둘레에 불의 울타리를 두른다 ─────────────────────────
-{ id: 'g1-39', battle: 'yoke', name: '깡통이 우는 밤', mode: 'night', time: 245, par: {alive: .5, best: .7}, light: 'night', weather: 'fog', wind: [5, 1], nightVision: 215, grade: {amb: [1.5, 1.5, 1.3]}, refill: false, power: 1.2,
+{ id: 'g1-39', battle: 'yoke', name: '깡통이 우는 밤', mode: 'night', time: 245, par: {alive: .5, best: .7}, light: 'night', weather: 'fog', wind: [5, 1], nightVision: 215, grade: {amb: [1.5, 1.5, 1.3]}, refill: false, power: 1.14,
   map: {w: 74, h: 50, seed: 339, base: 'grass', season: 'spring', features: [
     {t: 'hill', poly: [[-4, 44], [14, 42.4], [37, 43.4], [58, 42.2], [78, 44], [78, 54], [-4, 54]], lv: 1}, {t: 'stream', pts: [[-2, 34], [10, 36.6], [22, 39], [36, 38], [50, 39.4], [64, 36.6], [76, 37.6]], w: 1.6},
     {t: 'area', kind: 'dirt', poly: [[11, 20], [16, 13.6], [24, 12.4], [31.4, 15], [34, 21.6], [31, 28.6], [22, 30.6], [13.4, 28]]}, {t: 'area', kind: 'dirt', poly: [[43, 16], [48, 9.6], [55, 8.6], [62.6, 12], [65, 19.6], [61.4, 27], [52, 29.4], [44.6, 26]]},
@@ -124,7 +124,7 @@ export const STAGES_D = [
     {when: {obj: 'uncle'}, do: 'flare', to: [37, 9], time: 26}, ...[[28, 7], [37, 5.4], [46, 7]].map(([x, y], i) => ({when: {obj: 'uncle'}, delay: 27 + i * .7, do: 'shell', side: 'ours', to: [x, y, 3], n: 6, gap: .7, warn: 1.6, big: true, ...(i ? {} : {say: '한 발도 안 넘어가게 하겠습니다.', who: '거스'})})), {when: {down: 7, left: 22}, do: 'light', set: 'dawn', time: 40}],
   objectives: [{id: 'york', type: 'hold', zone: 'york', time: 50, text: '깡통이 우는 전초 지키기'}, {id: 'uncle', type: 'capture', zone: 'uncle', time: 5, after: {down: 4, left: 12}, text: '옆 전초 엉클로 달려가 막기'}, {id: 'dawn', type: 'capture', zone: 'saddle', time: 6, after: {down: 7, left: 7}, text: '두 전초 사이에서 새벽까지'}] },
 // ───────────────────────── 40 네바다 전초: 보름달 아래 도시 이름을 붙인 세 전초. 베가스를 되찾아 붙들고, 세 전초의 다친 전우가 모두 내려올 때까지 길을 열어 둔다 ─────────────────────────
-{ id: 'g1-40', battle: 'nevada', name: '베가스 꼭대기', mode: 'capture', time: 255, par: {alive: .5, obj: 'people'}, light: 'night', weather: null, nightVision: 280, grade: {amb: [1.66, 1.56, 1.3]}, power: 1,
+{ id: 'g1-40', battle: 'nevada', name: '베가스 꼭대기', mode: 'capture', time: 255, par: {alive: .5, obj: 'people'}, light: 'night', weather: null, nightVision: 280, grade: {amb: [1.66, 1.56, 1.3]}, power: 1.05,
   map: {w: 82, h: 58, seed: 440, base: 'grass', season: 'spring', features: [
     {t: 'hill', poly: [[-4, 49.4], [16, 48], [40, 49], [62, 47.8], [86, 49.4], [86, 62], [-4, 62]], lv: 1}, {t: 'paddy', poly: [[1, 36], [11, 35.4], [12, 44], [2, 45]]}, {t: 'paddy', poly: [[20, 37], [32, 36.4], [32.6, 45], [21, 45.6]]}, {t: 'paddy', poly: [[43, 37.4], [52, 38], [51, 46], [42, 45.4]]}, {t: 'paddy', poly: [[68, 37], [80, 36], [81, 45], [68, 45.6]], ang: .3},
     {t: 'area', kind: 'dirt', poly: [[5, 27], [9, 19.6], [15, 18], [21.4, 21.4], [23, 28.6], [18, 33.4], [8.6, 32.8]]}, {t: 'area', kind: 'dirt', poly: [[27, 28], [30.6, 22], [38, 20.6], [45.4, 23.6], [47.4, 30], [42, 35], [32, 34.8]]}, {t: 'area', kind: 'dirt', poly: [[46, 19], [49.6, 9.4], [58, 4.6], [68, 4.4], [76, 9.6], [79, 19], [75, 29], [64.6, 33.4], [53.6, 31], [47.6, 26]]},
@@ -185,7 +185,7 @@ export const STAGES_D = [
   radio: [{when: {obj: 'morning'}, delay: 1, who: '관측병', text: '마지막 밤입니다. 별고지에서 또 내려옵니다!'}, {when: {obj: 'morning'}, delay: 34, who: '스타브로스', text: '꼭대기가 좁네요. 어깨를 붙입시다. 함께요!'}],
   objectives: [{id: 'night', type: 'hold', zone: 'top', time: 62, text: '첫날 밤을 지키세요'}, {id: 'morning', type: 'hold', zone: 'top', time: 17, after: {t: 62, down: 3, left: 8}, text: '다친 사람을 태울 때까지 지키기'}, {id: 'last', type: 'hold', zone: 'top', time: 5, after: {t: 170, down: 7, left: 7}, text: '그리스 중대와 마지막 밤 지키기'}] },
 // ───────────────────────── 42 351고지: 동해가 보이는 비탈을 함포의 불빛을 등지고 오른다. 꼭대기는 끝내 얻지 못하지만, 앞 참호에 남은 전우를 부축해 모두 같이 내려온다 ─────────────────────────
-{ id: 'g1-42', battle: 'hill351', name: '바다가 보이는 고지', mode: 'capture', time: 265, par: {alive: .5, best: .68}, light: 'dusk', weather: null, wind: [-14, 5], plane: 'f51_rok', nightVision: 210, grade: {amb: [.9, .92, 1.0], sat: .9}, power: 1,
+{ id: 'g1-42', battle: 'hill351', name: '바다가 보이는 고지', mode: 'capture', time: 265, par: {alive: .5, best: .68}, light: 'dusk', weather: null, wind: [-14, 5], plane: 'f51_rok', nightVision: 210, grade: {amb: [.9, .92, 1.0], sat: .9}, power: .97,
   turns: [{at: 26, weather: 'rain', sec: 8}, {at: 30, light: 'night', sec: 26}],
   map: {w: 66, h: 60, seed: 642, base: 'grass', season: 'summer', features: [
     {t: 'area', kind: 'sand', poly: [[51, -2], [49.6, 8], [51.6, 18], [49, 28], [49.6, 34], [45, 38.6], [41.2, 44], [40.4, 50], [41.2, 56], [39.6, 62], [60, 62], [60, -2]]}, {t: 'sea', poly: [[56, -2], [54, 8], [56, 18], [53, 28], [54, 35], [48.6, 40.4], [44.2, 45.4], [43.4, 50], [44.4, 56], [43, 62], [72, 62], [72, -2]]},
@@ -218,7 +218,7 @@ export const STAGES_D = [
   radio: [{when: {obj: 'front'}, who: '한결', text: '꼭대기는 두고 간다. 사람은 두고 가지 않는다.'}],
   objectives: [{id: 'ledge', type: 'capture', zone: 'ledge', time: 6, text: '비탈 중턱의 참호 오르기'}, {id: 'front', type: 'capture', zone: 'front', time: 6, after: {down: 5, left: 14}, text: '꼭대기 아래 앞 참호 오르기'}, {id: 'people', type: 'escort', count: 8, text: '다친 전우 여덟 내려보내기'}, {id: 'home', type: 'hold', zone: 'down', time: 28, after: {saved: 8}, grace: 26, text: '모두 같이 비탈 아래로'}] },
 // ───────────────────────── 43 금성: 장대비 속에 불어난 강을 건너 물러나고, 뒤섞인 부대가 남쪽 참호에서 막아 선 뒤, 비가 그치자 다시 강가까지 올라간다 ─────────────────────────
-{ id: 'g1-43', battle: 'geumseong', name: '불어난 강', mode: 'cross', time: 280, par: {alive: .5, obj: 'people'}, light: 'night', weather: 'rain', wind: [8, 3], nightVision: 200, grade: {amb: [1.28, 1.3, 1.24]}, power: 1,
+{ id: 'g1-43', battle: 'geumseong', name: '불어난 강', mode: 'cross', time: 280, par: {alive: .5, obj: 'people'}, light: 'night', weather: 'rain', wind: [8, 3], nightVision: 200, grade: {amb: [1.28, 1.3, 1.24]}, power: .95,
   map: {w: 72, h: 66, seed: 743, base: 'grass', season: 'summer', features: [
     {t: 'river', pts: [[-3, 15], [10, 20], [22, 22.6], [32, 27.4], [44, 31], [55, 37.4], [66, 40], [76, 45]], w: 5.4}, {t: 'area', kind: 'mud', poly: [[20, 16], [34, 20], [48, 25], [58, 32], [54, 42], [42, 40], [28, 38], [16, 30]]},
     {t: 'road', pts: [[44, -2], [42, 9], [39.4, 18], [38.2, 24.6]], w: 2}, {t: 'road', pts: [[35.8, 33.4], [33.4, 39], [36.6, 44], [34.6, 50], [36, 69]], w: 2}, {t: 'bridge', id: 'bridge', a: [38.4, 24], b: [35.6, 34], w: 2.8, kind: 'wood'}, {t: 'path', pts: [[25.8, 18.6], [30, 12], [40.6, 13]], w: 1.2}, {t: 'path', pts: [[22.6, 29.4], [26, 36], [33.4, 39]], w: 1.2},
@@ -248,7 +248,7 @@ export const STAGES_D = [
   events: [{at: 0, do: 'repair', id: 'bridge'}, {at: 1, do: 'shell', to: [38, 6, 6], n: 10, gap: .5, warn: 1.6}, {at: 2.4, do: 'shell', to: [58, 11, 5], n: 8, gap: .6, warn: 1.6}, {at: 17, do: 'shell', to: [59, 9, 5], n: 10, gap: 1.1, warn: 1.2}, {at: 9, do: 'flare', to: [42, 6], time: 24}, {at: 55, do: 'flare', to: [22, 36], time: 24}, {at: 46, do: 'shell', side: 'ours', to: [42, 5, 6], n: 12, gap: .45, warn: 1.8, big: true, say: '비가 와도 포는 쏩니다.', who: '앨런'},
     {when: {obj: 'back'}, delay: 5, do: 'break', id: 'bridge', say: '다리가 무너집니다. 물이 난간까지 찼습니다!', who: '바우'}, {when: {obj: 'back'}, delay: 11, do: 'repair', id: 'bridge', say: '적이 통나무를 걸치고 건너옵니다!', who: '가람'}, {when: {obj: 'back'}, delay: 16, do: 'shell', side: 'ours', to: [35.4, 41, 5], n: 14, gap: .5, warn: 1.8, big: true}, {when: {obj: 'back'}, delay: 14, do: 'flare', to: [35, 42], time: 28},
     {when: {obj: 'line'}, do: 'weather', set: null, time: 10, banner: '빗줄기가 가늘어진다', sub: '금성천까지 다시 올라갑니다'}, {when: {obj: 'line'}, do: 'light', set: 'dawn', time: 26}, {when: {obj: 'line'}, delay: 4, do: 'shell', side: 'ours', to: [35.4, 38, 6], n: 16, gap: .4, warn: 1.8, big: true, say: '강가를 때립니다. 전차 뒤에 붙으십시오!', who: '포병'}],
-  objectives: [{id: 'north', type: 'hold', zone: 'north', time: 42, text: '다리로 가는 북쪽 길 지키기'}, {id: 'back', type: 'reach', zone: 'line', count: 30, after: {t: 42}, text: '다리를 건너 남쪽으로 물러나기'}, {id: 'line', type: 'capture', zone: 'line', time: 5, after: {down: 4, left: 14}, text: '옆 부대와 남쪽 참호 지키기'}, {id: 'bank', type: 'capture', zone: 'bank', time: 8, after: {down: 8, left: 9}, text: '강가까지 다시 올라가기'}, {id: 'people', type: 'escort', count: 26, optional: true, text: '강을 건넌 사람 스물여섯'}] },
+  objectives: [{id: 'north', type: 'hold', zone: 'north', time: 42, text: '다리로 가는 북쪽 길 지키기'}, {id: 'back', type: 'reach', zone: 'line', count: 30, after: {t: 42}, text: '다리를 건너 남쪽으로 물러나기'}, {id: 'line', type: 'capture', zone: 'line', time: 5, after: {down: 4, left: 15}, text: '옆 부대와 남쪽 참호 지키기'}, {id: 'bank', type: 'capture', zone: 'bank', time: 8, after: {down: 7, left: 12}, text: '강가까지 다시 올라가기'}, {id: 'people', type: 'escort', count: 26, optional: true, text: '강을 건넌 사람 스물여섯'}] },
 // ───────────────────────── 44 베티고지: 오늘 처음 만난 사람들이 강 건너 세 봉우리에서 열아홉 번의 물결을 세며 버티다, 모두 참호에 든 것을 세 번 확인하고 자기 머리 위로 포를 부른다 ─────────────────────────
 { id: 'g1-44', battle: 'betty', name: '열아홉 번째 물결', mode: 'night', time: 240, par: {alive: .5, best: .7}, light: 'night', weather: 'rain', wind: [6, 2], nightVision: 205, grade: {amb: [1.44, 1.44, 1.3]}, refill: false, power: 1,
   map: {w: 66, h: 56, seed: 844, base: 'grass', season: 'summer', features: [

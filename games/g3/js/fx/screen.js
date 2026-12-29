@@ -27,7 +27,7 @@ vec3 scInkWorld(vec3 col,vec2 uv,sampler2D tS,float asp){
 // col: 합성 직전 색(선형). 돌려주는 값도 선형
 vec3 fxScreen(vec3 col,vec2 uv,sampler2D tScene){
   float asp=uScRes.x/uScRes.y;
-  if(uScTint.a>.001){ float l=scLum(col),hi=max(col.r,max(col.g,col.b)); vec2 e=(uv-.5); float vg=smoothstep(.18,.85,length(e*vec2(1.1,1.25))),k=uScTint.a*(1.-.80*smoothstep(.55,.98,hi)); vec3 m=col*mix(vec3(1.),uScTint.rgb*1.7+.10,k)+uScTint.rgb*l*.22*k; col=mix(m,uScTint.rgb*(.07+l*.55),vg*k*.75); }   // 밝은 빛(불·검기)은 제 색을 지킨다
+  if(uScTint.a>.001){ float l=scLum(col),hi=max(col.r,max(col.g,col.b)); vec2 e=(uv-.5); float vg=smoothstep(.15,.80,length(e*vec2(1.1,1.25))),fig=smoothstep(.975,.90,texture2D(tScene,uv).a),k=uScTint.a*(1.-.80*smoothstep(.55,.98,hi))*(1.-.55*fig); vec3 t=uScTint.rgb/max(max(uScTint.r,max(uScTint.g,uScTint.b)),.02); /* 기술의 빛깔이 온 장면을 물들인다: 밝고 어두운 그림은 그대로 두고 색만 갈아입힌다. 사람(알파 .9 아래)은 절반만 */ vec3 wash=mix(col*(t*1.25+.12),t*(.028+l*.80)+l*.10,.62); col=mix(col,wash,min(1.,k*(.80+.45*vg))); }   // 밝은 빛(불·검기)은 제 색을 지킨다
   if(uScInk.x>.001) col=scInkWorld(col,uv,tScene,asp);
   if(uScLines.x>.001){   // 속도선: 가장자리에서 가운데로 찌르는 가는 붓끝들. 1초에 24번 바뀐다
     vec2 d=(uv-uScCenter)*vec2(asp,1.); float r=length(d),k=floor(uScTime*24.),m=0.; for(int i=0;i<2;i++){ float fi=float(i),N=fi<.5?58.:97.,a=(atan(d.y,d.x)/6.2832+.5)*N+k*7.3+fi*3.1,id=floor(a),h=fract(sin(id*91.7+k*13.1+fi*47.)*4375.5),h2=fract(h*57.3); float tip=uScLines.y+.12+h2*.55,w=clamp((r-tip)/.55,0.,1.)*(.10+.34*h2); float x=abs(fract(a)-.5); m=max(m,step(.62,h)*smoothstep(w+.03,w-.03,x)*step(tip,r)); }

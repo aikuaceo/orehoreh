@@ -1,4 +1,5 @@
 // 참매의 손: 둘러보기, 조준경 올리기, 숨 참고 겨누기, 쏘기, 장전, 숙이기, 거치 화기의 연발. Mission.prototype 에 더해진다.
+import {mover} from './hudstate.js';
 import * as THREE from 'three';
 import {clamp, lerp, smooth, wrapAngle, DEG} from './util.js';
 import {Round, STEP} from './ballistics.js';
@@ -27,6 +28,14 @@ export const Aiming = {
   stick() {
     if (!this.near || this.scope.k < .8) return 1;
     return 1 - .42 * this.diff.assist * smooth(.9, .1, this.near);
+  },
+  // 따라가기(쉬움·보통): 조준경 안에서 움직이는 표적 곁에 점이 있으면 그 걸음만큼 총구도 함께 돈다. 손가락은 남은 차이만 고치면 된다. 손가락을 크게 끌면 그대로 벗어난다
+  follow(dt) {
+    const o = this._aimAt, A = this.state.scope?.aim, P = this.player, g = this.gfx; if (!A?.box || !o || A.of !== o.id || o.thing || this.scope.k < .8 || !this.aimHelp() || this.w.kind === 'glass') return;
+    const m = mover(o), s = m.speed || 0; if (Math.abs(s) < .25 || o.dead || o.alive === false || o.gone) return;
+    const u = g.cssW / 390, B = A.box, q = Math.max(Math.abs(B.x - g.cssW / 2) - B.w, Math.abs(B.y - g.cssH * (g._pp ?? .46)) - B.h) / u, k = smooth(70, 16, q) * (.3 + .65 * this.diff.assist) * (o.ship ? .35 : 1); if (k <= 0) return;                                       // 배는 크고 느려서 조금만
+    const x = o.pos.x, y = o.pos.y + 1, z = o.pos.z, a = this.angleTo(x, y, z), b = this.angleTo(x - Math.sin(m.yaw) * s * dt, y + (o.vy || 0) * dt, z - Math.cos(m.yaw) * s * dt);
+    P.wy = clamp(P.wy + wrapAngle(b[0] - a[0]) * k, this.yr[0], this.yr[1]); P.wp = clamp(P.wp + (b[1] - a[1]) * k, this.pr[0], this.pr[1]);
   },
   canLook() { return this.phase === 'fight' || this.phase === 'scope' },
   angleTo(x, y, z) {
@@ -193,7 +202,7 @@ export const Aiming = {
     if (bl) { this.refused(bl); return false }
     const from = [P.pos.x, P.pos.y - .045, P.pos.z], dir = this.shotDir(from);
     P.mag--; this.tally.shots++;
-    const r = this.shots.fire({from, dir, ammo: this.ammo, owner: 'player'});
+    const cue = this.state.scope?.aim, r = this.shots.fire({from, dir, ammo: this.ammo, owner: 'player', data: {cue: cue?.hot && this.aimHelp() ? cue.of : null, ...(this._cue && this._aimAt?.hitTest && !this._aimAt.thing ? {aim: this._aimAt, ...this._cue} : null)}});
     r.main = true; this.lastShot = r;
     this.shotFx(w.kind === 'naval' || w.kind === 'tube' ? 2.6 : 1);
     this.scope.recoil(w.kick, this.R);
@@ -222,12 +231,12 @@ export const Aiming = {
   },
   // '지금 쏘기'가 떠 있으면 약속대로 맞아야 한다(쉬움·보통). 총구가 튀는 폭을 빼고, 이대로 닿지 않으면 관측수가 셈해 둔 방향(네모)으로 쏜다
   shotDir(from) {
-    const A = this.state.scope?.aim, o = this._aimAt;
+    const A = this.state.scope?.aim, o = this._aimAt; this._cue = null;
     if (!A?.hot || !o || A.of !== o.id || !this.aimHelp()) return this.fireDir();
-    const d = this.fireDir(0), veh = !!(o.def && o.size), D = o.pos.distanceTo(this.player.pos);
-    if (!(veh && Math.abs(o.speed || 0) > 1.5)) { const r = this.predict(from, d, D + 60); if (veh ? r?.meta?.vehicle === o : r?.actor && !/arm|leg/.test(r.part)) return d }
+    const d = this.fireDir(0), veh = !!(o.def && o.size) || !!o.thing, D = o.pos.distanceTo(this.player.pos);
+    let head = false; if (!(veh && Math.abs(o.speed || 0) > 1.5)) { const r = this.predict(from, d, D + 60); if (this.counts(o, r)) { if (veh) return d; head = r.part === 'head' } }
     // 방금 숨었거나 방패에 가렸으면 드러난 다른 곳으로. 어디에도 닿지 않으면 겨눈 그대로 쏜다
-    for (const k of veh ? [A.part] : [A.part, 'chest', 'head', 'belly']) { this.aimSpot(o, k, _w); this.aimSolve(o, A, _w.toArray(), true); if (A.dir) return A.dir }
+    for (const k of veh ? [A.part] : [head ? 'head' : A.part, 'chest', 'head', 'belly']) { this.aimSpot(o, k, _w); this.aimSolve(o, A, _w.toArray(), true); if (A.dir) { this._cue = {part: k, tof: A.tof, lead: A.lead}; return A.dir } }
     return d;
   },
   // 지금 쏘면 무엇을 맞힐지 미리 날려 본다(표적은 지금 속도로 움직인다고 본다). far 를 주면 그 거리(m)를 넘은 자리에서 그만둔다
@@ -240,12 +249,12 @@ export const Aiming = {
       let who = null, k = 2;
       for (const o of this.actors) {
         if (o.side !== 'enemy' || !o.alive || o.safe) continue;
-        const vx = -Math.sin(o.yaw) * o.speed * r.t, vz = -Math.cos(o.yaw) * o.speed * r.t, vy = o.speed > .1 ? (o.vy || 0) * r.t : 0;
+        const b = mover(o), vx = -Math.sin(b.yaw) * b.speed * r.t, vz = -Math.cos(b.yaw) * b.speed * r.t, vy = Math.abs(b.speed) > .1 ? (o.vy || 0) * r.t : 0;
         const h = o.hitTest([a[0] - vx, a[1] - vy, a[2] - vz], [r.p[0] - vx, r.p[1] - vy, r.p[2] - vz]);
         if (h && h.k < k) { k = h.k; who = o; who._part = h.part }
       }
       const w = this.phys.ray(a, [(r.p[0] - a[0]) / D, (r.p[1] - a[1]) / D, (r.p[2] - a[2]) / D], D);
-      if (w && (!who || w.t / D < k)) return {point: w.point, wall: true, meta: w.meta, t: r.t};
+      if (w && (!who || w.t / D < k)) return {point: w.point, wall: true, meta: w.meta, t: r.t, dir: [(r.p[0] - a[0]) / D, (r.p[1] - a[1]) / D, (r.p[2] - a[2]) / D]};
       if (far && !who && Math.hypot(r.p[0] - from[0], r.p[2] - from[2]) > far) return null;
       if (who) return {point: [lerp(a[0], r.p[0], k), lerp(a[1], r.p[1], k), lerp(a[2], r.p[2], k)], actor: who, part: who._part, t: r.t};
     }

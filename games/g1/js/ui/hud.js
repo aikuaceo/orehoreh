@@ -1,5 +1,5 @@
 // 전투 화면 장치(HUD). 엔진의 b.state 를 읽어 그리고, 손가락 명령을 엔진에 넘긴다.
-import {h, U, tap, btn, icon, setText, setCls, setStyle, setBar, drag, local, mmss, audio, clamp, clear, toast, josa} from './kit.js';
+import {h, U, tap, btn, icon, setText, setCls, setStyle, setBar, drag, local, mmss, audio, clamp, clear, josa} from './kit.js';
 import {TYPES, SKILLS, SOLDIER_SKILLS} from '../data/roster.js';
 import {pickSay} from '../data/says.js';
 import {keptLabel} from './camp.js';
@@ -36,15 +36,17 @@ export function createHud({app, b, battle, info, onPause, onLog}) {
   const zt = h('span', '1.0'); const zb = (id, k) => tap(h('button.ev', {aria: k > 1 ? '크게' : '작게'}, icon(id, 14)), () => setZ(S.zoom * k)); root.append(h('div.zm.pn-dark', zb('minus', 1 / 1.25), zt, zb('plus', 1.25)));
   // ── 선택, 대형, 소대 ──
   const kDrag = kn('k46', 'dragsel', '드래그 선택', () => b.setDragSelect(!S.dragSelect), 28); let fly = null;
-  const kForm = kn('k46', 'fm_line', '횡대', () => { if (fly) return closeFly(); fly = h('div.fly.pn-dark.ev'); for (const [id, nm] of FORMS) fly.append(tap(h('button' + (S.formation === id ? '.on' : ''), icon('fm_' + id, 24), h('span', nm)), () => { b.setFormation(id); audio.sfx('whistle', {vol: .5}); closeFly(); }, {sfx: null})); root.append(fly); }, 28);
-  const closeFly = () => { fly?.remove(); fly = null; }; root.append(h('div.lk', kDrag, kForm));
+  const kForm = kn('k46', 'fm_line', '횡대', () => { if (fly) return closeFly(); fly = h('div.fly.pn-dark.ev'); for (const [id, nm] of FORMS) fly.append(tap(h('button' + (S.formation === id ? '.on' : ''), icon('fm_' + id, 24), h('span', nm)), () => { b.setFormation(id); audio.sfx('whistle', {vol: .5}); closeFly(); }, {sfx: null})); root.append(fly); root.classList.add('flyon'); document.addEventListener('pointerdown', offFly, true); }, 28);
+  const offFly = e => { if (!root.isConnected || !fly?.contains(e.target) && !kForm.contains(e.target)) closeFly(); }, closeFly = () => { fly?.remove(); fly = null; root.classList.remove('flyon'); document.removeEventListener('pointerdown', offFly, true); }; root.append(h('div.lk', kDrag, kForm));
   const sqs = h('div.sq'); root.append(sqs); const rows = [];
   const all = tap(h('button.all.ev', {type: 'button', aria: '중대 모두 고르기'}, h('div.pn'), h('div.l', h('span', '전 중대'), h('span'))), () => { b.select('all'); audio.sfx('ui_tap'); }, {sfx: null}); all.style.setProperty('--c', '#c8b884'); sqs.append(all);
   S.squads.forEach((q, i) => { const n = h('span'), bar = h('i'), br = h('i'), nm = q.name.length > 4 ? q.name.replace(/ 갑판$/, '') : q.name; const el = tap(h('button.ev', {type: 'button', aria: q.name + ' 고르기'}, h('div.pn'), h('div.l', h('span', nm), n), h('div.bar', bar), h('div.brw', h('span', '숨'), h('div.brt', br))), () => { cur = i; b.select(q.id ?? i); fill(); audio.sfx('ui_tap'); }, {sfx: null, hold: () => { b.panTo?.(...Object.values(q.pos || {x: 0, y: 0})); }}); el.style.setProperty('--c', `var(--p${i + 1})`); rows.push({el, n, bar, br}); sqs.append(el); });
   // ── 자동, 자세 ──
   // 병사 기술은 늘 스스로 쓴다. '자동 기술'은 지휘관 넷의 기술을 맡기는 단추다(사람마다 따로도 된다)
   const setAuto = (i, v) => { b.setLeaderAuto ? b.setLeaderAuto(i, v) : 0; const k = S.leaders[i]?.skill; if (k) k.auto = v; }, autoOn = () => S.leaders.every(l => !l.skill || l.skill.auto), autoLeaders = v => S.leaders.forEach((l, i) => setAuto(i, v));
-  const kAm = kn('k40', '', '', () => b.setAutoMove(!S.autoMove)), kAs = kn('k40', '', '', () => { const v = !autoOn(); autoLeaders(v); app.save.set('autoSkill', v); }); kAm.firstChild.textContent = '자동\n이동'; kAs.firstChild.textContent = '자동\n기술'; kAm.lastChild.remove(); kAs.lastChild.remove(); kAm.ariaLabel = '자동 이동'; kAs.ariaLabel = '자동 기술'; root.append(h('div.at', kAm, kAs));
+  // 자동을 처음 켤 때 한 번: 손으로 하는 쪽이 한 박자 빠르다는 것을 알린다
+  const autoTip = v => { if (!v || app.auto || app.save.d.seen.autoTip) return; app.save.d.seen.autoTip = 1; app.save.save(); tip('자동은 손보다 한 박자 늦습니다. 큰 기술은 직접 써 보세요.'); };
+  const kAm = kn('k40', '', '', () => { const v = !S.autoMove; b.setAutoMove(v); autoTip(v); }), kAs = kn('k40', '', '', () => { const v = !autoOn(); autoLeaders(v); app.save.set('autoSkill', v); autoTip(v); }); kAm.firstChild.textContent = '자동\n이동'; kAs.firstChild.textContent = '자동\n기술'; kAm.lastChild.remove(); kAs.lastChild.remove(); kAm.ariaLabel = '자동 이동'; kAs.ariaLabel = '자동 기술'; root.append(h('div.at', kAm, kAs));
   const kD = kn('d', 'st_defend', '방어 모드', () => stance('defend'), 34, {sfx: null}), kA = kn('a', 'st_attack', '공격 모드', () => stance('attack'), 34, {sfx: null}); root.append(h('div.st', kD, kA));
   const stance = m => { if (S.mode === m) return audio.sfx('ui_tap', {vol: .5}); b.setMode(m); audio.sfx(m === 'attack' ? 'whistle' : 'drum_hit', {vol: .8}); };
   // 적이 달려들면 방어 단추가, 적의 숨이 차면 공격 단추가 두근거린다. 이미 그 자세거나 자동 이동이면 두지 않는다. 고르지 않은 소대의 일이면 그 소대 칸도 함께 뛴다
@@ -60,9 +62,9 @@ export function createHud({app, b, battle, info, onPause, onLog}) {
   const ld = h('div.ld'); root.append(ld);
   const cards = S.leaders.map((L, i) => {
     const ic = icon(L.skill?.icon || 'unknown', 34), cv = h('div.cv'), cd = h('div.cd'), au = h('div.au', '자동'), hp = h('i'), pt = h('i'); app.art.bustSmall(pt, L);
-    const el = h('div.lc', tap(h('button.lp', {type: 'button', aria: L.name + ' 자동 기술'}, h('div.pt', pt), h('div.hpb', hp), au), () => { const v = !S.leaders[i].skill?.auto; setAuto(i, v); toast(`${L.name}: 기술을 ${v ? '알아서 씁니다' : '명령을 받고 씁니다'}.`); }), tap(h('button.sk', {type: 'button', aria: `${L.name} ${L.skill?.name || ''}`}, ic, cv, cd), () => skill(i), {sfx: null, hold: () => tipSkill(L)})); ld.append(el); return {el, cv, cd, au, hp};
+    const el = h('div.lc', tap(h('button.lp', {type: 'button', aria: L.name + ' 자동 기술'}, h('div.pt', pt), h('div.hpb', hp), au), () => { const v = !S.leaders[i].skill?.auto; setAuto(i, v); tip(`${L.name}: ${v ? '기술을 알아서 씁니다' : '명령이 있을 때만 기술을 씁니다'}.`, L.skill?.icon); }), tap(h('button.sk', {type: 'button', aria: `${L.name} ${L.skill?.name || ''}`}, ic, cv, cd), () => skill(i), {sfx: null, hold: () => tipSkill(L)})); ld.append(el); return {el, cv, cd, au, hp};
   });
-  const tipSkill = L => { const k = SKILLS[L.skill.id] || L.skill; toast(`${k.name}: ${k.desc || ''}`); };
+  const tipSkill = L => { const k = SKILLS[L.skill.id] || L.skill; tip(`${k.name}: ${k.desc || ''}`, L.skill?.icon); };
   function skill(i) { const L = S.leaders[i]; if (!L?.alive || !L.skill) return audio.sfx('ui_deny'); if (!L.skill.ready) { audio.sfx('ui_deny'); return; } if (aim === i) { audio.sfx('ui_back'); return endAim(); } if (L.skill.target === 'area') startAim(i); else { cast(i); } }
   function cast(i, pos) { if (b.castSkill(i, pos) === false) { audio.sfx('ui_deny'); return; } const L = S.leaders[i]; audio.sfx('ui_confirm'); const c = cards[i].el; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); api.onCast?.(i, L); }
   // ── 자리 고르기 ──
@@ -84,7 +86,7 @@ export function createHud({app, b, battle, info, onPause, onLog}) {
     clear(sp); slots = []; room = roomNow(); let L = S.soldiers.filter(s => (s.squad ?? 0) === cur); for (let i = L.length - 1; i >= 0 && L.length > room; i--) if (L[i].type === 'rifle') L.splice(i, 1); L = L.slice(0, room);
     for (const s of L) {
       const fg = h('i.fg'), cv = h('div.cv'), hp = h('i'), T = TYPES[s.type]; app.art.portrait(fg, s.portrait, s.uid);
-      const el = tap(h('button.slot', {aria: `${s.name} ${T?.name || ''}`}, h('div.bg'), fg, cv, icon('t_' + (T ? s.type : 'other'), 18), h('div.lv', 'Lv.' + s.level), h('div.hp', hp)), () => { if (!s.alive) return audio.sfx('ui_deny'); if (s.skill && !(s.skill.cd > 0)) { b.castSoldier(s.uid); audio.sfx('ui_confirm', {vol: .5}); } else audio.sfx('ui_deny', {vol: .4}); }, {sfx: null, hold: () => { const k = SOLDIER_SKILLS[s.skill?.id]; toast(`${s.name} · ${T?.name || ''}${k ? ' · ' + k.name : ''}`); b.focusUnit?.(s.uid); }});
+      const el = tap(h('button.slot', {aria: `${s.name} ${T?.name || ''}`}, h('div.bg'), fg, cv, icon('t_' + (T ? s.type : 'other'), 18), h('div.lv', 'Lv.' + s.level), h('div.hp', hp)), () => { if (!s.alive) return audio.sfx('ui_deny'); if (s.skill && !(s.skill.cd > 0)) { b.castSoldier(s.uid); audio.sfx('ui_confirm', {vol: .5}); } else audio.sfx('ui_deny', {vol: .4}); }, {sfx: null, hold: () => { const k = SOLDIER_SKILLS[s.skill?.id]; tip(`${s.name} · ${T?.name || ''}${k ? ' · ' + k.name : ''}`, 't_' + (T ? s.type : 'other')); b.focusUnit?.(s.uid); }});
       el.querySelector('.ic').classList.add('ty'); sp.append(el); slots.push({s, el, cv, hp});
     }
   }
@@ -97,17 +99,19 @@ export function createHud({app, b, battle, info, onPause, onLog}) {
   function say(uid, text, enemy) { if (!text || dead) return; const old = bubs.get(uid); if (old) old.el.remove(); else if (bubs.size >= 7) return; const el = h('div.bub' + (enemy ? '.e' : ''), text), o = {el, t: 2.3}; bl.append(el); bubs.set(uid, o); place(uid, o); if (o.off && !quiet) { el.remove(); bubs.delete(uid); } }
   function place(uid, o) { const p = b.screenOf(uid); o.off = !p || p.x < 0 || p.y < 20 || p.x > stage.w || p.y > stage.h; if (o.off) { o.el.style.visibility = 'hidden'; return; } o.w ||= o.el.offsetWidth; o.h ||= o.el.offsetHeight; const top = (p.top ?? p.y - 44 * stage.u * (S.zoom || 1)), x = Math.round(clamp(p.x - o.w / 2, 2, stage.w - o.w - 2)), y = Math.round(clamp(top - o.h - 6 * stage.u, 2, stage.h)); o.off = !quiet && under(x, y, o.w, o.h); o.el.style.visibility = o.off ? 'hidden' : ''; if (!o.off) o.el.style.transform = `translate3d(${x}px,${y}px,0)`; }
   // ── 무전, 띠 ──
-  const rd = h('div.rd'); root.append(rd); let rq = [], rt = 0; const logs = [];
+  const rd = h('div.rd'); root.append(rd); let rq = [], rt = 0, rnow = null; const logs = [];
   // 후송 소식은 하나씩 말하지 않고 모아서 한 번에
   const dq = []; let dt0 = 6, dqA = 0; const rankName = u => { if (S.leaders.some(l => l.uid === u)) return ''; try { return ' ' + app.save.info(u).rank.name; } catch { return ''; } };
   function evac(dt) { dt0 -= dt; if (dt0 > 0 || !dq.length && !dqA || rq.length) return; const L = dq.splice(0), n = L.length, a = dqA; dqA = 0; radio('의무병', n > 3 ? `부상병 ${n}명, 천막으로 옮깁니다.` : n ? `${L.join(', ')}, 후송합니다.` : `이웃 부대 부상병 ${a}명, 함께 옮깁니다.`); dt0 = 9; }
+  // 단추에 대한 대답: 무전 자리에 곧바로 적는다(위쪽 목표 칸·시계·안내를 가리지 않게). 하던 무전은 뒤에 이어 준다
+  function tip(text, ic) { if (rt > 1.2 && rnow && rq.length < 3) rq.unshift(rnow); rnow = null; clear(rd).append(h('div.pn-dark.tp', ic ? icon(ic, 20) : null, h('div', text))); rt = (2 + text.length * .06) * (S.speed || 1); }
   function radio(who, text) { logs.push({t: S.t || 0, who, text}); if (logs.length > 80) logs.shift(); rq.push([who, text]); if (rq.length > 3) rq.shift(); }
   const bn = h('div.bn'); root.append(bn); let bq = [], bt = 0, bcur = null;
   // thin: 싸움이 열리고 3초는 카메라가 두 무리를 함께 비춘다. 첫 띠는 그 장면을 가리지 않게 시계 바로 아래 한 줄로만 뜬다(날짜와 자리)
   const banner = (title, sub, kind = 'info', thin) => { bq.push({title, sub, kind, thin}); if (bq.length > 3) bq.shift(); logs.push({t: S.t || 0, who: '전황', text: title + (sub ? ': ' + sub : '')}); };
   const inf = ob.parentNode, bnTop = () => { if (!bcur) return; const u = stage.u; if (bcur.thin) { const c = tmb.parentNode, w = bcur.offsetWidth, x0 = inf.offsetLeft + inf.offsetWidth + 5 * u, x1 = zt.parentNode.offsetLeft - 5 * u - w; setStyle(bn, 'top', Math.round(c.offsetTop + c.offsetHeight + 3 * u) + 'px'); setStyle(bcur, 'margin-left', Math.round(Math.max(x0, Math.min(x1, c.offsetLeft + (c.offsetWidth - w) / 2))) + 'px'); return; } const gb = api.guideBox, base = gb ? gb.offsetTop + gb.offsetHeight + 6 * u : (S.enemy?.boss ? 102 : 88) * u, x0 = bn.offsetLeft + bcur.offsetLeft, y1 = quiet ? 0 : inf.offsetTop + inf.offsetHeight + 5 * u; setStyle(bn, 'top', Math.round(x0 < inf.offsetLeft + inf.offsetWidth + 4 * u && y1 > base ? y1 : base) + 'px'); };
-  const ally = e => bq.push({ally: e});
-  function nextBanner() { if (!bq.length || b.cam?.intro && S.t < 6 && !bq[0].thin) return; const q = bq.shift(); bn.classList.toggle('thin', !!q.thin); if (q.thin) { bcur = h('div.bnr.th', q.thin); bcur.thin = true; bt = 2.9; audio.sfx('drum_hit', {vol: .8}); } else if (q.ally) { const e = q.ally, fg = h('i.fg'); app.art.unitStill(fg, e.art || e.nation, e.nation); const fu = e.nation && e.nation !== 'KR' && app.camp.nations?.flagURL(e.nation); bcur = h('div.ally.pn-paper.shade', fg, h('div', h('div.n', fu ? h('img.nflag', {src: fu, alt: ''}) : null, e.name + (e.name?.includes('도착') ? '' : ' 도착')), e.greet ? h('div.g', '“' + e.greet + '”') : null, e.ko ? h('div.k', e.ko) : null)); bt = 4.6; audio.sfx('radio_on'); audio.sfx('sting_win', {vol: .35}); } else { bcur = h('div.bnr.k-' + q.kind, h('div.t', q.title), q.sub ? h('div.s', q.sub) : null); bt = 2.5; audio.sfx(q.kind === 'danger' ? 'drum_roll' : 'drum_hit', {vol: .8}); } bn.append(bcur); bnTop(); }
+  const ally = e => { const pre = (b.world?.stage?.allies || []).some(a => a.pre && (a.name ? a.name === e.name : a.nation === e.nation)); bq.push({ally: {...e, line: e.name?.includes('도착') ? e.name : !pre ? e.name + ' 도착' : /포$/.test(e.name) ? e.name + ' 준비 끝' : josa(e.name, '과', '와') + ' 함께'}}); };
+  function nextBanner() { if (!bq.length || b.cam?.intro && S.t < 6 && !bq[0].thin) return; const q = bq.shift(); bn.classList.toggle('thin', !!q.thin); if (q.thin) { bcur = h('div.bnr.th', q.thin); bcur.thin = true; bt = 2.9; audio.sfx('drum_hit', {vol: .8}); } else if (q.ally) { const e = q.ally, fg = h('i.fg'); app.art.unitStill(fg, e.art || e.nation, e.nation); const fu = e.nation && e.nation !== 'KR' && app.camp.nations?.flagURL(e.nation); bcur = h('div.ally.pn-paper.shade', fg, h('div', h('div.n', fu ? h('img.nflag', {src: fu, alt: ''}) : null, e.line), e.greet ? h('div.g', '“' + e.greet + '”') : null, e.ko ? h('div.k', e.ko) : null)); bt = 4.6; audio.sfx('radio_on'); audio.sfx('sting_win', {vol: .35}); } else { bcur = h('div.bnr.k-' + q.kind, h('div.t', q.title), q.sub ? h('div.s', q.sub) : null); bt = 2.5; audio.sfx(q.kind === 'danger' ? 'drum_roll' : 'drum_hit', {vol: .8}); } bn.append(bcur); bnTop(); }
 
   // 정전의 밤: 병사를 누르면 한 사람에 한 줄씩 말하고, 끌면 둘러본다. 움직이라는 명령은 내리지 않는다
   if (quiet) {
@@ -128,13 +132,13 @@ export function createHud({app, b, battle, info, onPause, onLog}) {
   function update(dt) {
     if (dead) return; const now = performance.now();
     for (const [uid, o] of bubs) { o.t -= dt; if (o.t <= 0) { o.el.remove(); bubs.delete(uid); } else place(uid, o); }
-    evac(dt); if (rt > 0) { rt -= dt; if (rt <= 0) clear(rd); } if (rt <= 0 && rq.length) { const [w, t] = rq.shift(); clear(rd).append(h('div.pn-dark', icon('radio', 20), h('div', h('b', w + ' '), t))); rt = 2 + t.length * .06; audio.sfx('radio_on', {vol: .5}); }
+    evac(dt); if (rt > 0) { rt -= dt; if (rt <= 0) { clear(rd); rnow = null; } } if (rt <= 0 && rq.length) { const [w, t] = rnow = rq.shift(); clear(rd).append(h('div.pn-dark', icon('radio', 20), h('div', h('b', w + ' '), t))); rt = (2 + t.length * .06) * (rq.length > 1 ? 1 : Math.min(2, S.speed || 1)); audio.sfx('radio_on', {vol: .5}); }
     if (aim >= 0) { /* 자리를 고르는 동안 띠와 카드는 비켜서 기다린다 */ } else if (bt > 0) { bt -= dt; if (bt < .25) bcur?.classList.add('bye'); if (bt <= 0) { bcur?.remove(); bcur = null; } } else if (bq.length) nextBanner();
     if (aim >= 0) { if (S.phase !== 'fight' || !S.leaders[aim]?.alive) endAim(); else reAim?.(); }
     if (cue && ((cue.t -= dt) <= 0 || cue.g.mode === cue.m || S.autoMove)) cueOff();
     if (now - last < 90) return; last = now;
     const z = S.zoom || 1; setText(zt, z.toFixed(1)); setStyle(zh, 'top', `calc((100% - 22*var(--u))*${(1 - clamp(Math.log(z / zMin) / Math.log(zMax / zMin), 0, 1)).toFixed(3)} + 7*var(--u))`);
-    const T = S.timeLeft; setText(tm, ck ? clockAt(S.t || 0) : mmss(T ?? S.t)); setCls(tmb, 'hot', !ck && T != null && T < 20 && S.phase === 'fight');
+    const T = S.timeLeft; setText(tm, ck ? clockAt(S.t || 0) : mmss(T ?? S.t)); setCls(tmb, 'hot', !ck && T != null && (T < 20 || b.world.extra) && S.phase === 'fight');
     if (S.wave?.[1]) { const [n, of] = S.wave; if (wv.childElementCount !== of && of <= 12) { clear(wv); for (let i = 0; i < of; i++) wv.append(h('i')); } [...wv.children].forEach((e, i) => { setCls(e, 'on', i < n); setCls(e, 'now', i === n - 1); }); } else if (S.wave?.[0]) { setCls(wv, 'tx', true); setText(wv, `${S.wave[0]}번째 물결`); }
     if (S.saved?.of || S.saved?.n) { setCls(sv, 'hide', false); const k = /트럭|전차/.test(S.saved.label || '') ? 'supply' : 'people'; if (sv._k !== k) { sv._k = k; sv.replaceChild(icon(k, 16), sv.firstChild); } const t = `${keptLabel(S.saved.label, battle.id)} ${S.saved.n}${S.saved.of ? '/' + S.saved.of : ''}`, key = t + objSig; if (sv._t !== key) { sv._t = key; setText(sv.lastChild, t); const P = ob.offsetParent, C = sv.offsetParent, need = P && C ? (P === C.offsetParent ? 0 : P.offsetLeft) + ob.offsetLeft + ob.offsetWidth - C.offsetLeft - sv.offsetLeft : 0; sv.style.transform = need > 0 ? `translateX(${need.toFixed(0)}px)` : ''; } }   // 이름이 길어 할 일 판을 덮으면 그만큼 오른쪽으로
     const B = S.enemy?.boss; setCls(boss, 'hide', !B); if (bcur) bnTop(); if (B) { setText(bossN, B.name); setBar(bossB, B.hp / B.maxHp); }

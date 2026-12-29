@@ -9,7 +9,8 @@ export const REF=[
     waves:[
       {name:'모래밭의 그림자',groups:[{type:'nk_rifle',n:18,form:'line',from:'n'},{type:'nk_rifle',n:12,form:'wedge',from:'nw',delay:3}]},
       {name:'남은 집들',civ:{n:20,label:'빠져나온 사람',path:[[-10,-18],[-8,-5],[-7,8],[-9,22],[-10,37]],speed:2.1,fear:4.6},groups:[{type:'nk_rifle',n:16,form:'column',from:'w',delay:.6},{type:'nk_rifle',n:16,form:'column',from:'e',delay:2.6},{type:'nk_smg',n:4,form:'line',from:'n',delay:5}],
-        say:[W('마을 어른','뒤쪽 집들에 아직 사람이 남았소!'),W('무명','내 등 뒤로 지나가시오. 뛰지 않아도 되오.',{delay:3.4})]},
+        squads:[{type:'rok_rifle',n:5,follow:true,at:[-4.5,1.2],dmg:.22}],
+        say:[W('마을 어른','뒤쪽 집들에 아직 사람이 남았소!'),W('초소 병사','해안 초소에서 뛰어왔습니다. 곁에서 쏘겠습니다!',{delay:2.2}),W('무명','내 등 뒤로 지나가시오. 뛰지 않아도 되오.',{delay:5})]},
       {name:'언덕길 어귀',groups:[{type:'nk_rifle',n:22,form:'wedge',from:'n'},{type:'nk_rifle',n:14,form:'swarm',from:'ne',delay:2.4},{type:'nk_line',n:5,form:'line',from:'nw',delay:4.5,ai:'line'}],
         say:[W('무명','붉은 줄이 땅에 비치면 그 자리를 비켜야 하는구려.',{delay:5.4})]},
       {name:'앞장선 군관',groups:[{type:'nk_rifle',n:26,form:'line',from:'n',mix:[['nk_officer',.04],['nk_smg',.14],['nk_rifle',.82]]},{type:'nk_rifle',n:16,form:'wedge',from:'nw',delay:2},{type:'nk_rifle',n:16,form:'wedge',from:'ne',delay:3.6}],

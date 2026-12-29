@@ -296,7 +296,7 @@ const HANGANG = {
   groups: [{id: 'far', type: 'nk_rifle', n: 5, path: 'bank_north', from: .2, gap: 9, ai: 'patrol', speed: 1.2, marked: false}],
   objectives: [
     {id: 'cross', text: '강을 건넌 사람 {n}/{of}', type: 'reach', group: ['fa', 'wait'], of: 14, main: true},
-    {id: 'boats', text: '건너오는 배 멈추기 {n}/{of}', type: 'vehicle', ids: ['b1', 'b2', 'b3', 'b4', 'b5'], of: 4, main: true},
+    {id: 'boats', text: '건너오는 배 멈추기 {n}/{of}', type: 'vehicle', ids: ['b1', 'b2', 'b3', 'b4', 'b5'], of: 3, main: true},
     {id: 'shore', text: '강둑 지키기', type: 'breach', max: 2, main: true, failText: '배가 강둑에 닿았습니다. 사람들이 모래톱에 남았습니다'},
     {id: 'gun', text: '끊어진 다리 끝의 기관총', type: 'special', ids: ['gun1'], of: 1, main: false},
   ],
@@ -463,7 +463,7 @@ const DAEJEON = {
   paths: {hillwalk: [[84, -392], [104, -420], [118, -452], [124, -490], [128, -530]]},
   vehicles: [
     {id: 'loco', type: 'mika_loco', side: 'ally', path: 'rail_main', from: .05, at: .4, speed: 6, crew: 2, crewType: 'civ_man', troops: 1, troopType: 'us_rifle', hp: LOCO_HP, group: 'cab', count: false, leave: false, marked: false, label: '미카 129호'},
-    {id: 'oil', type: 'fuel_truck', side: 'enemy', path: 'crossing', from: .4, stopAt: .474, speed: 6, at: 17, crew: 0, special: true, label: '건널목의 기름차'},
+    {id: 'oil', type: 'fuel_truck', side: 'enemy', path: 'crossing', from: .4, stopAt: .474, speed: 6, at: 17, crew: 0, special: true, wreck: true, label: '건널목의 기름차'},
   ],
   objectives: [
     {id: 'go', text: '굴에 닿기', type: 'event', flag: 'tunnel', main: true},
@@ -530,7 +530,7 @@ const HAMAN = {
   objectives: [
     {id: 'dawn', text: '날 밝을 때까지 {n}/{of}초', type: 'survive', of: 95, main: true},
     {id: 'men', text: '함께 버티는 사람', type: 'protect', group: ['mar', 'us'], total: 6, max: 3, main: true, failText: '산길을 지키던 사람들이 너무 많이 다쳤습니다'},
-    {id: 'road', text: '산길 지키기', type: 'breach', max: 5, main: true, failText: '산길이 뚫렸습니다'},
+    {id: 'road', text: '산길 지키기', type: 'breach', max: 7, main: true, failText: '산길이 뚫렸습니다'},
     {id: 'gun', text: '능선 기관총 {n}/{of}', type: 'special', ids: ['rg1', 'rg2'], of: 2, main: false},
   ],
   script: [
@@ -608,7 +608,7 @@ const DABU = {
   ],
   vehicles: [
     dTank('t1', 176), dTank('t2', 156),
-    {id: 'ammo', type: 'zis_truck', path: 'road', s: 138, at: .1, speed: 3.6, crew: 1, cargo: 'ammo', special: true, hp: 60, label: '탄약차'},
+    {id: 'ammo', type: 'zis_truck', path: 'road', s: 138, at: .1, speed: 3.6, crew: 1, cargo: 'ammo', special: true, wreck: true, hp: 60, label: '탄약차'},
     dTank('t3', 114), dTank('t4', 90),
     {id: 'us1', type: 'm4a3e8', side: 'ally', pos: [13, -21], yaw: .06, gun: false, untouchable: true, crew: 0, marked: false, label: '미군 전차'},
   ],
@@ -709,7 +709,7 @@ const POHANG = {
   groups: [{id: 'w1', type: ['nk_scout', 'nk_rifle', 'nk_rifle'], n: 6, path: 'road_gate', from: .36, cols: 2, colGap: 2.2, gap: 4.5, ai: 'assault', v: 3, skill: .6}],
   objectives: [
     {id: 'home', text: '학교에 온 학생 {n}/{of}', type: 'reach', group: STU, of: 7, main: true},
-    {id: 'yard', text: '책상 줄 지키기', type: 'breach', max: 4, main: true, failText: '책상 줄이 뚫렸습니다'},
+    {id: 'yard', text: '책상 줄 지키기', type: 'breach', max: 6, main: true, failText: '책상 줄이 뚫렸습니다'},
     {id: 'gun', text: '교문 기관총 {n}/{of}', type: 'special', ids: ['gm.0', 'gm2.0'], of: 2, main: false},
   ],
   script: [

@@ -140,7 +140,7 @@
 .einfo{position:absolute!important;left:calc(12*var(--u));top:calc(54*var(--u));width:min(calc(330*var(--u)),46%);display:flex;flex-direction:column;gap:calc(3*var(--u))}.einfo .dd{margin:0}.erec{display:flex;align-items:baseline;gap:calc(8*var(--u));padding-top:calc(3*var(--u));border-top:calc(1*var(--u)) dashed rgba(90,65,30,.5);font-weight:700}.erec b{color:#8b2a17;font-weight:400}.etip{gap:calc(7*var(--u));align-items:center}.etip .dd{font-size:calc(11*var(--u));color:#5b4a2a}.edlast{display:flex;align-items:center;gap:calc(6*var(--u));padding:calc(2*var(--u)) calc(5*var(--u));background:rgba(47,102,75,.18);border-left:calc(3*var(--u)) solid #2f664b;font-weight:700}
 .eblist{position:absolute!important;left:calc(10*var(--u));right:calc(212*var(--u));bottom:calc(9*var(--u));height:calc(126*var(--u));display:flex;flex-direction:column}.eblist .bscroll{flex:1 1 0;min-height:0}.egrid{grid-template-columns:repeat(auto-fill,minmax(calc(112*var(--u)),1fr))!important}.ego{position:absolute;right:calc(12*var(--u));bottom:calc(11*var(--u));width:calc(190*var(--u));display:flex;flex-direction:column;gap:calc(8*var(--u))}.ego .bt.big{min-height:calc(66*var(--u));font-size:calc(25*var(--u))!important}
 /* ── 좁은 무대(4:3 태블릿 calc(604*var(--u)), 667x375 calc(694*var(--u))): 병영, 편성, 소식 ── */
-.narrow .bfl{gap:calc(2*var(--u))}.narrow .bfb{padding:0 calc(4*var(--u));font-size:calc(11*var(--u))}.narrow .bfl .bt{font-size:calc(11*var(--u))!important;padding:0 calc(3*var(--u))}.narrow .bfl .bt .ic{display:none}.slim .bfl .bfb{min-width:0;padding:0 calc(4*var(--u))}
+.narrow .bfl{gap:calc(2*var(--u))}.narrow .bfb{padding:0 calc(4*var(--u));font-size:calc(11*var(--u))}.narrow .bfl .bt{font-size:calc(11*var(--u))!important;padding:0 calc(3*var(--u))}.narrow .bfl .bt .ic{display:none}.slim .bfl .bfb{flex:1 1 auto;min-width:0;padding:0;white-space:nowrap}
 .narrow .bdet{gap:calc(6*var(--u))}.narrow .bfigw{width:calc(74*var(--u))}.narrow .bfigw.vw{width:calc(110*var(--u))}.narrow .lbust.big{width:calc(100*var(--u));height:calc(110*var(--u));flex:none}
 .narrow .binfo>.row{flex-wrap:wrap;gap:calc(2*var(--u)) calc(6*var(--u))!important}.narrow .binfo>.row.bbt{flex-wrap:nowrap;flex:none}.lbio{margin-bottom:calc(5*var(--u))}.bsl{visibility:hidden}.narrow .bsl{visibility:visible}.narrow .lbio{display:none}
 .narrow .bpast{font-size:calc(11.5*var(--u));margin:calc(2*var(--u)) 0 calc(3*var(--u))}.narrow .bsts{gap:calc(3*var(--u)) calc(7*var(--u))}.narrow .bst{gap:calc(4*var(--u))}.narrow .bst.au .ic{display:none}
@@ -167,7 +167,7 @@
 /* 설정 창은 글이 테두리에 붙지 않게 */
 .smod{padding:calc(5*var(--u)) calc(9*var(--u)) calc(7*var(--u)) calc(11*var(--u))!important}.smod>.row{position:relative;z-index:2}
 /* 기록 화면(shared)의 작은 단추: 손가락 닿는 자리만 넓힌다 */
-.rec .rec-btn.quiet,.rec .rec-btn.inline,.rec .rec-btn.tab{position:relative}.rec .rec-btn.quiet:before,.rec .rec-btn.inline:before,.rec .rec-btn.tab:before{content:'';position:absolute;inset:-5px -3px}.sgb{min-height:calc(37*var(--u))}.sgb:after{inset:calc(-9*var(--u)) calc(-2*var(--u))}
+.rec .rec-btn.quiet,.rec .rec-btn.inline,.rec .rec-btn.tab{position:relative}.rec .rec-btn.quiet:before,.rec .rec-btn.inline:before,.rec .rec-btn.tab:before{content:'';position:absolute;inset:-5px -3px}.slim .rec .rec-btn.row.out{grid-template-columns:calc(56*var(--s)) minmax(0,1fr) minmax(0,1fr)}.sgb{min-height:calc(37*var(--u))}.sgb:after{inset:calc(-9*var(--u)) calc(-2*var(--u))}
 /* 좁은 화면의 줄바꿈 */
 .rsv .row{flex-wrap:wrap}.rsv .g9{white-space:nowrap}
 .narrow .gr .grow>.row{flex-direction:column;align-items:flex-start;gap:0!important}.narrow .gr .g9{white-space:nowrap}
@@ -183,7 +183,7 @@
 /* 물러난 까닭 두 줄 */
 .rhist p{margin:0 0 calc(3*var(--u))}.rhist p:last-child{margin:0}
 /* 물러난 까닭: 좁은 화면 */
-.narrow .rhist p{line-height:1.36;margin-top:calc(2*var(--u))}.narrow .rez .revac{margin-top:calc(3*var(--u));flex-wrap:wrap}.rtm{display:inline-flex;align-items:center;gap:calc(4*var(--u));margin-left:calc(10*var(--u));color:#5b4a2a;font-size:calc(12*var(--u))}.slim .rtm{margin-left:0}
+.narrow .rhist p{line-height:1.36;margin-top:calc(2*var(--u))}.narrow .rez .revac{margin-top:calc(3*var(--u));flex-wrap:wrap}.rtm{display:inline-flex;align-items:center;gap:calc(4*var(--u));margin-left:calc(10*var(--u));color:#5b4a2a;font-size:calc(12*var(--u))}.narrow .rtm{margin-left:0}
 /* 멈춤 창 */
 .pz{min-width:calc(300*var(--u))}.pz .bt{min-height:calc(40*var(--u))}
 /* 이야기 말풍선 */

@@ -27,6 +27,7 @@ const VT=/*glsl*/`
     #else
       mat3 B=mat3(1.);
     #endif
+    { float mk=smoothstep(-1.5,-.9,vR.z-5.8); vec2 r2=position.xy; r2/=max(length(r2),.05); transformed+=B*vec3(-r2*.44,-.86)*(aFl.z*4.*t*(.62+.38*t)*mk); }   // 갈기는 해바라기처럼 벌어지지 않고 뒤로 눕는다
     vec3 w=B[0]*(sin(uTime*5.2-t*4.6+sd)*.24+sin(uTime*9.1-t*7.+sd*2.)*.08)+B[1]*(sin(uTime*4.3-t*4.+sd*1.7)*.20+.05); transformed+=(w*(1.-.45*min(1.,length(uWindW)))+uWindW*.42)*k*uWav; }
 `;
 const FP=/*glsl*/`

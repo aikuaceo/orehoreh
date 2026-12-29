@@ -80,7 +80,7 @@ export const STAGES_C = [
     objectives: [{id: 'hold', type: 'hold', zone: 'hill', time: 224, grace: 15, text: '677고지 참호를 지키세요'}, {id: 'people', type: 'escort', count: 11, text: '골짜기의 사람들을 보내세요'}, {id: 'all', type: 'escort', count: 15, optional: true, text: '열다섯 넘게 무사히 보내기'}, {id: 'road', type: 'hold', zone: 'road', time: 224, grace: 24, optional: true, text: '골짜기 길목도 지키기'}]},
 
   // 27 용문산: 앞뒤가 없는 둥근 진지에서 사방의 적을 밤새 붙들어 두었다가, 새벽에 본대가 올라오면 뒤집어 강까지 쫓아간다.
-  {id: 'g1-27', battle: 'yongmunsan', name: '앞뒤가 없는 진지', mode: 'hold', time: 245, power: .83, par: {alive: .5, best: .7}, light: 'night', weather: null, nightVision: 205, grade: {amb: [1.52, 1.5, 1.36]}, uniform: 'summer', botSkills: ['charge', 'barrage', 'flare', 'rally'],
+  {id: 'g1-27', battle: 'yongmunsan', name: '앞뒤가 없는 진지', mode: 'hold', time: 245, power: .89, par: {alive: .5, best: .7}, light: 'night', weather: null, nightVision: 205, grade: {amb: [1.52, 1.5, 1.36]}, uniform: 'summer', botSkills: ['charge', 'barrage', 'flare', 'rally'],
     map: {w: 72, h: 60, seed: 27, base: 'grass', season: 'spring', features: [
       {t: 'river', pts: [[-3, 5], [12, 6.6], [26, 5], [40, 6.4], [56, 4.8], [75, 6.6]], w: 5}, {t: 'ford', a: [27, 5.6], b: [45, 5.8], w: 6}, {t: 'area', kind: 'sand', poly: [[24, 8], [36, 7.6], [48, 8], [47, 11.4], [36, 12.4], [25, 11.2]]},
       {t: 'hill', poly: [[17, 31], [20, 23.4], [28, 19], [37, 18], [46, 19.4], [53, 24], [55.4, 31], [52, 38.4], [44, 43], [35, 44], [26, 42.6], [19.6, 38]], lv: 1}, {t: 'hill', poly: [[24.4, 31], [27, 26], [33, 23.8], [40, 23.8], [45.6, 26.4], [47.6, 31], [45, 36], [39, 38.4], [32, 38.2], [26.6, 35.8]], lv: 2},
@@ -111,7 +111,7 @@ export const STAGES_C = [
     objectives: [{id: 'hold', type: 'hold', zone: 'top', time: 164, grace: 15, text: '새벽까지 둥근 진지를 지키세요'}, {id: 'chase', type: 'capture', zone: 'ford', time: 7, after: {t: 166}, text: '강가까지 쫓아 내려가세요'}]},
 
   // 28 도솔산: 달 없는 밤, 바위 절벽에 건 줄을 잡고 한 단씩 올라 스물네 번째 봉우리에 선다.
-  {id: 'g1-28', battle: 'dosolsan', name: '스물네 번째 봉우리', mode: 'capture', time: 250, power: .66, par: {alive: .5, time: 215}, light: 'night', weather: null, nightVision: 150, grade: {amb: [1.12, 1.14, 1.1]}, force: 'marine', plane: 'f4u', botSkills: ['charge', 'barrage', 'flare', 'aid'],
+  {id: 'g1-28', battle: 'dosolsan', name: '스물네 번째 봉우리', mode: 'capture', time: 250, power: .62, par: {alive: .5, time: 230}, light: 'night', weather: null, nightVision: 150, grade: {amb: [1.12, 1.14, 1.1]}, force: 'marine', plane: 'f4u', botSkills: ['charge', 'barrage', 'flare', 'aid'],
     map: {w: 52, h: 72, seed: 28, base: 'rock', season: 'summer', features: [
       {t: 'area', kind: 'grass', poly: [[-3, 56], [10, 57.6], [26, 56.4], [42, 57.8], [55, 56], [55, 75], [-3, 75]]}, {t: 'area', kind: 'dirt', poly: [[14, 60], [38, 59.6], [40, 69], [13, 69.4]]},
       {t: 'hill', poly: [[-3, -3], [55, -3], [55, 52], [46, 54.4], [38, 52], [29, 54], [20, 51.8], [11, 54.2], [-3, 52.4]], lv: 1, steep: true}, {t: 'hill', poly: [[-3, -3], [55, -3], [55, 36], [47, 37.6], [39, 35.2], [30, 37.4], [21, 35], [12, 37.4], [-3, 35.6]], lv: 2, steep: true}, {t: 'hill', poly: [[7, -3], [45, -3], [47, 8], [44, 16], [36, 19.4], [26, 18.2], [17, 19.6], [9, 16.4], [5.6, 8]], lv: 3, steep: true},
@@ -127,8 +127,8 @@ export const STAGES_C = [
     deploy: {zone: [14, 60.6, 24, 9], face: 'N'}, zones: {first: [26, 45.4, 6], second: [26, 29, 6], top: [26, 10.8, 5.6]},
     waves: [
       {hold: true, face: 90, from: [18, 46.2], to: 'first', units: NK(11, 4, {mg: 2}), counter: 110, mods: POST}, {hold: true, face: 90, from: [34, 46.2], to: 'first', units: NK(11, 4, {mg: 2}), counter: 110, mods: POST},
-      {hold: true, face: 90, from: [18, 29.4], to: 'second', units: NK(12, 5, {mg: 2}), counter: 110, mods: POST}, {hold: true, face: 90, from: [34, 29.4], to: 'second', units: NK(12, 5, {mg: 2}), counter: 110, mods: POST},
-      {hold: true, face: 90, from: [26, 12], to: 'top', units: NK(18, 8, {mg: 2, mortar: 2}), counter: 120, mods: POST},
+      {hold: true, when: {zone: 'first', n: 5}, face: 90, from: [18, 29.4], to: 'second', units: NK(12, 5, {mg: 2}), counter: 110, mods: POST}, {hold: true, when: {zone: 'first', n: 5}, face: 90, from: [34, 29.4], to: 'second', units: NK(12, 5, {mg: 2}), counter: 110, mods: POST},
+      {hold: true, when: {obj: 'first'}, face: 90, from: [26, 12], to: 'top', units: NK(18, 8, {mg: 2, mortar: 2}), counter: 120, mods: POST},
       {at: 36, from: [1, 44], to: 'first', units: NK(22, 12), order: 'charge', say: '왼쪽 바위 너머에서 몰려옵니다!'},
       {when: {obj: 'first'}, from: [51, 43], to: 'first', units: NK(22, 12), order: 'charge', banner: '빼앗은 봉우리를 되찾으러 옵니다', sub: '받아 내고 다시 오르세요'},
       {when: {zone: 'second', n: 6}, delay: 8, from: [51, 27], to: 'second', units: NK(24, 12, {mg: 1}), order: 'charge'},
@@ -137,10 +137,10 @@ export const STAGES_C = [
       {when: {obj: 'top'}, delay: 1.5, from: [51, 9], to: 'top', units: NK(24, 12), order: 'charge', say: '오른쪽 등성이에서 되찾으러 옵니다! 해가 오를 때까지만 버티세요!'}],
     events: [{at: 30, do: 'flare', to: [26, 44], side: 'foe', who: '누리', say: '조명탄입니다. 들켰습니다!'}, {when: {obj: 'second'}, do: 'light', set: 'dawn', time: 20, who: '해병', say: '스물셋. 저 위가 스물네 번째입니다.'}, {when: {obj: 'second'}, delay: 6, do: 'air', kind: 'strike', to: [26, 9, 4]}],
     radio: [{at: 3, who: '미 제1해병사단', text: '저희가 오르던 산입니다. 지뢰가 많으니 발밑을 보세요.'}, {at: 9, who: '바우', text: '줄은 세 가닥입니다. 조용히, 한 사람씩 오르세요.'}, {when: {obj: 'first'}, who: '해병', text: '스물두 번째입니다. 두 개 남았습니다.'}],
-    objectives: [{id: 'first', type: 'capture', zone: 'first', time: 9, text: '스물두 번째 고지에 오르세요'}, {id: 'second', type: 'capture', zone: 'second', time: 10, text: '스물세 번째 고지에 오르세요'}, {id: 'top', type: 'capture', zone: 'top', time: 14, text: '도솔산 꼭대기에 오르세요'}, {id: 'stay', type: 'hold', zone: 'top', time: 24, grace: 16, after: {obj: 'top'}, text: '해가 오를 때까지 꼭대기 지키기'}]},
+    objectives: [{id: 'first', type: 'capture', zone: 'first', time: 9, text: '스물두 번째 고지에 오르세요'}, {id: 'second', type: 'capture', zone: 'second', time: 10, text: '스물세 번째 고지에 오르세요'}, {id: 'top', type: 'capture', zone: 'top', time: 14, text: '도솔산 꼭대기에 오르세요'}, {id: 'stay', type: 'hold', zone: 'top', time: 42, grace: 18, after: {obj: 'top'}, text: '해가 오를 때까지 꼭대기 지키기'}]},
 
   // 29 봉당덕리: 골짜기 안쪽에서 발이 묶인 정찰대에게 비탈로 붙어 올라가, 다친 전우를 부축해 한 사람도 남기지 않고 함께 내려온다.
-  {id: 'g1-29', battle: 'bongdang', name: '모두 함께 내려간다', mode: 'escort', time: 250, power: 1.04, par: {alive: .5, obj: 'all'}, light: 'day', weather: null, botSkills: ['charge', 'barrage', 'aid', 'smoke'],
+  {id: 'g1-29', battle: 'bongdang', name: '모두 함께 내려간다', mode: 'escort', time: 250, power: .92, par: {alive: .5, obj: 'all'}, light: 'day', weather: null, botSkills: ['charge', 'barrage', 'aid', 'smoke'],
     map: {w: 64, h: 60, seed: 29, base: 'grass', season: 'summer', features: [
       {t: 'hill', poly: [[-3, -3], [36, -3], [33, 6], [28.6, 14], [23.4, 21], [17, 28], [9, 35], [2, 42], [-3, 45]], lv: 1}, {t: 'hill', poly: [[-3, -3], [28, -3], [25, 6], [19, 14], [12, 22], [4, 30], [-3, 33]], lv: 2}, {t: 'hill', poly: [[-3, -3], [18, -3], [15, 5], [8, 13], [-3, 19]], lv: 3},
       {t: 'hill', poly: [[55, -3], [67, -3], [67, 63], [18, 63], [22, 54], [29, 47], [37, 40], [43.6, 32], [49.6, 23], [53, 12]], lv: 1}, {t: 'hill', poly: [[62, -3], [67, -3], [67, 63], [34, 63], [38, 53], [46, 44], [54, 33], [60, 20]], lv: 2},
@@ -162,16 +162,16 @@ export const STAGES_C = [
       {at: 44, from: [53, 1], to: 'patrol', units: PV(24, 8, 6, {bugler: 1}), order: 'charge', say: '골짜기 안쪽에서 큰 무리가 나옵니다!'},
       {at: 70, from: [35, 1], to: 'patrol', units: PV(26, 8, 8), order: 'charge'},
       {at: 98, from: [5, 14], to: 'neck', units: PV(24, 10, 8, {bugler: 1}), order: 'charge', bugle: true, banner: '돌아가는 길목에 적', sub: '골짜기 목을 지켜야 다 함께 내려갑니다'},
-      {at: 122, from: [62.6, 21], to: 'neck', units: PV(26, 10, 8), order: 'charge', say: '오른쪽 숲에서도 내려옵니다!'},
-      {at: 146, from: [38, 1], to: 'neck', units: PV(28, 10, 10, {bugler: 1}), order: 'charge', bugle: true},
-      {at: 168, from: [16, 1], to: 'neck', units: PV(26, 12, 10), order: 'charge', mods: PUSH, say: '마지막으로 몰아칩니다. 들것이 다 내려갈 때까지만!'}],
+      {when: {obj: 'neck'}, delay: .5, from: [46, 30], to: 'neck', units: PV(26, 10, 8), order: 'charge', say: '오른쪽 숲에서도 내려옵니다!'},
+      {when: {obj: 'neck'}, delay: 13, from: [30, 11], to: 'neck', units: PV(28, 10, 10, {bugler: 1}), order: 'charge', bugle: true},
+      {when: {obj: 'neck'}, delay: 26, from: [9, 26], to: 'neck', units: PV(26, 12, 10), order: 'charge', mods: PUSH, say: '마지막으로 몰아칩니다. 들것이 다 내려갈 때까지만!'}],
     convoy: {when: {obj: 'cover'}, path: [[39.4, 14], [37, 12.6], [32, 20.4], [27.4, 28], [21, 35.4], [13.6, 42.6], [7, 50.4], [1.4, 57.4]], units: [{civ: 'eth_rifle', n: 5}, {civ: 'eth_rifle', n: 5, at: 8}, {civ: 'eth_rifle', n: 4, at: 16}], need: 10, label: '함께 내려온 전우', who: '테스파예 중위', say: '다친 사람부터 부축해 내려가겠소. 뒤를 부탁하오!'},
     radio: [{at: 22, who: '테스파예 중위', text: '발소리를 죽이시오. 산은 소리를 다 듣소.'}, {when: {saved: 7}, who: '테스파예 중위', text: '반은 내려왔소. 아직 위에 우리 사람이 있소.'}],
     events: [{when: {obj: 'cover'}, delay: 2, do: 'smoke', to: [40, 9, 5], n: 7, time: 22}, {when: {obj: 'cover'}, delay: 2, do: 'shell', side: 'ours', to: [43, 5, 5], n: 14, gap: .45, who: '포병', say: '골짜기 안쪽을 막아 드리겠습니다.'}],
     objectives: [{id: 'patrol', type: 'reach', zone: 'patrol', count: 8, text: '비탈로 붙어 정찰대에게 가세요'}, {id: 'cover', type: 'hold', zone: 'patrol', time: 66, grace: 20, after: {obj: 'patrol'}, text: '다친 전우 곁을 지키세요'}, {id: 'neck', type: 'capture', zone: 'neck', time: 12, after: {obj: 'cover'}, text: '돌아가는 골짜기 목을 여세요'}, {id: 'down', type: 'escort', count: 10, text: '전우가 내려갈 길을 지키세요'}, {id: 'home', type: 'reach', zone: 'home', count: 14, exit: [0.4, 59], after: {obj: 'down'}, text: '모두 함께 골짜기를 내려오세요'}, {id: 'all', type: 'escort', count: 14, optional: true, text: '열네 명 모두 데려오기'}]},
 
   // 30 피의 능선: 한 번 내준 능선을 비 내리는 흙비탈로 다시 올라, 봉우리를 하나씩 되찾고 마지막에는 텅 빈 참호를 만난다.
-  {id: 'g1-30', battle: 'bloodyridge', name: '비어 있는 봉우리', mode: 'capture', time: 255, power: .98, crowd: 1.08, par: {alive: .5, time: 215}, light: 'day', weather: 'rain', grade: {amb: [.96, .95, .97], sat: .9}, plane: 'f51', botSkills: ['charge', 'barrage', 'aid', 'rally'],
+  {id: 'g1-30', battle: 'bloodyridge', name: '비어 있는 봉우리', mode: 'capture', time: 255, power: 1, crowd: 1.08, par: {alive: .5, time: 215}, light: 'day', weather: 'rain', grade: {amb: [.96, .95, .97], sat: .9}, plane: 'f51', botSkills: ['charge', 'barrage', 'aid', 'rally'],
     map: {w: 86, h: 46, seed: 30, base: 'dirt', season: 'summer', features: [
       {t: 'area', kind: 'mud', poly: [[-3, 27], [14, 28.6], [32, 27.4], [50, 29], [70, 27.6], [89, 29], [89, 37], [60, 38.6], [30, 37.4], [-3, 38.4]]}, {t: 'area', kind: 'grass', poly: [[-3, 39], [30, 38.4], [60, 39.6], [89, 38.6], [89, 49], [-3, 49]]},
       {t: 'hill', poly: [[-3, 3], [12, 1.6], [28, 4], [42, 1.8], [58, 4], [72, 1.8], [89, 3.6], [89, 22], [76, 25.4], [66, 23.4], [54, 21.6], [44, 25], [32, 22], [18, 25.6], [6, 23.6], [-3, 21]], lv: 1}, {t: 'hill', poly: [[2, 6.4], [14, 4.6], [30, 7.6], [43, 5], [58, 7.6], [72, 5], [86, 7.4], [85, 17], [71, 20], [58, 15.8], [45, 19.6], [31, 16], [17, 20], [4, 17]], lv: 2},
@@ -220,21 +220,21 @@ export const STAGES_C = [
     allies: [{when: {obj: 'h924'}, nation: 'US', name: '미 제1해병사단', units: {rifle: 18, mg: 2}, from: [72.4, 12], to: 'h924', greet: {native: 'Marines! Over here.', ko: '해병이시죠? 우리도 해병입니다.'}}],
     waves: [
       {hold: true, face: 90, from: [48.6, 29.2], to: 'mid', units: NK(15, 5, {mg: 2}), counter: 170, mods: POST}, {hold: true, face: 110, from: [60, 28.8], to: 'mid', units: NK(15, 5, {mg: 2}), counter: 170, mods: POST},
-      {at: 22, from: [1, 40], to: 'mid', units: NK(24, 12), order: 'charge', say: '빗소리 사이로 발소리가 납니다. 분지 쪽, 왼쪽입니다!'},
-      {at: 44, from: [28, 58.6], to: 'mid', units: NK(24, 12), order: 'charge'},
+      {at: 17, from: [35, 41], to: 'mid', units: NK(24, 12), order: 'charge', say: '빗소리 사이로 발소리가 납니다. 분지 쪽, 왼쪽입니다!'},
+      {at: 40, from: [36, 52], to: 'mid', units: NK(24, 12), order: 'charge'},
       {when: {obj: 'mid', zone: 'cave', n: 5}, from: [44, 1], to: 'cave', units: NK(26, 14), order: 'charge', banner: '능선에서 내려옵니다', sub: '동굴 입구를 무너뜨릴 때까지 막으세요'},
-      {hold: true, face: 90, from: [56.4, 10.6], to: 'h924', units: NK(20, 8, {mg: 2, mortar: 2}), counter: 150, mods: POST},
+      {hold: true, when: {zone: 'mid', n: 5}, face: 90, from: [56.4, 10.6], to: 'h924', units: NK(20, 8, {mg: 2, mortar: 2}), counter: 150, mods: POST},
       {when: {obj: 'cave', zone: 'h924', n: 5}, from: [58, 1], to: 'h924', units: NK(28, 14), order: 'charge'},
       {when: {obj: 'h924'}, from: [36, 1], to: 'h924', units: NK(28, 14), order: 'charge', say: '얻자마자 되찾으러 옵니다! 능선을 따라 몰려옵니다!'},
       {when: {obj: 'h924'}, delay: 13, from: [62, 1], to: 'h924', units: NK(22, 10), order: 'charge'},
-      {hold: true, face: 20, from: [22, 9.6], to: 'h1026', units: NK(18, 8, {mg: 3}), counter: 160, mods: POST},
+      {hold: true, when: {obj: 'cave'}, face: 20, from: [22, 9.6], to: 'h1026', units: NK(18, 8, {mg: 3}), counter: 160, mods: POST},
       {when: {obj: 'h924', zone: 'h1026', n: 4}, from: [12, 1], to: 'h1026', units: NK(28, 14), order: 'charge', mods: PUSH}],
     events: [{when: {obj: 'mid'}, do: 'weather', set: 'fog', time: 12, who: '누리', say: '빗줄기가 가늘어지고 안개가 올라옵니다. 앞사람 등만 보세요.'}, {when: {obj: 'cave'}, do: 'boom', to: [49.6, 23.6, 2], n: 4, gap: .3, dmg: 60, side: 'ours', who: '바우', say: '흙이 무릅니다. 물러서세요! …무너집니다.'}, {when: {obj: 'cave2'}, do: 'boom', to: [61, 24.2, 2], n: 4, gap: .3, dmg: 60, side: 'ours', who: '바우', say: '동쪽 굴도 막았습니다.'}, {when: {obj: 'caves'}, do: 'boom', to: [33, 19.8, 2], n: 4, gap: .3, dmg: 60, side: 'ours', who: '바우', say: '서쪽 굴까지 막았습니다. 이제 등 뒤가 조용합니다.'}, {when: {obj: 'h924'}, do: 'weather', set: null, time: 14}, {when: {obj: 'h924'}, delay: 4, do: 'look', to: [26, 40, 6], time: 3.2, who: '해병', say: '안개가 걷힙니다. 분지가 다 내려다보입니다.'}],
     radio: [{at: 4, who: '바우', text: '제 발자국만 밟으세요. 표지 바깥은 모두 지뢰입니다.'}],
-    objectives: [{id: 'mid', type: 'capture', zone: 'mid', time: 5, text: '한 줄로 가장자리를 오르세요'}, {id: 'cave', type: 'capture', zone: 'cave', time: 6, text: '동굴 입구를 무너뜨리세요'}, {id: 'h924', type: 'capture', zone: 'h924', time: 6, text: '924고지에 오르세요'}, {id: 'stay', type: 'hold', zone: 'h924', time: 28, grace: 16, after: {obj: 'h924'}, text: '924고지를 도로 내주지 마세요'}, {id: 'h1026', type: 'capture', zone: 'h1026', time: 7, text: '능선 따라 1026고지로 가세요'}, {id: 'cave2', type: 'capture', zone: 'cave2', time: 5, optional: true, text: '동쪽 굴 막기'}, {id: 'caves', type: 'capture', zone: 'cave3', time: 5, optional: true, text: '서쪽 굴 막기'}]},
+    objectives: [{id: 'mid', type: 'capture', zone: 'mid', time: 5, text: '한 줄로 가장자리를 오르세요'}, {id: 'cave', type: 'capture', zone: 'cave', time: 6, text: '동굴 입구를 무너뜨리세요'}, {id: 'h924', type: 'capture', zone: 'h924', time: 6, text: '924고지에 오르세요'}, {id: 'stay', type: 'hold', zone: 'h924', time: 36, grace: 16, after: {obj: 'h924'}, text: '924고지를 도로 내주지 마세요'}, {id: 'h1026', type: 'capture', zone: 'h1026', time: 7, text: '능선 따라 1026고지로 가세요'}, {id: 'cave2', type: 'capture', zone: 'cave2', time: 5, optional: true, text: '동쪽 굴 막기'}, {id: 'caves', type: 'capture', zone: 'cave3', time: 5, optional: true, text: '서쪽 굴 막기'}]},
 
   // 32 단장의 능선: 골짜기 양쪽 비탈을 붙드는 동안 공병이 바위를 치우고, 전차 줄이 적 뒤로 달려간 새벽에 프랑스 대대와 마지막 봉우리에 오른다.
-  {id: 'g1-32', battle: 'heartbreak', name: '골짜기로 달리는 전차', mode: 'breakout', time: 270, power: .79, crowd: 1.1, par: {alive: .5, obj: 'more'}, light: 'day', weather: null, plane: 'f51', botSkills: ['charge', 'barrage', 'airstrike', 'aid'],
+  {id: 'g1-32', battle: 'heartbreak', name: '골짜기로 달리는 전차', mode: 'breakout', time: 270, power: .75, crowd: 1.1, par: {alive: .5, obj: 'more'}, light: 'day', weather: null, plane: 'f51', botSkills: ['charge', 'barrage', 'airstrike', 'aid'],
     map: {w: 62, h: 74, seed: 32, base: 'grass', season: 'autumn', features: [
       {t: 'hill', poly: [[-3, -3], [11, -3], [13, 10], [11.4, 22], [13.4, 34], [11.6, 46], [13.2, 58], [11, 77], [-3, 77]], lv: 1}, {t: 'hill', poly: [[-3, -3], [7, -3], [9.4, 14], [7.6, 30], [9.6, 46], [7, 64], [6, 77], [-3, 77]], lv: 2},
       {t: 'hill', poly: [[37, -3], [65, -3], [65, 77], [40, 77], [37.4, 62], [40, 50], [36.6, 38], [39, 26], [35.4, 14]], lv: 1}, {t: 'hill', poly: [[42, 1], [54, -1], [65, 0], [65, 68], [52, 66], [45, 56], [47, 44], [43.6, 32], [46, 21], [41.6, 11]], lv: 2}, {t: 'hill', poly: [[45, 5], [51, 3.4], [57, 6], [57, 13], [51, 15.6], [45, 12]], lv: 3}, {t: 'hill', poly: [[50, 28], [56, 27], [60, 31], [58, 37], [52, 37.6], [49, 33]], lv: 3}, {t: 'hill', poly: [[51, 49], [57, 48], [61, 52], [59, 58], [53, 59], [50, 54]], lv: 3},
@@ -269,7 +269,7 @@ export const STAGES_C = [
     objectives: [{id: 'gate', type: 'hold', zone: 'gate', time: 126, grace: 14, text: '전차가 지날 길을 지키세요'}, {id: 'tanks', type: 'escort', count: 3, text: '전차를 골짜기 너머로 보내세요'}, {id: 'h851', type: 'capture', zone: 'h851', time: 8, after: {t: 134}, text: '마지막 851고지에 오르세요'}, {id: 'more', type: 'escort', count: 6, optional: true, text: '여섯 대 넘게 보내기'}]},
 
   // 33 크리스마스 고지: 성탄절 밤 허리까지 찬 눈 속에서, 남북으로 가는 능선의 교통호를 앞사람이 낸 길 따라 한 칸씩 되찾아 꼭대기에 다시 선다.
-  {id: 'g1-33', battle: 'christmas', name: '앞사람이 낸 길', mode: 'capture', time: 265, power: .82, par: {alive: .5, best: .7}, light: 'night', weather: 'snow', nightVision: 190, grade: {amb: [1.12, 1.14, 1.12]}, botSkills: ['charge', 'flare', 'barrage', 'rally'],
+  {id: 'g1-33', battle: 'christmas', name: '앞사람이 낸 길', mode: 'capture', time: 265, power: .85, par: {alive: .5, best: .7}, light: 'night', weather: 'snow', nightVision: 190, grade: {amb: [1.12, 1.14, 1.12]}, botSkills: ['charge', 'flare', 'barrage', 'rally'],
     map: {w: 60, h: 68, seed: 33, base: 'snow', season: 'winter', features: [
       {t: 'hill', poly: [[12, -3], [42, -3], [44, 9], [41.4, 19], [40.6, 27], [44, 35], [49, 44], [48, 56], [51, 71], [20, 71], [21, 58], [19.4, 48], [22, 38], [19.4, 29], [17, 20], [11, 9]], lv: 1}, {t: 'hill', poly: [[17, 2], [26, 0.6], [35.6, 4], [37.6, 12], [35, 20], [35.6, 27], [38.6, 36], [42, 45], [41, 56], [43, 66], [29, 66], [27.6, 55], [27, 46], [28.6, 37], [25.6, 28.6], [24.6, 21], [17.6, 15], [15, 8]], lv: 2}, {t: 'hill', poly: [[19.6, 6.4], [26, 4], [33, 7], [33.6, 13.6], [28, 18], [20.8, 15.8]], lv: 3},
       {t: 'path', pts: [[38, 71], [36.6, 62], [37.4, 54], [35, 46], [36.4, 38], [32.6, 31], [32.4, 24], [28, 16], [26.4, 10.6]], w: 1.4}, {t: 'path', pts: [[14, 71], [19, 60], [27, 53], [35, 50]], w: 1.2}, {t: 'path', pts: [[63, 35], [52, 34], [44, 32.4], [36, 33.6]], w: 1.1}, {t: 'path', pts: [[-3, 24], [8, 26], [18, 26.6], [27, 27]], w: 1.1},

@@ -83,5 +83,5 @@ export class Profile {
   }
   fitPreset(st) { return {cross: 'river', capture: 'charge', breakout: 'charge', street: 'charge', escort: 'charge', rescue: 'charge'}[st?.mode] || 'hold'; }
   // 시험용: n번째 전투 앞까지 마친 것으로. 장비도 그때쯤의 표준(권장 전력과 같은 식)으로 맞춘다
-  fastForward(battles, n) { for (const b of battles) if (b.order < n && !this.cleared(b.id)) { this.finish(b, {win: true, stars: 2 + (b.order % 2), saved: {n: 40 + b.order, of: 100}, losses: 5, time: 180}); } const lv = enemyLevel(n); for (const u of this.owned) this.d.sol[u].lv = Math.max(this.d.sol[u].lv, lv - (u.length % 2)); const e = Math.min(EQ_MAX, 1 + Math.floor(Math.min(n, 45) / 6)); this.d.eq = this.d.eq.map(q => q.map(v => Math.max(v, e))); this.save(); }
+  fastForward(battles, n) { for (const b of battles) if (b.order < n && !this.cleared(b.id)) { this.finish(b, {win: true, stars: 2 + (b.order % 2), saved: {n: 40 + b.order, of: 100}, losses: 5, time: 180}); } const lv = enemyLevel(n); for (const u of this.owned) this.d.sol[u].lv = Math.max(this.d.sol[u].lv, lv - (u.length % 2)); for (const k in this.d.lead) this.d.lead[k].lv = Math.max(this.d.lead[k].lv, lv - 1); const e = Math.min(EQ_MAX, 1 + Math.floor(Math.min(n, 45) / 6)); this.d.eq = this.d.eq.map(q => q.map(v => Math.max(v, e))); this.save(); }
 }

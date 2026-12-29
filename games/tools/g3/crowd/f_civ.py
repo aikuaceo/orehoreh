@@ -4,6 +4,9 @@ from ours import *
 from folk import bun
 from ally import wood_fx, straw_fx, rope_fx, STRAW, WOOD
 IV, IV2, NEU, WH = '#eae2cf', '#ddd2ba', '#d2cecb', '#f6f2e8'
+# colours of jackets, trousers and coats: most people wear undyed cotton, some pale indigo, grey or jade; in winter more dark dyed cloth
+DYE = (IV, IV, '#f1ece0', IV, '#c9d3dc', '#cbc9c6', '#c3d0c4', '#ddcac2')
+DYEW = (IV, '#efe9db', IV, '#c3cedb', '#93a0b6', '#b3b4bb', '#8f9a95', '#d6c1ba')
 def rz(d): a = np.radians(d); return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.]])
 def onhead(b, H, f, *a, **k):
     """builds hair or a hat on another skull; the painters look at that skull too"""
@@ -17,6 +20,7 @@ def onhead(b, H, f, *a, **k):
     for p in b.a.parts[n0:]:
         if p.meta.get('fx'): p.meta['fx'] = wrap(p.meta['fx'])
     return b
+import copy
 def part_rows(b, src, name, grp, a, e, near, far, reg=1, back=False):
     """rows a..e of a finished garment as an own piece that uses the picture of the whole garment"""
     R, C = src.meta['grid'].shape[:2]; V = src.v.reshape(R, C, 3)[a:e]; r = e - a; ix = np.arange(r * C).reshape(r, C); A, B_, D, E_ = ix[:-1, :-1].ravel(), ix[:-1, 1:].ravel(), ix[1:, 1:].ravel(), ix[1:, :-1].ravel(); t = np.concatenate([np.stack([A, B_, D], 1), np.stack([A, D, E_], 1)]); src.n = vnormals(src.v, src.tri) if src.n is None else src.n; N = src.n.reshape(R, C, 3)[a:e]
@@ -69,7 +73,13 @@ def civ():
         x, y = c.p[:, 0], c.p[:, 1]; aa = c.px * 1.3; vt = b.T(y); front = c.n[:, 2] > .05; vd = np.abs(x) - pch([.70, .80, .88, 1.05, 1.2], [-.02, .0, .034, .076, .10], vt); s_ = over(np.tile(hexc(SKN[0]), (len(x), 1)), hexc(SKN[1]), np.clip((1 - c.ao) * 1.3, 0, .8)); rgb = over(rgb, s_, fk(vd, aa) * front * (vt > .76))
         xo = pch([-.30, -.02, .20, .46, .60], [-.100, -.086, -.062, -.036, -.030], vt); rgb = over(rgb, INK, lk(x - xo, .0045, aa) * front * (vt < .50) * .75); rgb = over(rgb, hexc(WH), lk(x - xo - .008, .006, aa) * front * (vt < .50) * .6)      # his left side lies over the right one
         return over(rgb, INK, fk(c.t * c.part.size[1] - .006, aa) * .7)
-    b.g('full', 1, hull=False); full = b.coat('top', [(-.20, k + .024, k + .026, k + .018), (-.09, k + .014, k + .017, k + .011), (.05, k + .003, k + .007, k + .002), (.20, k - .002, k + .002, k - .003), (.35, k + .005, k + .008, k + .001), (.49, k + .009, k + .012, k + .001), (.62, k + .007, k + .009, k - .004)], IV, 20, 1.15, fx=fx, neck=.066); full.meta.update(ghost=True, aok=.66); n = full.meta['grid'].shape[0]
+    b.g('full', 1, hull=False); full = b.coat('top', [(-.20, k + .024, k + .026, k + .018), (-.09, k + .014, k + .017, k + .011), (.05, k + .003, k + .007, k + .002), (.20, k - .002, k + .002, k - .003), (.35, k + .005, k + .008, k + .001), (.49, k + .009, k + .012, k + .001), (.62, k + .007, k + .009, k - .004)], IV, 20, 1.15, fx=fx, neck=.066); full.meta.update(ghost=True, aok=.66); n = full.meta['grid'].shape[0]; hy = sk.p('thigh_l')[1]
+    def hemW(v):
+        """the hem of jacket and waistcoat gives way to the thighs"""
+        o = b.wbody(v); O = np.zeros((len(v), sk.nb)); x, y = v[:, 0], v[:, 1]; m = ss(hy, hy - .11, y) * .62 * ss(.015, .11, np.abs(x)); O[:, sk.i('pelvis')] = 1 - m
+        for n_, w in (('l', x >= 0), ('r', x < 0)): O[:, sk.i('thigh_' + n_)] += m * w
+        q = ss(hy + .02, hy - .01, y)[:, None]; return o * (1 - q) + O * q
+    full.W = hemW(full.v)
     part_rows(b, full, 'top', 'up', 4, n, ((0, 1, 2, 3, 5, 7, 9), 12), ((0, 2, 5, 9), 6)); part_rows(b, full, 'top', 'lo', 0, 5, ((0, 1, 2, 4), 12), ((0, 4), 6))
     def git(g):
         def fg(c, rgb): a = (c.s * 2) % 1; a = a if g < 0 else 1 - a; rgb = over(rgb, INK, ss(.84, .96, np.abs(a - .5) * 2) * .7); on = ss(.70, .62, c.t); rgb = over(rgb, hexc('#fffef8'), fk(a - .42, .09) * on); return over(rgb, INK, lk(a - .42, .05, .09) * on * .7)
@@ -91,30 +101,30 @@ def civ():
         for u in np.linspace(0, 1, rows): y = mix(y0, y1, u); q = u ** e; r0 = b.ring(max(y, b.bt[0, 0]), *a0); x, f, bk = (mix(r0[i], a1[i], q) for i in range(3)); zc = mix(r0[3], b.ring(Y(0), 0, 0, 0)[3], u); fo = 1 + wave * u * np.cos(th * 7 + 1.); R.append(np.stack([sg(np.sin(th), .92) * x * fo, np.full(C, y), zc + sg(np.cos(th), .92) * np.where(np.cos(th) > 0, f, bk) * fo], 1))
         R.append(R[-1] * [.93, 1, .93] + [0, .006, 0])
         def W(v):
-            o = b.wbody(v); O = np.zeros((len(v), sk.nb)); x, y = v[:, 0], v[:, 1]; k_ = ss(hip + .06, hip - .16, y); L = ss(-.075, .075, x); lo = ss(knee + .05, knee - .16, y) * .30; m_ = k_ * .82 * ss(.015, .125, np.abs(x)); O[:, sk.i('pelvis')] = 1 - m_      # never more than two bones: the hip and the thigh of this side
+            o = b.wbody(v); O = np.zeros((len(v), sk.nb)); x, y = v[:, 0], v[:, 1]; k_ = ss(hip + .06, hip - .16, y); L = ss(-.075, .075, x); lo = ss(knee + .05, knee - .16, y) * .30; m_ = k_ * .88 * ss(.004, .105, np.abs(x)); O[:, sk.i('pelvis')] = 1 - m_      # never more than two bones: the hip and the thigh of this side
             for n_, w in (('l', x >= 0), ('r', x < 0)): O[:, sk.i('thigh_' + n_)] += m_ * w
             m = ss(Y(.10), Y(-.05), y)[:, None]; return o * (1 - m) + O * m
         R = np.array(R); b.g(grp, reg, near, far); return b.a.add(P_(name, R, W, 'cloth', True, .95, auto=np.stack([[0, r[:, 1].mean(), r[:, 2].mean()] for r in R]), col=col, fx=fx, br=.05))
     B2, D2, L2 = tones(NEU, .42, .35)
     def pleats(c, rgb):
         a = np.arctan2(c.p[:, 0], c.p[:, 2]); u = 1 - c.t if c.part.v[0, 1] < c.part.v[-1, 1] else c.t; w = np.sin(a * 13 + 1.6 * np.sin(u * 3 + a * 2)); rgb = over(rgb, D2, ss(.30, .98, w) * (.30 + .40 * u)); rgb = over(rgb, L2, ss(.55, 1., -w) * .45); w2 = np.sin(a * 7 + 1.); rgb = over(rgb, D2, ss(.2, .95, -w2) * ss(.35, 1., u) * .40); rgb = over(rgb, D2 * .7, ss(.055, .0, u) * .75); aa = c.px * 1.3; return over(rgb, INK, lk((1 - u) * c.part.size[1] - .030, .004, aa) * .55)
-    lower('chima', 'skirt', .385, ank + .050, (k - .008, k - .004, k - .010), (.285, .270, .262), NEU, pleats, 2, ((0, 1, 3, 5, 7, 9, 10), 14), ((0, 4, 9), 8))
+    lower('chima', 'skirt', .385, ank + .050, (k - .008, k - .004, k - .010), (.288, .282, .304), NEU, pleats, 2, ((0, 1, 3, 5, 7, 9, 10), 14), ((0, 4, 9), 8))
     def dfx(c, rgb):
         x = c.p[:, 0]; aa = c.px * 1.3; fr = c.n[:, 2] > .05; B, D, L = tones(IV); a = np.arctan2(x, c.p[:, 2]); rgb = over(rgb, INK, lk(x + .036 + .10 * ss(Y(.3), ank + .2, c.p[:, 1]), .0050, aa) * fr * .85); rgb = over(rgb, D, ss(.2, .95, np.sin(a * 6 + 1.)) * ss(Y(.1), ank + .3, c.p[:, 1]) * .50); rgb = over(rgb, INK, lk(np.abs(a) - 1.62, .020, aa * 5) * ss(Y(.05), Y(-.1), c.p[:, 1]) * .6); h = c.p[:, 1] - c.part.v[:, 1].min(); return over(rgb, INK, lk(h - .030, .0045, aa) * .5)
-    lower('duru', 'tail', .35, ank + .265, (k + .005, k + .008, k + .001), (.262, .262, .242), IV, dfx, 1, ((0, 2, 4, 6, 8, 10), 12), ((0, 5, 9), 6), rows=10, wave=.022)
+    lower('duru', 'tail', .35, ank + .265, (k + .005, k + .008, k + .001), (.266, .284, .250), IV, dfx, 1, ((0, 2, 4, 6, 8, 10), 12), ((0, 5, 9), 6), rows=10, wave=.022)
     # ---------------------------------------- waistcoat: open in front, neutral picture, coloured by the game
-    th = np.radians(np.linspace(19, 341, 17)); ys = [Y(-.215), Y(-.06), Y(.14), Y(.34), Y(.54), Y(.70), Y(.86), Y(.97), Y(1.045)]; vo = [.030, .030, .026, .024, .024, .024, .024, .024, .024]; B, D, L = tones(NEU, .45, .3); tp = b.top
+    th = np.radians(np.linspace(19, 341, 17)); ys = [Y(-.215), Y(-.06), Y(.14), Y(.34), Y(.54), Y(.70), Y(.86), Y(.97), Y(1.045)]; vo = [.036, .034, .027, .024, .024, .024, .024, .024, .024]; B, D, L = tones(NEU, .45, .3); tp = b.top
     def vfx(c, rgb):
         d = np.minimum(c.s, 1 - c.s) * c.part.size[0]; aa = c.px * 1.3; x, y = c.p[:, 0], c.p[:, 1]; rgb = over(rgb, INK, lk(d - .012, .004, aa) * .7); rgb = over(rgb, L, lk(d - .022, .005, aa) * .5); q = bx(np.abs(x), y, .118, Y(.17), .038, .032, .005); fr = c.n[:, 2] > .1; rgb = over(rgb, INK, lk(q, .0045, aa) * fr * .85); rgb = over(rgb, L, lk(y - Y(.17) - .026, .005, aa) * fk(q, aa) * fr * .6); rgb = over(rgb, D, ss(.35, .9, noise(c.p * [1, .5, 1], 9.)) * .35)
         for t in (.10, .28, .46): q = ci(x, y, .058, Y(t), .010); rgb = over(over(rgb, INK, fk(q - .004, aa) * fr), hexc('#e8dfc8'), fk(q, aa) * fr)
         return rgb
-    G_ = np.array([tp.at(th, np.full(len(th), max(y, Y(-.195))), o) for y, o in zip(ys, vo)]); G_[0][:, 1] = ys[0]; b.g('vest', 2, (8, 13), (4, 7)).a.add(P_('vest', G_, b.wbody, 'cloth', False, 1., auto=np.array([0, Y(.5), tp.at(np.array([0.]), np.array([Y(.5)]))[0, 2] * 0]), col=NEU, fx=vfx, br=.05))
+    G_ = np.array([tp.at(th, np.full(len(th), max(y, Y(-.195))), o) for y, o in zip(ys, vo)]); G_[0][:, 1] = ys[0]; b.g('vest', 2, (8, 13), (4, 7)).a.add(P_('vest', G_, hemW, 'cloth', False, 1., auto=np.array([0, Y(.5), tp.at(np.array([0.]), np.array([Y(.5)]))[0, 2] * 0]), col=NEU, fx=vfx, br=.05))
     # winter: the waistcoat gets a trimming of cream fur (baeja); over the high skirt of the women it ends above the hips
-    vs = b.a.parts[-1]; vs.meta['grid'] = G_; part_rows(b, vs, 'vestw', 'vestw', 2, 9, ((0, 1, 2, 3, 4, 5, 6), 13), ((0, 2, 4, 6), 7), reg=2); FURT = dict(paint='fur', tuft=(.030, .040), br=.05); edge = [(64, 1.045), (42, .985), (27, .87), (20, .70), (19, .45)]; low_ = lambda t: [(d, t) for d in (22, 60, 100, 140, 180, 220, 260, 300, 338)]
+    vs = b.a.parts[-1]; vs.meta['grid'] = G_; v2 = copy.copy(vs); v2.v = np.array([tp.at(th, np.full(len(th), max(y, Y(-.195))), o) for y, o in zip(ys, [.05, .05, .052, .047, .034, .026, .024, .024, .024])]).reshape(-1, 3); v2.n = None; part_rows(b, v2, 'vestw', 'vestw', 2, 9, ((0, 1, 2, 3, 4, 5, 6), 13), ((0, 2, 4, 6), 7), reg=2); FURT = dict(paint='fur', tuft=(.030, .040), br=.05); edge = [(64, 1.045), (42, .985), (27, .87), (20, .70), (19, .45)]; low_ = lambda t: [(d, t) for d in (22, 60, 100, 140, 180, 220, 260, 300, 338)]
     for grp, ts, tb_ in (('fur', (.20, -.02, -.20), -.205), ('furw', (.30, .16), .135)):
         b.g(grp, 1, (7, 4), (4, 3), hull=False)
-        for g in (1, -1): b.band(f'{grp}{g}', [(g * d, t) for d, t in edge + [(19, t) for t in ts]], .046, .020, CREAM, .024, 14, 4, rect_of='fur.fur1' if (grp, g) != ('fur', 1) else None, **FURT)
-        b.q((10, 4), (6, 3)).band(f'{grp}h', low_(tb_), .050, .020, CREAM, .026, 18, 4, rect_of='fur.furh' if grp == 'furw' else None, **FURT)
+        for g in (1, -1): b.band(f'{grp}{g}', [(g * d, t) for d, t in edge + [(19, t) for t in ts]], .046, .020, CREAM, .030 if grp == 'fur' else .036, 14, 4, W=hemW, rect_of='fur.fur1' if (grp, g) != ('fur', 1) else None, **FURT)
+        b.q((10, 4), (6, 3)).band(f'{grp}h', low_(tb_), .050, .022, CREAM, .038 if grp == 'fur' else .050, 18, 4, W=hemW, rect_of='fur.furh' if grp == 'furw' else None, **FURT)
     # ---------------------------------------- hair and hats
     hairdome(b, 'crop', [(0, .800), (30, .790), (52, .690), (70, .560), (90, .600), (110, .500), (135, .300), (180, .235)], [(0, .018), (.3, .040), (1, .048)], '#2b2831', fx=cropfx(b, '#2b2831', '#74759a'), near=((0, 1, 3, 5, 7), 12), far=((1, 4, 7), 6))
     onhead(b, HW, hairdome, b, 'whair', [(0, .895), (14, .870), (34, .775), (54, .600), (72, .430), (92, .370), (120, .290), (180, .200)], [(0, .020), (.3, .036), (1, .040)], '#2c2731', near=((0, 1, 3, 5, 7), 12), far=((1, 4, 7), 6), fx=strands(b)); b.g('whair', 0, (5, 7), (3, 5)); bun(b, (0, .270, -.470), .96); b.a.parts[-1].meta.update(col='#2c2731', fx=None); b.a.parts[-1].paint = 'cloth'; b.a.parts[-1].meta['fx'] = lambda c, rgb: over(over(rgb, hexc('#17141c'), ss(.2, .9, np.sin(c.s * 40 + c.t * 9)) * .6), hexc('#77789c'), ss(.45, .9, c.n[:, 1]) * .5)
@@ -157,26 +167,34 @@ def civ():
     aframe_(b, zb)
     S = EYE; worry = dict(calm=dict(angry=-.55), loud=dict(angry=-.90, wide=.45, mouth='gasp')); GREY = dict(hair='#a7a2a4', hair_d='#7c7780', hair_l='#e2dcd6'); DK = dict(hair='#2b2831', hair_d='#1a1720', hair_l='#74759a')
     face = lambda skin, x, **o: dict(face={**EYE, 'skin': skin[0], 'shade': skin[1], **x}, **{**dict(col=DK), **worry, **o})
-    F_ = [face(('#e4b28a', '#b87652'), dict(MEN[0], blush=.12)), face(('#d49e72', '#a26240'), dict(MEN[4], stubble=.50, wrinkle=.45)),
-          face(('#f0c49e', '#ca8a66'), dict(brow='#2a1f22', brow_w=.028, brow_in=(.062, .528), brow_mid=(.156, .552), brow_out=(.244, .528), eye_w=.0930, up=(.4500, .5020, .4790), lash=.0265, wing=.014, blush=.30, mouth='#a8483f', lip=.35, mouth_w=.058, iris='#2f1d17', iris2='#7a5138'), H=HW),
+    F_ = [face(('#dfac84', '#b2704d'), dict(MEN[0], blush=.12)), face(('#d0996d', '#9e5f3e'), dict(MEN[4], stubble=.50, wrinkle=.45)),
+          face(('#ebba92', '#c4825e'), dict(brow='#2a1f22', brow_w=.028, brow_in=(.062, .528), brow_mid=(.156, .552), brow_out=(.244, .528), eye_w=.0930, up=(.4500, .5020, .4790), lash=.0265, wing=.014, blush=.30, mouth='#a8483f', lip=.35, mouth_w=.058, iris='#2f1d17', iris2='#7a5138'), H=HW),
           face(('#e0ab80', '#b0714e'), dict(brow='#3a2c2c', brow_w=.028, brow_in=(.060, .518), brow_mid=(.158, .542), brow_out=(.250, .512), eye_w=.0850, open_=.88, lash=.0230, wing=.008, wrinkle=.60, blush=.18, mouth='#97463c', lip=.22, mouth_w=.062), H=HW),
           face(('#d8a67e', '#a86d4b'), dict(brow='#c9c3bd', brow_w=.050, brow_in=(.056, .510), brow_mid=(.156, .548), brow_out=(.268, .508), eye_w=.0800, open_=.80, wrinkle=1., stache=1., stache_w=.155), col=GREY),
-          face(('#f3c79f', '#d08d68'), dict(brow='#2a2024', brow_w=.030, brow_in=(.074, .545), brow_mid=(.152, .570), brow_out=(.222, .552), eye_w=.0990, up=(.4540, .5120, .4880), lo=(.4130,), iris_r=(.0520, .0620), iris='#33201a', iris2='#8f6040', lash=.0230, blush=.42, mouth_w=.052, mouth='#a9493c'), head='headc')]
+          face(('#eebd93', '#c9845f'), dict(brow='#2a2024', brow_w=.030, brow_in=(.074, .545), brow_mid=(.152, .570), brow_out=(.222, .552), eye_w=.0990, up=(.4540, .5120, .4880), lo=(.4130,), iris_r=(.0520, .0620), iris='#33201a', iris2='#8f6040', lash=.0230, blush=.42, mouth_w=.052, mouth='#a9493c'), head='headc')]
     T = dict(
-        civ_m=dict(base='head up rh foot ', h=1.70, set='civ', opts=dict(man='ribm', elder='beard ribm', lo='lo leg', duru='duru leg', crop='crop', towel='towel', felt='felt', gat='gat', vest='vest', bojb='bojb', bed='bed pot', hbu='hbu', cane='cane', nam='nam', fur='fur'), faces=dict(man=[0, 1], elder=[4]), size=dict(elder=.965), gait=dict(cane='cane', bed='load', bojb='load'),
-            variants=[['man', 'lo', 'crop', 'vest', 'bed'], ['elder', 'duru', 'gat', 'cane'], ['man', 'lo', 'towel', 'crop', 'bojb'], ['man', 'duru', 'felt', 'crop', 'hbu'], ['elder', 'lo', 'vest', 'towel', 'crop', 'cane'], ['man', 'lo', 'felt', 'crop', 'vest', 'bojb'],
-                      ['man', 'duru', 'nam', 'crop', 'vest', 'fur', 'hbu'], ['elder', 'duru', 'nam', 'vest', 'fur', 'cane'], ['man', 'lo', 'towel', 'crop', 'vest', 'fur', 'bed'], ['man', 'lo', 'nam', 'crop', 'vest', 'fur', 'bojb']]),
-        civ_w=dict(base='head up rh foot chima rib ', h=1.66, set='civ', opts=dict(hair='whair', wtow='wtow', headb='hb', bojb='bojb', hbu='hbu', baby='baby', nam='nam', vest='vestw', fur='furw'), faces=dict(baby=[2], hair=[2, 3], wtow=[3, 2]), size=dict(hair=.955, wtow=.95), gait=dict(headb='head', bojb='load'),
-            variants=[['hair', 'headb'], ['wtow', 'baby'], ['wtow', 'headb', 'hbu'], ['hair', 'bojb'], ['hair', 'hbu'], ['wtow', 'bojb'], ['hair', 'nam', 'vest', 'fur', 'hbu'], ['wtow', 'vest', 'fur', 'headb'], ['hair', 'nam', 'vest', 'fur', 'bojb']]),
-        civ_c=dict(base='headc up rh foot ', h=1.20, set='civ', opts=dict(boy='lo leg ribm cropc', girl='chima rib bob', book='book', hbu='hbu', bojb='bojb', nam='namc', bvest='vest fur', gvest='vestw furw'), faces=dict(boy=[5], girl=[5]), size=dict(boy=.70, girl=.68), gait=dict(bojb='load'),
-            variants=[['boy', 'book'], ['girl', 'hbu'], ['boy', 'bojb'], ['girl', 'book'], ['boy'], ['girl'],
-                      ['boy', 'nam', 'bvest', 'book'], ['girl', 'nam', 'gvest'], ['boy', 'nam', 'bvest'], ['girl', 'nam', 'gvest', 'hbu']]),
-        porter=dict(base='head up lo leg ribm rh foot jig ', h=1.70, set='porter', opts=dict(towel='towel', hair='crop', vest='vest', arm='arm', crate='crate', sacks='sacks', cans='cans', mat='mat', stick='stick'), faces=dict(towel=[0, 1], hair=[1, 0]), gait=dict(stick='staff'),
-        variants=[['towel', 'hair', 'vest', 'crate', 'mat', 'stick'], ['hair', 'arm', 'sacks', 'stick'], ['towel', 'hair', 'cans', 'arm', 'stick'], ['hair', 'vest', 'sacks', 'mat', 'stick'], ['towel', 'hair', 'crate', 'arm', 'stick'], ['hair', 'vest', 'cans', 'stick']]))
-    b.pal = {'n': NEU, 2: PALA, 7: PALB}
+        civ_m=dict(base='head up rh foot ', h=1.70, set='civ', opts=dict(man='', elder='beard', tie='ribm', lo='lo leg', duru='duru leg', crop='crop', towel='towel', felt='felt', gat='gat', vest='vest', bojb='bojb', bed='bed pot', hbu='hbu', cane='cane'), faces=dict(man=[0, 1], elder=[4]), size=dict(elder=.965), gait=dict(cane='cane', bed='load', bojb='load'),
+            variants=[['man', 'lo', 'crop', 'vest', 'bed'], ['elder', 'duru', 'gat', 'cane', 'tie'], ['man', 'lo', 'towel', 'crop', 'bojb', 'tie'], ['man', 'duru', 'felt', 'crop', 'hbu', 'tie'], ['elder', 'lo', 'vest', 'towel', 'crop', 'cane'], ['man', 'lo', 'felt', 'crop', 'vest', 'bojb']]),
+        civ_w=dict(base='head up rh foot chima rib ', h=1.66, set='civ', opts=dict(hair='whair', wtow='wtow', headb='hb', bojb='bojb', hbu='hbu', baby='baby'), faces=dict(baby=[2], hair=[2, 3], wtow=[3, 2]), size=dict(hair=.955, wtow=.95), gait=dict(headb='head', bojb='load'),
+            variants=[['hair', 'headb'], ['wtow', 'baby'], ['wtow', 'headb', 'hbu'], ['hair', 'bojb'], ['hair', 'hbu'], ['wtow', 'bojb']]),
+        civ_c=dict(base='headc up rh foot ', h=1.20, set='civ', opts=dict(boy='lo leg ribm cropc', girl='chima rib bob', book='book', hbu='hbu', bojb='bojb'), faces=dict(boy=[5], girl=[5]), size=dict(boy=.70, girl=.68), gait=dict(bojb='load'),
+            variants=[['boy', 'book'], ['girl', 'hbu'], ['boy', 'bojb'], ['girl', 'book'], ['boy'], ['girl']]),
+        # the same people in winter: fur-trimmed waistcoats, caps over the ears, long coats
+        civ_m_winter=dict(dye=DYEW, base='head up rh foot leg ', h=1.70, set='civ', opts=dict(man='', elder='beard', lo='lo vest fur', duru='duru vestw furw', crop='crop', towel='towel', nam='nam', bojb='bojb', bed='bed pot', hbu='hbu', cane='cane'), faces=dict(man=[0, 1], elder=[4]), size=dict(elder=.965), gait=dict(cane='cane', bed='load', bojb='load'),
+            variants=[['man', 'duru', 'nam', 'crop', 'hbu'], ['elder', 'duru', 'nam', 'cane'], ['man', 'lo', 'towel', 'crop', 'bed'], ['man', 'lo', 'nam', 'crop', 'bojb'], ['man', 'duru', 'towel', 'crop', 'bojb'], ['elder', 'lo', 'nam', 'hbu']]),
+        civ_w_winter=dict(dye=DYEW, base='head up rh foot chima rib ', h=1.66, set='civ', opts=dict(hair='whair', wtow='wtow', nam='nam', baeja='vestw furw', headb='hb', bojb='bojb', hbu='hbu', baby='baby'), faces=dict(baby=[2], hair=[2, 3], wtow=[3, 2]), size=dict(hair=.955, wtow=.95), gait=dict(headb='head', bojb='load'),
+            variants=[['hair', 'nam', 'baeja', 'hbu'], ['wtow', 'baby'], ['wtow', 'baeja', 'headb'], ['hair', 'nam', 'baeja', 'bojb'], ['wtow', 'baeja', 'hbu'], ['hair', 'nam', 'baeja']]),
+        civ_c_winter=dict(dye=DYEW, base='headc up rh foot namc ', h=1.20, set='civ', opts=dict(boy='lo leg cropc vest fur', girl='chima rib bob vestw furw', book='book', hbu='hbu', bojb='bojb'), faces=dict(boy=[5], girl=[5]), size=dict(boy=.70, girl=.68), gait=dict(bojb='load'),
+            variants=[['boy', 'book'], ['girl'], ['boy'], ['girl', 'hbu'], ['boy', 'bojb'], ['girl', 'book']]),
+        porter=dict(base='head up lo leg rh foot jig ', h=1.70, set='porter', opts=dict(towel='towel', hair='crop', vest='vest', tie='ribm', arm='arm', crate='crate', sacks='sacks', cans='cans', mat='mat', stick='stick'), faces=dict(towel=[0, 1], hair=[1, 0]), gait=dict(stick='staff'),
+        variants=[['towel', 'hair', 'vest', 'crate', 'mat', 'stick'], ['hair', 'arm', 'sacks', 'stick', 'tie'], ['towel', 'hair', 'cans', 'arm', 'stick', 'tie'], ['hair', 'vest', 'sacks', 'mat', 'stick'], ['towel', 'hair', 'crate', 'arm', 'stick', 'tie'], ['hair', 'vest', 'cans', 'stick']]))
+    b.pal = {'n': NEU, 2: PALA, 7: PALB, 'n1': IV, 1: DYE}
+    # what lies over what. 1 = 1.2 cm
+    low = lambda y0, n_: (lambda v: ss(y0, y0 - .06, v[:, 1]) * n_); b.lay = {'vest': 2, 'vestw': 2, 'fur': 3, 'furw': 3, 'chima': low(hip - .06, 3), 'duru': low(hip - .04, 4), 'rib': 1, 'ribm': 1, 'nam': 2, 'namc': 2, 'rh': 3, 'beard': 4, 'baby': 3, 'baby.tie0': 4, 'baby.tie1': 4, 'bojb.bst': 4, 'book.bkst': 4,
+             **{f'{g}.{n_}{s_}': 4 for g, n_ in (('bed', 'sst'), ('jig', 'sst'), ('bed', 'rp')) for s_ in (1, -1)}}
     # the crowd of the road: [piece, outfit] = one person, [piece, outfit, piece, outfit] = a grown-up with a child at the hand; kids = who stands in for a person called with a small scale
     b.extra = dict(civ=dict(set='civ', h=1.66, parts=['civ_m', 'civ_w', 'civ_c'], order=[[1, 0, 2, 0], [0, 0], [1, 1], [0, 1], [1, 3, 2, 5], [0, 2], [1, 2], [0, 5, 2, 4], [1, 4], [0, 4], [1, 1, 2, 3], [0, 3], [1, 5]], kids=[[2, 0], [2, 3], [2, 4], [2, 1], [2, 2], [2, 5]]),
-                   civ_winter=dict(set='civ', h=1.66, parts=['civ_m', 'civ_w', 'civ_c'], order=[[1, 7, 2, 8], [0, 6], [1, 1], [0, 7], [1, 8, 2, 7], [0, 8], [1, 6], [0, 9, 2, 6], [1, 7], [0, 3], [1, 1, 2, 9], [0, 6], [1, 6]], kids=[[2, 6], [2, 7], [2, 8], [2, 9]]))
+                   civ_winter=dict(set='civ', h=1.66, parts=['civ_m_winter', 'civ_w_winter', 'civ_c_winter'], order=[[1, 5, 2, 0], [0, 0], [1, 1], [0, 1], [1, 2, 2, 1], [0, 2], [1, 3], [0, 3, 2, 2], [1, 4], [0, 4], [1, 1, 2, 3], [0, 5], [1, 0]], kids=[[2, 0], [2, 1], [2, 2], [2, 3]]))
     return b, F_, ['full up rh foot lo leg head crop', 'up lo leg vest fur', 'up chima vestw furw', 'head nam', 'headc namc', 'head up chima rib whair hb foot rh hbu', 'head up chima baby wtow', 'head up duru leg gat beard ribm cane', 'headc up lo leg cropc book', 'headc up chima bob', 'up lo leg bojb towel felt', 'up lo leg bed pot', 'head up lo leg jig crate mat towel arm', 'up lo leg jig sacks', 'up lo leg jig cans stick'], T
 def gat_(b, y=.785, col='#33313c'):
     """horsehair hat: thin wide brim, tall round crown, ribbon under the chin"""

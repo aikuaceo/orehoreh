@@ -1,6 +1,7 @@
 // 무대 부르는 곳. const env = await buildEnv({THREE, id, variant:{time,weather,season,seed}, quality, toon})
 // 돌려주는 것은 spec/g3.md 5장의 약속 그대로이고, 더 있는 것은 spec/status/g3env.md 에 적었다.
 import { createKit, keyOf } from './kit.js';
+import { lineOf } from './script.js';
 
 const STAGES = {
   dry_valley: () => import('./dry_valley.js'),
@@ -30,7 +31,7 @@ export const ENV_IDS = [...new Set([...Object.keys(STAGES), ...Object.keys(NEAR)
 
 export async function buildEnv({THREE, id='dry_valley', variant={}, quality='high', toon=null, base='./assets/env/', renderer=null}={}){
   let k=id; while(!STAGES[k]) k=NEAR[k]||'dry_valley';
-  const mod=await STAGES[k](); const kit=await createKit({THREE,quality,toon,base,key:keyOf(k,variant),packs:(typeof mod.PACKS==='function'?mod.PACKS(variant):mod.PACKS)||['core','tree']});
+  const mod=await STAGES[k](); const kit=await createKit({THREE,quality,toon,base,key:keyOf(k,variant),line:(t)=>lineOf(k,variant,t),packs:(typeof mod.PACKS==='function'?mod.PACKS(variant):mod.PACKS)||['core','tree']});
   const env=await mod.build(kit,{...variant}); env.requested=id; if(renderer) env.prepare(renderer); return env;
 }
 export default buildEnv;

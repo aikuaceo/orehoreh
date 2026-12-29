@@ -81,6 +81,10 @@ export const MOVES={
   air:{clip:'spin',dur:.36,t:.1,r:3,arc:6.28,dmg:.9,launch:4.6,push:1.2,stop:30,hits:3},          // 띄운 뒤 이어 치기
   slam:{clip:'slam',dur:.62,t:.26,r:4.6,arc:6.28,dmg:2.2,launch:7,push:7,stop:95},
   dashAttack:{clip:'combo3',dur:.42,t:.09,r:3.4,arc:3,dmg:1.4,launch:3.6,push:8,stop:56,lunge:2.6},
+  /* 몰아치기: 싸움을 여는 첫 발, 그리고 손으로 제때 피한 바로 다음 발. 둘레의 모두가 솟는다 */
+  burst:{clip:'combo4',dur:.64,t:.13,end:.36,lunge:1.2,r:5.8,arc:6.28,dmg:2.8,launch:11,push:7.5,stop:110,side:1,tilt:0,spin:true,finisher:true,burst:true,need:6},
+  /* 따라 뛰기: 다섯째 발질로 띄운 적을 다시 눌러 쫓아 오른다(손으로 할 때만) */
+  chase:{vy:9.4,need:3},
 };
 // 부관 기술(짧게): 엔진이 때에 맞춰 저절로 쓰고, 화면에는 이름만 뜬다
 export const PARTY={

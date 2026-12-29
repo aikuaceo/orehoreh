@@ -1,11 +1,13 @@
 """men.py: builds the people of the crowd, family by family (front.py = machinery, gearbox.py = shared pieces, f_*.py = families).
-  ./men.sh nk pack|look|zoom [type] [--fast]      CROWD_OUT = folder to write to (default: the live folder), CROWD_PIC = folder of the pictures"""
+  ./men.sh nk pack|geo|look|zoom [type] [--fast]      CROWD_OUT = folder to write to (default: the live folder), CROWD_PIC = folder of the pictures"""
 import sys, os, importlib; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gearbox import *
 FILES = dict(nk='f_nk', pva='f_pva', pvas='f_pvas', rok='f_rok', west='f_west', cw='f_west', civ='f_civ')
+GEO = 'geo' in sys.argv      # new shapes, weights, outfits; the pictures stay as they are
 def build(name, size=1024):
     """a family function returns (body, six faces, outfits for the shading, types[, {picture name: arguments}]); several pictures share one set of shapes"""
     t = time.time(); fn = importlib.import_module(FILES[name]).FAM[name]; R = fn(); b, faces, outfits, types = R[:4]; b.make = fn; b.atlases = R[4] if len(R) > 4 else {name: {}}; b.all = types; b.types = {n: T for n, T in types.items() if 'geo' not in T}; sh = Sheet(b, faces, (512 if FAST else size), 1 if FAST else 2)
+    if GEO: print(name, 'shapes only', len(b.a.parts), round(time.time() - t, 1), 's', flush=True); return b, sh
     print(name, 'parts', len(b.a.parts), 'fine tris', sum(len(p.tri) for p in b.a.parts), 'px/m', round(sh.pxm), 'strip', round(sh.yb + sh.bh), 'built', round(time.time() - t, 1), 's', flush=True); sh.shade(outfits); print('ao', round(time.time() - t, 1), flush=True); return b, sh
 def recolour(b, sh, kw):
     """the same shapes in other cloth: a second body gives the colours, the layout and the shading stay"""
@@ -17,15 +19,15 @@ if __name__ == '__main__':
     A = [x for x in sys.argv[1:] if not x.startswith('-')]; t0 = time.time(); b, sh = build(A[0]); pk = Pack(b, sh); tag = A[0]
     for n, T in b.types.items(): print(' ', n, 'near', pk.tris(T, 0), 'seen', [pk.tris(T, 0, v) for v in T['variants']], 'far', pk.tris(T, 1), 'seen', max(pk.tris(T, 1, v) for v in T['variants']))
     os.makedirs(PIC, exist_ok=True); one = os.environ.get('ATLAS'); names = [one] if one else list(b.atlases)
-    if 'pack' in A: pk.write(A[0])
-    for i, at in enumerate(names):
+    if 'pack' in A or GEO: pk.write(A[0])
+    for i, at in enumerate([] if GEO else names):
         if i and 'pack' not in A: break
         if at == next(iter(b.atlases)): sh.paint()
         else: recolour(b, sh, b.atlases[at])
         print('paint', at, round(time.time() - t0, 1), flush=True); Image.fromarray((sh.tex * 255).astype(np.uint8)).save(f'{PIC}/{at}_atlas.jpg', quality=90)
         if 'pack' in A: im = Image.fromarray((np.clip(sh.tex, 0, 1) * 255 + .5).astype(np.uint8)); bf = io.BytesIO(); im.save(bf, 'WEBP', quality=int(os.environ.get('WQ', 80)), method=6); save(f'a_{at}.webp', bf.getvalue()); print('atlas', at, len(bf.getvalue()) // 1024, 'KB', flush=True)
     if one: tag = one
-    if 'pack' in A: index(A[0], {n: dict(geo=T.get('geo', n), atlas=T.get('atlas', A[0]), opts=list((b.all[T['geo']] if 'geo' in T else T).get('opts', {})), variants=T['variants'], faces=T.get('faces'), size=T.get('size'), set=T.get('set', 'foe'), h=T.get('h', 1.7), gait=T.get('gait'), pal=[b.pal['n'], *b.pal[2], *b.pal[7]] if getattr(b, 'pal', None) else None) for n, T in b.all.items()}, sh, getattr(b, 'extra', None)); print('packed', round(time.time() - t0, 1), 's -> ', OUT)
+    if 'pack' in A or GEO: index(A[0], {n: dict(geo=T.get('geo', n), atlas=T.get('atlas', A[0]), opts=list((b.all[T['geo']] if 'geo' in T else T).get('opts', {})), variants=T['variants'], faces=T.get('faces'), size=T.get('size'), set=T.get('set', 'foe'), h=T.get('h', 1.7), gait=T.get('gait'), pal=[b.pal['n'], *b.pal[2], *b.pal[7], *([b.pal['n1'], *T.get('dye', b.pal[1])] if 1 in b.pal else [])] if getattr(b, 'pal', None) else None) for n, T in b.all.items()}, sh, getattr(b, 'extra', None)); print('packed', round(time.time() - t0, 1), 's -> ', OUT)
     if 'look' in A:
         n = next(iter(b.types)); V = b.types[n]['variants']; look(pk, [[dict(name=n, var=V[i % len(V)], face=i % 6, clip='idle', t=i * .5, yaw=(-25, 10, 25, 0, 40, -10, 20)[i % 7]) for i in range(7)], [dict(name=n, var=V[i % len(V)], face=6 + i % 6, clip=('charge', 'run', 'stab', 'aim', 'swing', 'charge', 'idle')[i], t=.2 * i, yaw=(-20, 30, 20, 0, 40, 100, 180)[i]) for i in range(7)], [dict(name=n, var=V[(i + 2) % len(V)], face=i % 6, clip='idle', t=i * .5, yaw=(180, 150, -150, 90, -90, 20, 0)[i], lod=int(i > 4)) for i in range(7)]], f'{PIC}/{tag}.jpg')
     if 'nations' in A:      # every picture of the family with the types that wear it, seven men in a row

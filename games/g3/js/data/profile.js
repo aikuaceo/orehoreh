@@ -3,21 +3,28 @@
 import {load,store,clear} from '../../shared/save.js';
 import * as G from './growth.js';
 const KEY='g3.profile.1', now=()=>Date.now();
+/** 무예 묶음 넷. 앞의 셋은 처음부터 쓰임새대로 채워 두고, 새 무예를 배우면 알맞은 자리에 저절로 끼운다(pick: 앞에 있을수록 그 쓰임에 맞는다).
+ *  한 번이라도 손으로 고친 묶음(P.arts.own)은 다시 건드리지 않는다. 넷째는 비워 둔다 */
+export const SETS=[
+  {name:'무리',note:'몰려오는 무리를 한꺼번에 쓸어 냅니다',pick:'cheondung bonghwa sohan hoeori choseung taebaek deulbul ttangullim bulti bunsin godeureum nunbora bonguk byeorak gwonbeop'.split(' ')},
+  {name:'우두머리',note:'전차와 우두머리에 힘을 모읍니다',pick:'byeorak bonguk choseung bonghwa cheondung deulbul ttangullim bulti bunsin gwonbeop sohan godeureum nunbora hoeori taebaek'.split(' ')},
+  {name:'지키기',note:'얼리고 밀어내어 사람들 곁을 지킵니다',pick:'sohan taebaek godeureum nunbora hoeori ttangullim gwonbeop deulbul cheondung bonghwa choseung bulti bunsin bonguk byeorak'.split(' ')},
+  {name:'나만의',note:'마음대로 짜는 묶음입니다'}];
 const blank=()=>({v:1,made:now(),lv:1,exp:0,sp:0,res:{meok:180,ssal:120,soe:6,namu:40,dol:40},train:{atk:0,hp:0,def:0,crit:0,haste:0},stars:[],
-  arts:{lv:{bonguk:1,gwonbeop:1,choseung:1,mumyeonggeom:1},sets:[['choseung','bonguk','gwonbeop',null,null],[null,null,null,null,null],[null,null,null,null,null],[null,null,null,null,null]],cur:0},
+  arts:{lv:{bonguk:1,gwonbeop:1,choseung:1,mumyeonggeom:1},sets:[['choseung','bonguk','gwonbeop',null,null],['bonguk','choseung','gwonbeop',null,null],['gwonbeop','choseung','bonguk',null,null],[null,null,null,null,null]],own:[0,0,0,1],cur:0},
   gear:{own:{sw1:0,ro1:0,ha1:0,sh1:0,sa1:0,am1:0},on:{sword:'sw1',robe:'ro1',hat:'ha1',shoes:'sh1',sash:'sa1',amulet:'am1'}},
   party:{bond:{},on:[null,null]},vil:{lv:Object.fromEntries(G.BUILD.map(b=>[b.id,b.id==='tents'?1:0])),people:6,jobs:{farm:2,wood:1,stone:1,iron:0},at:now()},
   prog:{cur:'strait',cleared:{},loop:false,seen:{},met:{}},idle:{at:now()},feats:{},todo:0,guide:0,open:{},gate:0,
   st:{kills:0,saved:0,combo:0,boss:0,ult:0,forge:0,idle:0,archive:0,time:0,runs:0,skills:{}},
-  set:{master:.9,music:.7,sfx:.9,quality:'auto',shake:1,flash:true,big:false,camera:0,auto:true,autoUlt:true,autoNext:false,speed:1,dmg:true},give:{asked:0,no:false}});
+  set:{master:.9,music:.7,sfx:.9,amb:.8,quality:'auto',shake:1,flash:true,big:false,camera:0,auto:true,autoUlt:true,autoNext:false,speed:1,dmg:true},give:{asked:0,no:false}});
 const deep=(a,b)=>{ for(const k in b) if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object') deep(a[k],b[k]); else a[k]=b[k]; return a };
-export let P=deep(blank(),load(KEY,{})||{});
+const kept=load(KEY,{})||{}; export let P=deep(blank(),kept); if(kept.arts&&!kept.arts.own) P.arts.own=[1,0,0,1]; /* 전에 쓰던 첫 묶음은 그대로 둔다 */
 const subs=new Set(); export const onProfile=f=>{ subs.add(f); return ()=>subs.delete(f) };
 let dirty=false; export function touch(why){ dirty=true; for(const f of subs) f(why) }
 export function save(){ if(dirty){ store(KEY,P); dirty=false } } setInterval(save,3000); addEventListener('pagehide',()=>{ dirty=true; save() }); document.addEventListener('visibilitychange',()=>{ if(document.hidden) save() });
 export function resetProfile(){ clear(KEY); const set=P.set; for(const k in P) delete P[k]; Object.assign(P,blank()); P.set=set; dirty=true; save(); touch('reset') }
 export const hasSave=()=>!!P.prog.seen.prologue;
-export function loadState(o){ deep(P,o); touch('load') }
+export function loadState(o){ deep(P,o); fillSets(); touch('load') }
 
 // ── 능력치: 레벨, 단련, 별, 장비, 정, 마을을 모두 더한 결과
 export function derive(p=P){
@@ -45,10 +52,14 @@ export function lightStar(id){ const s=G.STAR[id]; if(!starOpen(id)||P.sp<s.cost
 // ── 무예
 export const artCap=()=>Math.min(G.ART_MAX,3+P.vil.lv.dojo*2);
 export const knows=id=>(P.arts.lv[id]||0)>0;
-export function learnArt(id){ if(knows(id)) return false; P.arts.lv[id]=1; for(const s of P.arts.sets.slice(0,1)){ const i=s.indexOf(null); if(i>=0) s[i]=id } touch('art'); return true }
+/** 묶음 i 에 무예 하나를 알맞게 끼운다: 빈 칸이 있으면 빈 칸에, 없으면 가장 덜 맞는 무예의 자리에. 나머지 칸은 자리를 지킨다 */
+function slip(i,id){ const k=SETS[i].pick, s=P.arts.sets[i], r=x=>{ const n=k.indexOf(x); return n<0?99:n }; if(!k||P.arts.own?.[i]||s.includes(id)) return; let j=s.indexOf(null); if(j<0){ j=s.reduce((a,x,n)=>r(x)>r(s[a])?n:a,0); if(r(s[j])<=r(id)) return } s[j]=id }
+export function learnArt(id){ if(knows(id)) return false; P.arts.lv[id]=1; for(let i=0;i<3;i++) slip(i,id); touch('art'); return true }
+/** 비어 있던 묶음(전에 저장된 것)을 채운다 */
+export function fillSets(){ const a=P.arts; for(let i=0;i<3;i++) if(!a.sets[i].some(Boolean)){ a.own[i]=0; for(const id of SETS[i].pick) if(knows(id)&&a.sets[i].includes(null)) slip(i,id) } }
 export function upArt(id,big){ const l=P.arts.lv[id]; if(!l||l>=artCap()||!pay(G.artCost(l,big))) return false; P.arts.lv[id]++; touch('art'); return true }
 export const curSet=()=>P.arts.sets[P.arts.cur];
-export function putArt(slot,id){ const s=curSet(), j=s.indexOf(id); if(j>=0) s[j]=s[slot]; s[slot]=id; touch('set') }
+export function putArt(slot,id){ const s=curSet(), j=s.indexOf(id); if(j>=0) s[j]=s[slot]; s[slot]=id; P.arts.own[P.arts.cur]=1; touch('set') }
 export function useSet(i){ if(!P.arts.sets[i].some(Boolean)) P.arts.sets[i]=[...curSet()]; P.arts.cur=i; touch('set') }
 /** 떠나기 전에 한눈에 보이는 마을의 도움: 세워 둔 건물 가운데 싸움에 힘이 되는 것 셋까지 */
 export function villageHelp(){ const l=P.vil.lv; return [['clinic',`체력 +${l.clinic*3}%`],['tower',`공격 +${l.tower*2}%, 급소 +${l.tower}%`],['dojo',`무예 ${artCap()}단계까지`],['smith',`장비 +${smithCap()}까지`],['school',`경험 +${l.school*4}%`]].filter(q=>l[q[0]]>0).slice(0,3).map(([k,t])=>({k,name:G.BLD[k].name,lv:l[k],t})) }
@@ -96,3 +107,4 @@ function dots_(){ const r=P.res; return {
   gear:G.SLOTS.some(s=>{ const id=P.gear.on[s.id]; return id&&P.gear.own[id]<smithCap()&&can(G.gearCost(G.ITEM[id],P.gear.own[id])) })||G.GEAR.some(g=>g.smith&&!(g.id in P.gear.own)&&P.vil.lv.smith>=g.smith&&can(g.cost)),
   party:P.party.on.some(x=>!x)&&Object.keys(P.party.bond).some(k=>!P.party.on.includes(k)),village:G.BUILD.some(b=>P.vil.lv[b.id]<G.BLV_MAX&&can(b.cost(P.vil.lv[b.id]+1)))||idleJobs()>0,
   feats:G.FEATS.some(featReady),idle:(now()-P.idle.at)/1000>idleCap()*.5,scroll:false} }
+fillSets();

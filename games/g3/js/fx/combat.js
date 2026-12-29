@@ -24,11 +24,11 @@ export function createCombat(core, k) {
   // 쓰러진 군인: 검은 먹이 터지고 물속처럼 풀려 사라진다. 먼 곳은 덩어리 하나와 옅은 색으로 줄인다
   let inkT = -1, inkN = 0;
   C.ink = ({ x, y = .9, z, vx = 0, vz = 0, size = 1, delay = 0 }) => {
-    if (core.time - inkT > .30 || core.time < inkT) { inkT = core.time; inkN = 0; } inkN++; const d = dist(x, z), far = d > 18, many = inkN > 9; delay += many ? R() * .28 : R() * .05;
-    X.add('inkA', { x, y, z, vx: vx * .18, vy: .8, vz: vz * .18, size: .9 * size, size1: rr(2.0, 2.7) * size * (many ? .78 : 1), life: rr(.62, .85), delay });
-    if (!far && !many) X.add('inkB', { x, y: y + .2, z, vx: vx * .1, vy: 1.3, vz: vz * .1, size: .8 * size, size1: rr(1.7, 2.3) * size, life: rr(.8, 1.1), delay: delay + .05 });
+    if (core.time - inkT > .30 || core.time < inkT) { inkT = core.time; inkN = 0; } inkN++; const d = dist(x, z), far = d > 18, many = inkN > 5; delay += many ? R() * .28 : R() * .05;
+    X.add('inkA', { x, y, z, vx: vx * .18, vy: .8, vz: vz * .18, size: .8 * size, size1: rr(1.6, 2.2) * size * (many ? .72 : 1), life: rr(.50, .70), delay });
+    if (!far && !many) X.add('inkB', { x, y: y + .2, z, vx: vx * .1, vy: 1.3, vz: vz * .1, size: .7 * size, size1: rr(1.3, 1.8) * size, life: rr(.55, .80), delay: delay + .05 });
     const n = many ? 3 : core.low ? 3 : 7; for (let i = 0; i < n; i++) { const a = R() * TAU, v = rr(1.8, 5.5); P.emit({ x, y, z, vx: Math.sin(a) * v + vx * .4, vy: rr(1.5, 5.5), vz: Math.cos(a) * v + vz * .4, life: rr(.4, .75), size: rr(.07, .17) * size, size1: .04, cell: CELL.drop, stretch: .05, drag: 1.4, grav: 13, ramp: 'ink', solid: 1, er1: .8, delay }); }
-    if (inkN < 16) D.splat({ x: x + vx * .05, z: z + vz * .05, r: rr(.9, 1.35) * size, rot: R() * TAU, life: rr(1.6, 2.4), a: far ? .4 : .6, delay: delay + .12 });
+    if (inkN < 7) D.splat({ x: x + vx * .05, z: z + vz * .05, r: rr(.55, .85) * size, rot: R() * TAU, life: rr(.9, 1.3), a: far ? .20 : .30, delay: delay + .12 });
   };
   C.dust = ({ x, y = .15, z, n = 4, size = 1, ramp = 'dust', vx = 0, vz = 0, delay = 0, owner = 0, spread = 1 }) => { for (let i = 0; i < (core.low ? Math.ceil(n / 2) : n); i++) { const a = R() * TAU, v = rr(.5, 2.2) * spread; X.add('dust', { x: x + Math.sin(a) * .25 * spread, y: y + .25 * size, z: z + Math.cos(a) * .25 * spread, vx: Math.sin(a) * v + vx, vy: rr(.3, 1.1), vz: Math.cos(a) * v + vz, drag: 2.6, size: .7 * size, size1: rr(1.4, 2.2) * size, life: rr(.55, .95), ramp, delay, owner }); } };
   C.ring = ({ x, z, r = 3, ramp = 'wind', life = .45, w = .35, a = 1, delay = 0, y = 0, solid = .9, owner = 0, bright = 1 }) => D.shock({ x, y, z, r, ramp, life, w, a, delay, solid, owner, bright });
@@ -81,7 +81,7 @@ export function createCombat(core, k) {
   };
   // 탈것 부위 파괴: 작은 폭발 + 벌겋게 단 쇳조각 + 뒤로 흐르는 검은 연기
   C.partBreak = ({ x, y = 1.5, z, size = 1 }) => {
-    const s = size, [bx, bz] = away(x, z); C.explosion({ x, y: y - .7 * s, z, size: s * .9, ground: false }); I.add('cross', { x, y, z, size: 1.35 * s, life: .32, ramp: 'steel', ramp2: 'fire', fwd: 1.6 });
+    const s = size, [bx, bz] = away(x, z); C.explosion({ x, y: y - .7 * s, z, size: s * .9, ground: false }); I.add('cross', { x, y, z, size: .95 * s, life: .26, ramp: 'steel', ramp2: 'fire', ink: .4, fwd: 1.6 });
     for (let i = 0; i < 14; i++) { const a = R() * TAU, v = rr(3, 8); k.solids.rock({ x, y, z, vx: Math.sin(a) * v, vy: rr(4, 10), vz: Math.cos(a) * v, size: rr(.15, .42) * s, sx: 1.7, sy: .28, ramp: 'smoke', heat: 1, life: 1.7 }); }
     for (let i = 0; i < 2; i++) k.R.path([x, y, z], [x + bx * (4 + i * 2) + rr(-1.5, 1.5), y + 5.5 - i, z + bz * (4 + i * 2)], [x + bx * .5, y + 3.4, z + bz * .5], { w: 1.4 - i * .4, id: i ? 1 : 3, ramp: 'smoke', a: .72, wave: .35, draw: .45, out: .5, life: 1.7, delay: .12 + i * .1 }); screen.addFlash('#ffe6c0', .28, .09);
   };

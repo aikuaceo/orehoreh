@@ -1,6 +1,8 @@
 """ours.py: guns, clothes and gear of our side, shared by f_rok.py and f_west.py"""
 from gearbox import *
 # ================================================================== guns
+# what is worn over what (1 = the game draws it 1.2 cm closer to the camera): straps and collars never sink into a padded coat
+LAY_OURS = {**{k: 1 for k in ('belt', 'beltw', 'beltg', 'bando', 'bandos', 'bando2', 'scarf', 'arm', 'arms')}, **{k: 3 for k in ('bandow', 'bandog', 'mit')}, 'scarfw': 2, 'scarfg': 2}
 def gar(b, grp='m1', wood='#8a4f2b', steel='#454a52', sling='#9a8a58'):
     """eight shot rifle: long stock, bare muzzle with the gas tube below"""
     rifle(b, grp, 1.10, wood, steel, .50, 1.10, None, False, sling, (.30, .49), back=-.31); b.weapon(lambda: b.q((2, 5), None).rod('gas', [(0, .030, .47), (0, .030, .66)], .0125, 'weapon_r', steel, 6, up=(0, 1, 0))); return b

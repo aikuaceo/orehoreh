@@ -27,7 +27,7 @@ export const G={
   uFxV:{value:Array.from({length:FX_LIGHTS},()=>new THREE.Vector4(0,0,0,.001))}, uFxC:{value:Array.from({length:FX_LIGHTS},()=>V3())},
   uRes:{value:new THREE.Vector2(844,390)}, uLineK:{value:1}, uLineFog:{value:.0}, uTime:{value:0}, uBrushT:{value:brushTexture()},
   uWind:{value:new THREE.Vector4(.8,.3,.35,1)},                 // 방향 x,z / 세기 / 빠르기
-  uFlashC:{value:C('#fff6e0',1.35)}, uInkC:{value:C('#0b0a12')}, uSat:{value:.22}, uFoeRim:{value:V3()}, uHeroRim:{value:V3(.30,.28,.26)}, uPeekV:{value:new THREE.Vector4(0,0,0,0)},   // 어두운 무대에서 군중의 가장자리를 밝히는 빛(낮 0)
+  uFlashC:{value:C('#fff6e0',1.35)}, uInkC:{value:C('#0b0a12')}, uSat:{value:.22}, uFoeRim:{value:V3()}, uHeroRim:{value:V3(.30,.28,.26)}, uPeekV:{value:new THREE.Vector4(0,0,0,0)}, uShadowTone:{value:new THREE.Color('#5a4b86')}, uSoil:{value:new THREE.Color('#2a211c')},   // 어두운 무대에서 군중의 가장자리를 밝히는 빛(낮 0)
 };
 export const light={dir:V3(-.45,.78,.42).normalize(), color:C('#fff0d2',1.12), shadowTint:C('#6f62a0'), amb:1, rim:C('#ffe9c4')};
 // setLight({dir:[x,y,z]|Vector3(빛이 오는 쪽), color, intensity, shadowTint, amb(그림자 쪽 밝기 0~1.4), rim})
@@ -36,7 +36,7 @@ export function setLight(o={}){
   if(o.color!==undefined) light.color.set(o.color).multiplyScalar(o.intensity??1.1);
   if(o.shadowTint!==undefined) light.shadowTint.set(o.shadowTint);
   if(o.amb!==undefined) light.amb=typeof o.amb==='number'?o.amb:1;
-  light.rim.set(o.rim??o.color??light.rim); { const c=light.color, l=c.r*.3+c.g*.59+c.b*.11, k=Math.max(0,Math.min(1,(.86-l)/.5)); const f=new THREE.Color(o.foeRim||(c.b>=c.r?'#9fc4ff':'#ffb573')); G.uFoeRim.value.set(f.r,f.g,f.b).multiplyScalar(o.foeRimK??.24+k*.96); light.night=k; const h=new THREE.Color(o.heroRim||(k>.35?(c.b>=c.r?'#a9c6ff':'#ffc890'):'#fff0d8')); G.uHeroRim.value.set(h.r,h.g,h.b).multiplyScalar(o.heroRimK??.42+k*.75) }
+  light.rim.set(o.rim??o.color??light.rim); if(o.tone!==undefined) G.uShadowTone.value.set(o.tone||'#5a4b86'); if(o.soil!==undefined) G.uSoil.value.set(o.soil||'#2a211c'); { const c=light.color, l=c.r*.3+c.g*.59+c.b*.11, k=Math.max(0,Math.min(1,(.86-l)/.5)); const f=new THREE.Color(o.foeRim||(c.b>=c.r?'#9fc4ff':'#ffb573')); G.uFoeRim.value.set(f.r,f.g,f.b).multiplyScalar(o.foeRimK??.24+k*.96); light.night=k; const h=new THREE.Color(o.heroRim||(k>.35?(c.b>=c.r?'#a9c6ff':'#ffc890'):'#fff0d8')); G.uHeroRim.value.set(h.r,h.g,h.b).multiplyScalar(o.heroRimK??.42+k*.75) }
   G.uSun.value.copy(light.color); G.uShade.value.copy(light.shadowTint).multiplyScalar(light.amb); G.uMid.value.copy(G.uShade.value).lerp(light.color,.56); G.uRimC.value.copy(light.rim); _cam=null; return light;
 }
 
@@ -49,7 +49,12 @@ export function tickToon(dt){ G.uTime.value+=dt; for(let i=flashes.length;i--;){
 // 보는 좌표계로 옮기기: 한 번 그릴 때 카메라마다 한 번만 한다(재질이 알아서 부른다).
 let _cam=null,_m=new THREE.Matrix4(),_v=V3(); const _pk=new THREE.Vector4(0,0,0,0);
 /** 카메라와 이 점 사이에 든 차와 전차를 점점이 비치게 한다(r 0 이면 끔). 무대의 물건은 world/paint.js 의 PEEK 가 같은 일을 한다 */
-export function peekAt(x,y,z,r){ _pk.set(x,y,z,r); _cam=null }
+export function peekAt(x,y,z,r){ if(_hero&&Math.abs(_hero.x-x)+Math.abs(_hero.z-z)<4) y=_hero.y+1.02; _pk.set(x,y,z,r); _cam=null }
+/** 주인공 발의 진짜 자리(뛰어오른 높이까지). 군중을 그리는 쪽(crowdview.sync)이 프레임마다 알린다 */
+let _hero=null; export function heroAt(x,y,z){ (_hero||={x,y,z}).x=x; _hero.y=y; _hero.z=z }
+/** 주인공의 화면 자리(px)·반경(px)·깊이. 신수와 효과가 주인공을 덮는 곳만 비치게 한다 */
+export const SEE={value:new THREE.Vector4(0,0,0,0)}; const _sv=new THREE.Vector4();
+export function seeAt(c){ const p=_pk, r=G.uRes.value; if(!(p.w>0)){ SEE.value.set(0,0,0,0); return } c.updateMatrixWorld(); _sv.set(p.x,p.y,p.z,1).applyMatrix4(c.matrixWorldInverse).applyMatrix4(c.projectionMatrix); const w=_sv.w; if(w<=.2){ SEE.value.set(0,0,0,0); return } SEE.value.set((_sv.x/w*.5+.5)*r.x,(_sv.y/w*.5+.5)*r.y,1.35*c.projectionMatrix.elements[5]/w*r.y*.5,w) }
 /** 주인공 가슴 자리와 비침 반경(신수들이 앞을 가릴 때 함께 쓴다) */
 export const peekPos=()=>_pk;
 function syncView(r,s,camera){ if(_cam===camera&&_m.equals(camera.matrixWorldInverse)) return; _cam=camera; _m.copy(camera.matrixWorldInverse); G.uSunV.value.copy(light.dir).transformDirection(_m); _v.set(_pk.x,_pk.y,_pk.z).applyMatrix4(_m); G.uPeekV.value.set(_v.x,_v.y,_v.z,_pk.w);
@@ -153,7 +158,7 @@ export function toonMat(o={}){
         #endif
         outgoingLight+=totalEmissiveRadiance;
         ${hooks?.out||''}`)
-      .replace('#include <dithering_fragment>','#include <dithering_fragment>\n'+(hooks?.end||''));
+      .replace('#include <dithering_fragment>','#include <dithering_fragment>\n'+(hooks?.end||(st&&!W&&!transparent?'gl_FragColor.a=.88;':''))); /* 사람 표시(알파): 기술의 물들임이 사람은 덜 물들인다(fx/screen.js) */
   };
   return m;
 }

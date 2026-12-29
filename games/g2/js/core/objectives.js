@@ -39,7 +39,12 @@ export class Script {
   constructor(M, def) {
     this.M = M; this.def = def; this.reached = {}; this.ended = null; this.acc = 0; this.idle = 0;
     this.obj = (def.objectives || []).map((o, i) => ({id: o.id || 'o' + i, type: o.type || 'kill', text: o.text, n: 0, of: o.of ?? o.n ?? 1, done: false, fail: false, main: o.main !== false, hidden: !!o.hidden, o}));
-    this.items = (def.script || []).map((s, i) => ({...s, id: s.id || 's' + i, fired: 0, last: null}));
+    this.items = (def.script || []).map((s, i) => ({...s, id: s.id || 's' + i, fired: 0, last: null})); this.ease();
+  }
+  // 완만함: 지켜야 할 것의 한도가 한 명씩 늘고, 데려와야 할 사람은 그만큼 줄어든다(절반 아래로는 줄이지 않는다)
+  ease() {
+    const e = this.slack = this.M.easing?.slack || 0;
+    for (const o of this.obj) if (o.main && o.type === 'reach' && !o.done) { o.of0 ??= o.of; o.of = Math.max(Math.ceil(o.of0 / 2), o.of0 - e) }
   }
   get(id) { return this.obj.find(o => o.id === id) }
 
@@ -99,7 +104,7 @@ export class Script {
     for (const o of this.obj) {
       if (o.fail) continue;
       if (LIMIT[o.type]) {
-        const [n, max] = LIMIT[o.type](M, o.o, o);
+        let [n, max] = LIMIT[o.type](M, o.o, o); if (o.main && /protect|breach/.test(o.type)) max += this.slack;
         if (o.type === 'protect') { const total = o.o.total || o.of; if (o.of !== total) o.of = total; o.n = Math.max(0, total - n) } else if (o.type !== 'fast') { o.of = max; o.n = n } else o.n = n;
         if (n > max) { if (o.main && D.noFail) this.comfort(o); else { o.fail = true; M.emit('objective', {...pub(o), fail: true}); if (o.main) return this.end(false, o.o.failText || (o.type === 'protect' ? '지켜야 할 사람들을 지키지 못했습니다' : '방어선이 뚫렸습니다')) } }
         continue;
@@ -112,7 +117,7 @@ export class Script {
     }
     const counting = this.obj.some(o => o.main && !LIMIT[o.type]);
     if (!open && counting && D.autoEnd !== false) return this.end(true);
-    if (D.time && M.fightT >= D.time) return this.timeUp();
+    if (M.timeCap && M.fightT >= M.timeCap) return this.timeUp();
     if (open && this.stuck(dt)) { for (const o of this.obj) if (o.main && !o.done && /kill|special|vehicle/.test(o.type)) { o.of = Math.max(1, o.n); o.done = true; M.emit('objective', pub(o)) } }
   }
   timeUp() {
@@ -123,7 +128,7 @@ export class Script {
   // 막힘 막기: 남은 적도, 나올 적도 없는데 '저지' 목표가 남아 있으면 6초 뒤 그 목표를 이룬 것으로 본다
   stuck(dt) {
     const M = this.M;
-    const more = this.aliveOf() || M.pending.length || this.items.some(s => !s.fired && /spawn|call/.test(s.do)) || M.vehicles.list.some(v => v.side === 'enemy' && !v.dead && !v.gone && !v.bailed && !v.stopped);
+    const more = this.aliveOf() || M.pending.length || this.items.some(s => !s.fired && /spawn|call/.test(s.do)) || M.vehicles.list.some(v => v.side === 'enemy' && !v.dead && !v.gone && !v.bailed && !v.stopped && !(v.arrived && v.def.oar));      // 이미 뭍에 닿은 배는 남은 적이 아니다
     this.idle = more ? 0 : this.idle + dt;
     return this.idle > 6;
   }

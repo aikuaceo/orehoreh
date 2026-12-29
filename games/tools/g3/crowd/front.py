@@ -175,14 +175,17 @@ class Sheet:
         _L.spread(S, 4, _fp(im), _up(cov), 10 * int(q0)); n = int(s.S); a = im.reshape(S, S, 4)[..., :3].reshape(n, int(q0), n, int(q0), 3).mean((1, 3)); c2 = cov.reshape(S, S)[::int(q0), ::int(q0)]; a[c2 == 0] = a[c2 == 0] * 0 + a[c2 > 0].mean(0); s.tex = np.clip(a, 0, 1); return s.tex
 # ------------------------------------------------------------------ pack
 def weld(v, tol=1.5e-4): k = np.round(v / tol).astype(np.int64); _, inv = np.unique(k, axis=0, return_inverse=True); return inv.ravel()
-def solid(q, uv, reg, hull):
+def solid(q, uv, reg, hull, lay=0):
     """one piece for the game: shape + its outline shell (joined points, smooth normals, faces inside out)"""
     W = hc.limit(q.W[:, :NB] @ MM, 2); k = np.c_[np.round(q.v * 4e3), np.round(q.n * 60), np.round(uv * 4096)].astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); t = inv[q.tri]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; o = np.argsort(i); r = np.empty(len(o), int); r[o] = np.arange(len(o)); i = i[o]; t = r[t]; v, n, u, w = q.v[i], unit(q.n[i]), uv[i], W[i]; h = np.zeros(len(v), int)
     if hull:
         ids = weld(v); _, j = np.unique(ids, return_index=True); T = ids[t]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; V = v[j]; N = vnormals(V, T); m = len(v); t = np.r_[t, T[:, ::-1] + m]; v, n, u, w, h = np.r_[v, V], np.r_[n, N], np.r_[u, u[j]], np.r_[w, w[j]], np.r_[h, np.ones(len(V), int)]
-    return dict(v=v, n=n, uv=u, W=w, tri=t, rg=np.full(len(v), reg) + 8 * h)
+    y_ = np.clip(np.round(lay(v) if callable(lay) else np.full(len(v), lay)), 0, 15).astype(int); return dict(v=v, n=n, uv=u, W=w, tri=t, rg=np.full(len(v), reg) + 8 * h + 16 * np.where(h > 0, 0, y_))
+import re
+STRAP = re.compile(r'\.(bagst|pst|cross|gst|bando|st\d|bst|bkst|sst|rp|send)')      # straps that lie on a jacket: two layers up, so they never sink into the cloth
 class Pack:
-    """all pieces of a family once; types only list them. b.types[name] = {base: 'groups', opts: {option: 'groups'}}"""
+    """all pieces of a family once; types only list them. b.types[name] = {base: 'groups', opts: {option: 'groups'}}.
+    b.lay = {piece or group: layer 0..15 (a number, or a function of the points)}: the game draws a piece as if it lay 1.2 cm per layer closer to the camera, so a waistcoat hides the jacket under it in every pose"""
     def __init__(s, b, sh):
         s.b, s.sh = b, sh; s.pc = {}; s.L = []
         for lod in (0, 1):
@@ -190,7 +193,7 @@ class Pack:
                 if p.meta.get('ghost'): continue
                 q = thin(p, lod)
                 if q is None or not len(q.tri): continue
-                far_hull = lod == 0 or p.meta.get('fh', True); s.pc[lod, p.name] = len(s.L); s.L.append(solid(q, sh.uv(p, q.st), p.meta['reg'], p.meta['hull'] and far_hull))
+                far_hull = lod == 0 or p.meta.get('fh', True); s.pc[lod, p.name] = len(s.L); L_ = getattr(b, 'lay', {}); ly = L_.get(p.name, 2 if STRAP.search(p.name) else L_.get(p.meta['grp'], 0)); s.L.append(solid(q, sh.uv(p, q.st), p.meta['reg'], p.meta['hull'] and far_hull, ly))
     def of(s, T, lod):
         """[[piece, option number]] of a type"""
         o = []; names = list(T.get('opts', {}))

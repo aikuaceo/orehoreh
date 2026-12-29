@@ -180,6 +180,7 @@ export class Actor {
   }
   // 길 끝까지 간다. 닿으면 한 번 알린다.
   travel(dt, v) {
+    if (this.side === 'enemy' && !this.safe) v *= this.M.easing.foot;                 // 다시 하는 임무에서는 적의 발이 조금 늦다
     this.along(dt, v);
     if (this.path.len - this.ps >= .8) { this.follow(dt, v); return false }
     this.speed = damp(this.speed, 0, 6, dt); this.play('idle_guard');

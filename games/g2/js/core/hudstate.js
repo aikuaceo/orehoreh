@@ -12,7 +12,11 @@ const solid = r => !!r?.actor && !/arm|leg/.test(r.part);                       
 const mark = (list, i) => list[i] || (list[i] = {id: 0, screen: {x: 0, y: 0, vis: false}});
 
 // 표시에 붙이는 이름: 병사는 하는 일, 탈것은 종류
-const KIND = {mg: '기관총 사수', officer: '지휘관', sniper: '저격수', tank: '전차', ship: '배', vehicle: '차량'};
+const KIND = {mg: '기관총 사수', officer: '지휘관', sniper: '저격수', tank: '전차', ship: '배', vehicle: '차량'}, THING = {barrel: '기름통', crate: '탄약 상자', truckload: '길을 막은 트럭', shed: '창고'};
+// 이 탄이 바로 그 표적에 닿는가: 물건, 탈것, 사람
+// 이 표적을 움직이는 것: 달리는 차에 탄 사람은 그 차(사람의 빠르기는 0 이다)
+export const mover = o => o.seat?.v || o;
+export const meets = (o, r) => o.thing ? r?.meta?.destr === o.d : o.def && o.size ? r?.meta?.vehicle === o : solid(r);
 
 export const newState = () => ({
   t: 0, phase: 'load', ammo: 0, mag: 0, reserve: 0, health: 100, cover: 0, exposure: 0,
@@ -35,6 +39,26 @@ export const HudState = {
   seen(a, eye) { const y = a.pos.y + (a.dy || 0), at = h => !this.phys.blocked(eye, [a.pos.x, y + h, a.pos.z], L.STATIC); return a.flat ? at(.34) : a.low ? at(a.real ? .85 : 1.1) || at(.5) : at(1.5) || at(1) },
   // 탈것: 몸통의 가운데, 앞, 뒤, 지붕 가운데 하나라도 트이면 보인다
   seenV(v, eye) { const s = Math.sin(v.yaw) * v.size[2] * .36, c = Math.cos(v.yaw) * v.size[2] * .36, at = (k, h) => !this.phys.blocked(eye, [v.pos.x + s * k, v.pos.y + v.size[1] * h, v.pos.z + c * k], L.STATIC); return at(0, .6) || at(1, .5) || at(-1, .5) || at(0, .95) },
+  // 맞힐 물건: 목표에 적힌 것(goal)은 적처럼 붉은 화살표를 붙이고, 적 곁의 터지는 통은 겨누었을 때만 네모를 띄운다. 우리 편이 14m 안에 있으면 비킬 때까지 알리지 않는다
+  thingOf(d) { const M = this; return d.aim ||= {id: d.id, thing: true, d, safe: false, pos: d.center, speed: 0, yaw: 0, visible: true, label: d.label || (/truck/.test(d.id) ? THING.truckload : THING[d.kind]) || '', get alive() { return !d.dead && d.fuse == null }, point: v => v.copy(d.center)} },
+  things(eye) {
+    const out = this._things ||= []; if ((this._thN = (this._thN ?? -1) + 1) % 10) return out;
+    out.length = 0; if (!this.ammo || this.fightT < (this.def.auto?.objAt ?? 6)) return out;
+    const goal = new Set();
+    for (const g of this.script.obj) {
+      if (g.type !== 'destroy' || g.done || g.fail) continue;
+      const A = this.destr.filter(d => !d.dead && (!g.o.ids || g.o.ids.includes(d.id)) && (!g.o.kind || d.kind === g.o.kind));
+      if (A.filter(d => d.fuse != null).length < g.of - g.n) for (const d of A) goal.add(d);             // 이미 불이 붙은 것만으로 모자랄 때
+    }
+    for (const d of this.destr) {
+      if (d.dead || d.fuse != null || !(goal.has(d) || d.explosive)) continue;
+      const c = d.center, p = [c.x, c.y, c.z]; if (this.friendNear(p, 14)) continue;
+      if (!goal.has(d) && !this.actors.some(a => a.side === 'enemy' && a.alive && !a.safe && !a.gone && Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 6)) continue;
+      const o = this.thingOf(d), D = Math.hypot(c.x - eye[0], c.y - eye[1], c.z - eye[2]), h = this.phys.ray(eye, [(c.x - eye[0]) / D, (c.y - eye[1]) / D, (c.z - eye[2]) / D], D, {mask: L.STATIC});
+      o.goal = goal.has(d); o.visible = !h || h.meta?.destr === d || h.t > D - .6; o.dist = Math.round(D); out.push(o);
+    }
+    return out;
+  },
   kindOf(a) { return a.ai === 'gunner' && a.wname === 'mg' ? 'mg' : /officer/.test(a.type) ? 'officer' : a.wname === 'sniper' ? 'sniper' : 'soldier' },
 
   syncState() {
@@ -44,7 +68,7 @@ export const HudState = {
     S.health = Math.round(P.health); S.cover = +P.duck.toFixed(2); S.exposure = +this.exposure.toFixed(2);
     S.reloading = P.reload > 0 ? 1 - P.reload / P.reloadMax : 0; S.cycle = P.cycle > 0 ? P.cycle / (P.cycleMax || 1) : 0;
     S.canFire = P.cycle <= 0 && P.reload <= 0 && P.mag > 0;
-    S.timeLeft = def.time ? Math.max(0, def.time - this.fightT) : null; S.lens = this.lens; S.alarmed = !!this.alarmed;
+    S.timeLeft = this.timeCap ? Math.max(0, this.timeCap - this.fightT) : null; S.lens = this.lens; S.alarmed = !!this.alarmed;
 
     const eye = [P.pos.x, P.pos.y, P.pos.z], ad = this.aimDir(_d), ay = Math.atan2(-ad.x, -ad.z), ap = Math.asin(ad.y);
     const cone = (this.lensFov || 6) * DEG * .18, T = S.targets, Q = S.protected;
@@ -99,6 +123,11 @@ export const HudState = {
       if (d < (S.scope.aim?.of === v.id ? 2.4 : v.ship ? 1.6 : 1.1) && v.vis && (!on || /tube|naval/.test(this.w.kind))) on = v;             // 함포·로켓포는 배와 전차를 먼저 알린다
       else if (wide && v.vis && (big || !v.tank && !v.ship)) reach(v, A[0], A[1]);
     }
+    if (!def.noFire && !/glass|auto/.test(w.kind)) for (const t of this.things(eye)) {
+      if (!t.alive) continue; const d = t.d, A = this.angleTo(d.center.x, d.center.y, d.center.z), hw = Math.max(d.size.x, d.size.z) * .5, off = Math.max(Math.abs(wrapAngle(A[0] - ay)) * t.dist / hw, Math.abs(A[1] - ap) * t.dist / (d.size.y * .5));
+      if (t.goal) { const o = mark(T, i++); o.id = t.id; o.kind = 'thing'; o.alerted = true; o.hidden = false; o.special = true; o.occluded = o.lost = !t.visible; o.dist = t.dist; o.label = t.label; this.project(d.center.x, d.center.y + d.size.y * .5 + .25, d.center.z, o.screen) }
+      if (!t.visible) continue; if (off < .9 && range == null) range = t.dist; if (off < onK * (t.goal ? 1 : .45)) { onK = off; on = t } else if (wide && t.goal) reach(t, A[0], A[1]);
+    }
     T.length = i; Q.length = j; this.near = near;
 
     on ||= far;
@@ -122,6 +151,7 @@ export const HudState = {
   // 겨눈 적의 이름과 맞힐 곳. 사람은 몸통, 전차는 옆과 뒤·궤도, 트럭은 엔진과 연료통
   aimTag(o, t) {
     t = t || {id: 0, name: '', where: ''}; if (t.id === o.id) return t; t.id = o.id;
+    if (o.thing) { t.name = o.label; t.where = ''; t.man = 0; return t }
     if (o.def && o.size) { const big = /tube|naval/.test(this.w.kind); t.name = o.label || KIND[o.tank ? 'tank' : o.ship ? 'ship' : 'vehicle']; t.where = o.tank ? (big ? '옆·뒤·궤도를 맞히기' : (g => g ? g.name + ' 부르기' : '총탄은 튕깁니다')(this.supports?.find(u => u.left > 0 && /mortar|artillery|air/.test(u.id)))) : o.ship ? (big ? '옆면을 맞히기' : '노 젓는 병사를 맞히기') : big ? '한 발이면 멈춤' : /fuel/.test(o.type) || o.def.cargo === 'fuel' ? '기름통을 맞히기' : /gun|how/.test(o.type) ? (o.def.cargo ? '옆에 쌓은 탄약 맞히기' : '포 옆의 병사 맞히기') : o.def.cargo === 'ammo' ? '짐칸의 탄약 맞히기' : '엔진이나 연료통 맞히기'; t.man = 0 }
     else { t.name = o.def.label || KIND[this.kindOf(o)] || ''; t.where = this.w.kind === 'glass' ? '원 안에 담기' : ''; t.man = /tube|naval|glass/.test(this.w.kind) ? 0 : 1 }
     return t;
@@ -130,13 +160,16 @@ export const HudState = {
   //   사람은 지금 보이는 부분(가슴, 가렸으면 머리), 차와 배는 맞힐 곳. 어려움에서는 네모가 몸에 그대로 붙고, 앞을 겨누는 셈은 스스로 한다
   // hot = 지금 쏘면 정말 맞는가. 길이 막히지 않았고, 점이 네모 안이거나 이대로 날아가도 닿을 때만 켠다. 우리 편이 걸려 있으면 켜지지 않는다
   aimBox(o, t, eye, can) {
-    const g = this.gfx, veh = !!(o.def && o.size), kind = this.w.kind, n = this._bn = (this._bn || 0) + 1, fresh = t.of !== o.id, big = /tube|naval/.test(kind);
+    const g = this.gfx, veh = !!(o.def && o.size) || !!o.thing, kind = this.w.kind, n = this._bn = (this._bn || 0) + 1, fresh = t.of !== o.id, big = /tube|naval/.test(kind);
     if (!g._fov) return t;
     if (fresh) { t.of = o.id; t.hotT = -9; t.clear = false; t.dir = null; t.box ||= {x: 0, y: 0, w: 0, h: 0, lx: 0, ly: 0}; (this._off ||= new THREE.Vector3()).set(0, 0, 0); (this._to ||= new THREE.Vector3()).set(0, 0, 0) }
     this._aimAt = o;
     if (fresh || n % 6 === 0 && n > (t.keep || 0)) {
-      if (veh) t.part = this.vehPart(o, eye);
-      else { t.part = 'chest'; for (const k of SEEN) if (!this.phys.blocked(eye, o.point(_b, k).toArray(), L.STATIC | L.VEH, .3)) { t.part = k; break } }
+      if (o.thing) t.part = ''; else if (veh) t.part = this.vehPart(o, eye, fresh ? -1 : t.part);
+      else {                                                                                               // 보이던 곳을 되도록 지킨다. 가슴이 네 번 거듭 보이면 가슴으로
+        const see = k => !this.phys.blocked(eye, o.point(_b, k).toArray(), L.STATIC | L.VEH, .3);
+        if (fresh || !SEEN.includes(t.part) || !see(t.part)) { t.part = SEEN.find(see) || 'chest'; t.up = 0 } else if (t.part !== 'chest') { t.up = see('chest') ? (t.up || 0) + 1 : 0; if (t.up > 3) { t.part = 'chest'; t.up = 0 } }
+      }
     }
     const dist = Math.max(8, o.pos.distanceTo(this.player.pos)), ppm = g.cssH * .5 / (dist * Math.tan(g._fov * DEG / 2)), u = g.cssW / 390; let Z = this.aimSpot(o, t.part, _b);
     const shoots = this.ammo && !/glass|auto/.test(kind) && !(o.tank && !big), help = this.aimHelp();
@@ -153,16 +186,18 @@ export const HudState = {
     if (shoots) {
       if (help && t.clear && dx < B.w && dy < B.h) t.hotT = this.t;
       // 네모 밖이라도 가까우면 이대로 날아갔을 때 닿는지 본다(머리를 노릴 때). 네 프레임에 한 번, 표적 바로 뒤까지만 날려 본다
-      else if (can && n % 4 === 0 && dx < B.w * 3 + 34 * u && dy < B.h * 3 + 34 * u && !(veh && Math.abs(o.speed || 0) > 1.5)) { const r = this.predict([this.player.pos.x, this.player.pos.y - .045, this.player.pos.z], this.fireDir(0), dist + 60); if (veh ? r?.meta?.vehicle === o : solid(r)) t.hotT = this.t }
+      else if (can && n % 4 === 0 && dx < B.w * 3 + 34 * u && dy < B.h * 3 + 34 * u && !(veh && Math.abs(o.speed || 0) > 1.5)) { const r = this.predict([this.player.pos.x, this.player.pos.y - .045, this.player.pos.z], this.fireDir(0), dist + 60); if (this.counts(o, r)) t.hotT = this.t }
     }
-    t.help = shoots && help; t.fixed = shoots ? '' : t.where; t.busy = !can; t.hot = can && this.scope.ready && this.t - t.hotT < .1;
+    t.help = shoots && help; t.fixed = shoots ? (help && t.part === -1 ? '정면은 튕깁니다' : '') : t.where; t.busy = !can; t.hot = can && this.scope.ready && this.t - t.hotT < (help && t.clear && dx < B.w * 1.6 + 10 * u && dy < B.h * 1.6 + 10 * u ? .32 : .1);
     return t;
   },
   // 네모가 가리키는 곳(월드 자리를 out 에)과 그 반너비·반높이(m)
   aimSpot(o, part, out) {
+    if (o.thing) { out.copy(o.pos); return [Math.min(1.5, Math.max(o.d.size.x, o.d.size.z) * .5), Math.min(1.1, o.d.size.y * .5)] }
     if (!(o.def && o.size)) { const q = HALF[part] || HALF.chest; o.point(out, part || 'chest'); if (o.flat) return [.32, .22]; out.y -= q[2]; return q }
-    const z = part && o.m?.zones?.find(z => z.name === part); let hw, hh;
-    if (z) { z.box.getSize(_c); z.box.getCenter(out); hw = Math.max(_c.x, _c.z) * .5; hh = _c.y * .5 } else if (o.ship) { const P = this.player.pos, a = Math.atan2(P.x - o.pos.x, P.z - o.pos.z) - o.yaw; hw = Math.max(o.size[0] * .5, Math.abs(Math.sin(a)) * o.size[2] * .5) * .56; hh = o.size[1] * .3; out.set(0, o.size[1] * .42, 0) }     // 배는 보이는 옆면의 가운데 절반 남짓
+    const z = typeof part === 'number' ? o.m?.zones?.[part] : part && o.m?.zones?.find(z => z.name === part); let hw, hh;
+    if (z && typeof part === 'number') { const P = this.player.pos, a = Math.atan2(P.x - o.pos.x, P.z - o.pos.z) - o.yaw; z.box.getSize(_c); z.box.getCenter(out); hw = Math.min(1.7, (Math.abs(Math.cos(a)) * _c.x + Math.abs(Math.sin(a)) * _c.z) * .5) * .86; hh = _c.y * .43 }
+    else if (z) { z.box.getSize(_c); z.box.getCenter(out); hw = Math.max(_c.x, _c.z) * .5; hh = _c.y * .5 } else if (o.ship) { const P = this.player.pos, a = Math.atan2(P.x - o.pos.x, P.z - o.pos.z) - o.yaw; hw = Math.max(o.size[0] * .5, Math.abs(Math.sin(a)) * o.size[2] * .5) * .56; hh = o.size[1] * .3; out.set(0, o.size[1] * .42, 0) }     // 배는 보이는 옆면의 가운데 절반 남짓
     else { hw = Math.min(o.size[2], 5) * .32; hh = o.size[1] * .34; out.set(0, o.size[1] * .48, 0) }
     out.applyMatrix4(o.group.matrixWorld); return [hw, hh];
   },
@@ -170,19 +205,23 @@ export const HudState = {
   aimHelp() { return this.settings.aimHelp ?? this.diff.assist > .3 },
   // p(맞힐 곳, 월드)에 닿게 쏘는 방향을 푼다 -> t.dir 총구 방향, t.clear 그 길이 트였는가, this._to 점을 놓을 자리가 p 에서 얼마나 떨어졌나(m)
   aimSolve(o, t, p, help) {
-    const P = this.player.pos, from = [P.x, P.y - .045, P.z], s = Math.abs(o.speed || 0) < .05 ? 0 : o.speed, v = [-Math.sin(o.yaw) * s, s ? o.vy || 0 : 0, -Math.cos(o.yaw) * s];
+    const P = this.player.pos, from = [P.x, P.y - .045, P.z], b = mover(o), s = Math.abs(b.speed || 0) < .05 ? 0 : b.speed, v = [-Math.sin(b.yaw) * s, s ? o.vy || 0 : 0, -Math.cos(b.yaw) * s];
     const S = solveAim(this.ammo, from, p, v, {atm: this.atm, wind: a => this.windAt(a, this.t), iter: 5});
     t.dir = null; t.clear = false; if (!S?.ok) { this._to.set(0, 0, 0); return }
     const yaw = Math.atan2(-S.dir[0], -S.dir[2]), pit = Math.asin(clamp(S.dir[1], -1, 1)) - this.zeroA, D = Math.hypot(p[0] - P.x, p[1] - P.y, p[2] - P.z), c = Math.cos(pit);
     if (help) this._to.set(P.x - Math.sin(yaw) * c * D - p[0], P.y + Math.sin(pit) * D - p[1], P.z - Math.cos(yaw) * c * D - p[2]); else this._to.set(0, 0, 0);
     if (!help) return;
-    const lead = [p[0] + v[0] * S.tof, p[1] + v[1] * S.tof, p[2] + v[2] * S.tof];
-    if (o.def && o.size) t.clear = this.w.kind === 'naval' || !this.phys.blocked(from, lead, L.STATIC, 1.2); else t.clear = solid(this.predict(from, S.dir, D + 40));
+    const lead = t.lead = [p[0] + v[0] * S.tof, p[1] + v[1] * S.tof, p[2] + v[2] * S.tof]; t.tof = S.tof;
+    if (o.thing) t.clear = meets(o, this.predict(from, S.dir, D + 40)); else if (o.tank && this.ammo.heat) t.clear = t.part >= 0 && !this.phys.blocked(from, lead, L.STATIC, 1.6) && this.vehicles.pierces(o, [p[0] - S.dir[0] * 6, p[1] - S.dir[1] * 6, p[2] - S.dir[2] * 6], S.dir);
+    else if (o.def && o.size) t.clear = this.w.kind === 'naval' || !this.phys.blocked(from, lead, L.STATIC, 1.2); else t.clear = solid(this.predict(from, S.dir, D + 40));
     if (t.clear) { _c.set(lead[0] - P.x, lead[1] - P.y, lead[2] - P.z).normalize(); if (this.blockedBy(_c)) t.clear = false }
     if (t.clear) t.dir = S.dir;
   },
-  // 차에서 맞힐 곳: 기름차는 통, 짐차는 짐, 나머지는 엔진. 가렸으면 드러난 곳. 전차와 배는 통째로
-  vehPart(v, eye) {
+  // 이 탄이 표적에 닿아 값을 하는가: 대전차탄은 전차를 뚫거나 궤도를 끊어야 한다
+  counts(o, r) { return meets(o, r) && (!(o.tank && this.ammo?.heat) || !r.dir || this.vehicles.pierces(o, r.point, r.dir)) },
+  // 차에서 맞힐 곳: 기름차는 통, 짐차는 짐, 나머지는 엔진. 가렸으면 드러난 곳. 전차는 뚫리는 곳(구역의 번호, 없으면 -1), 배는 통째로
+  vehPart(v, eye, keep) {
+    if (v.tank && this.ammo?.heat) return this.vehicles.weakSpot(v, eye, typeof keep === 'number' ? keep : -1);
     if (v.tank || v.ship || /tube|naval/.test(this.w.kind)) return '';
     const Z = v.m?.zones || [], want = /fuel/.test(v.type) ? 'fuel' : v.def.cargo ? 'cargo' : 'engine';
     for (const k of [want, 'cargo', 'engine', 'body']) { const z = Z.find(z => z.name === k); if (z && !this.phys.blocked(eye, z.box.getCenter(_b).applyMatrix4(v.group.matrixWorld).toArray(), L.STATIC, .9)) return k }

@@ -39,6 +39,9 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .brl{height:4u;background:url(../assets/ui/line_a.webp) left center/100% 100% no-repeat;opacity:.8}
 .brl.b{background-image:url(../assets/ui/line_b.webp)}
 
+/* 손가락 자리: 보이는 크기가 작아도 누르는 자리는 44보다 작지 않다 */
+.b1::after,.gtabs.sm .gtab::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44u);height:max(100%,44u);transform:translate(-50%,-50%)}
+
 /* 붉은 점: 할 일이 있다는 표시 */
 .rd{position:absolute;width:8u;height:8u;right:-1u;top:-1u;border-radius:50% 46% 52% 48%;background:var(--red);box-shadow:0 0 0 1.2u rgba(245,236,218,.9);pointer-events:none}
 
@@ -51,7 +54,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .veil{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(15,12,9,.35),rgba(10,8,6,.78));animation:fade .18s}
 .pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);animation:popin .22s cubic-bezier(.2,.9,.3,1.12)}
 .pop .hd{display:flex;align-items:center;justify-content:center;position:relative;height:30u;font-family:var(--ft);font-size:19t}
-.pop .x{position:absolute;right:-6u;top:-7u;width:40u;height:40u;display:grid;place-items:center;font-size:18u;color:var(--ink)}
+.pop .x{position:absolute;right:-9u;top:-10u;width:46u;height:46u;z-index:2;display:grid;place-items:center;font-size:18u;color:var(--ink)}
 .dk .x{color:#eee3cd}
 @keyframes fade{from{opacity:0}}
 @keyframes popin{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}}
@@ -66,12 +69,12 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 #stage{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}#stage[data-rot="90"]{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px)}
 #menu>.full{left:var(--sl);right:var(--sr);box-shadow:0 0 0 90px #e9dfca}#menu>.full.dk{box-shadow:0 0 0 90px #171411}
 .top{position:absolute;left:0;right:0;top:0;height:42u;display:flex;align-items:center;gap:8u;padding:0 10u 0 4u;z-index:5}
-.top .back{width:52u;height:42u;display:grid;place-items:center;font-size:24u}
+.top .back{width:54u;height:44u;align-self:flex-start;display:grid;place-items:center;font-size:24u}
 .top h1{font:400 22t/1 var(--ft);letter-spacing:.02em}
 .top .sub{font:400 11.5t/1.2 var(--fb);color:var(--mut);margin-left:2u}
-.dk .top .sub{color:#a99d89}
+.dk .top .sub{color:#d3c6aa;text-shadow:0 0 3u #0d0a08}
 .top .sp{flex:1}
-.top .homeb{width:40u;height:40u;display:grid;place-items:center;font-size:22u}
+.top .homeb{width:46u;height:44u;align-self:flex-start;display:grid;place-items:center;font-size:22u}
 .res{display:inline-flex;align-items:center;gap:5u;height:22u;padding:0 11u 0 6u;color:#f3ead6;position:relative;isolation:isolate;font-size:12t}
 .res::before{content:'';position:absolute;inset:-2u -3u;z-index:-1;background:#1c1814;opacity:.86;-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat}
 .res .ic{font-size:15u}

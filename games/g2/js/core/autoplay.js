@@ -2,20 +2,21 @@
 //  set(true, {err, react, idle, duck, support})
 //    err   겨눔의 흐트러짐: 100m 에서 몇 m 벗어나는가(표준 편차). 잘하는 손 .10, 서툰 손 .45
 //    react 표적을 찾고 겨누기까지 더 걸리는 시간(초). 잘하는 손 .35, 서툰 손 1.3
+//    cue   화면의 안내만 보고 쏜다: 붉은 네모 쪽으로 천천히(slow) 끌어가 '지금 쏘기'가 cue 초 동안 떠 있으면 쏜다. 처음 하는 사람(first)의 손
 //    idle  아무것도 하지 않는다(가만히 있으면 지는지 본다)
 import * as THREE from 'three';
-import {clamp, wrapAngle, damp, rng, fbm1} from './util.js';
+import {clamp, wrapAngle, damp, rng, fbm1, DEG} from './util.js';
 import {solveAim} from './ballistics.js';
 
 const _p = new THREE.Vector3(), PARTS = ['chest', 'head', 'belly', 'leg_l', 'leg_r', 'arm_l', 'arm_r'];
-export const HAND = {good: {err: .1, react: .35}, poor: {err: .45, react: 1.3, support: false}, idle: {idle: true}};
+export const HAND = {good: {err: .1, react: .35}, poor: {err: .45, react: 1.3, support: false}, first: {err: .4, react: 1.5, support: false, cue: .3, slow: 3}, idle: {idle: true}};
 
 export class AutoPlayer {
   constructor(M) { this.M = M; this.on = false; this.t = 0; this.wait = .4; this.target = null; this.hold = 0; this.off = [0, 0]; this.skip = {}; this.o = {}; this.R = rng(M.seed * 31 + 5) }
   set(b, o) { this.on = !!b; this.o = {err: .06, react: .3, duck: true, support: true, ...(typeof o === 'string' ? HAND[o] : o)} }
 
   // ---------- 누구를 쏠까 ----------
-  velOf(o) { const s = o.speed || 0; return [-Math.sin(o.yaw) * s, 0, -Math.cos(o.yaw) * s] }
+  velOf(o) { const b = o.seat?.v || o, s = b.speed || 0; return [-Math.sin(b.yaw) * s, 0, -Math.cos(b.yaw) * s] }
   reachable(a) { const M = this.M; return a[0] > M.yr[0] && a[0] < M.yr[1] && a[1] > M.pr[0] && a[1] < M.pr[1] }
   pick() {
     const M = this.M, P = M.player, w = M.w, tube = w.kind === 'tube' || w.kind === 'naval';
@@ -51,7 +52,7 @@ export class AutoPlayer {
         if (g.of - g.n <= soon) break;
         const c = d.center, a = M.angleTo(c.x, c.y, c.z);
         if (!this.reachable(a) || (this.skip[d.id] || 0) > M.t || M.friendNear(c.toArray(), 14)) continue;
-        const o = d.aim ||= {id: d.id, thing: true, safe: false, pos: c, speed: 0, yaw: 0, visible: true, get alive() { return !d.dead && d.fuse == null }, point: v => v.copy(c)};
+        const o = M.thingOf(d);
         return {a: o, o};
       }
     }
@@ -100,7 +101,7 @@ export class AutoPlayer {
     if (M.def.noFire) return this.watch(dt);
     if (this.wait > 0) { this.wait -= dt; if (!M.wantAim) M.mountedFire(false); return }
     if (o.duck && P.health < 38 && !P.wantDuck) { M.duck(true); this.wait = 2.2; return }
-    if (P.wantDuck) { if (P.health > 70 || (M.fightT > (M.def.time || 999) - 25 && P.health > 45)) M.duck(false); else { this.wait = .4; return } }
+    if (P.wantDuck) { if (P.health > 70 || (M.fightT > (M.timeCap || 999) - 25 && P.health > 45)) M.duck(false); else { this.wait = .4; return } }
     if (o.support) for (const [i, s] of M.supports.entries()) if (s.left > 0 && s.cd <= 0 && this.t > (this.nextSup || 9) && this.trySupport(i, s)) return;
     if (w.kind === 'glass') return this.spot(dt);
     if (this.t > (this.repick || 0) || !this.target || !this.valid(this.target)) this.newTarget();
@@ -117,17 +118,26 @@ export class AutoPlayer {
     const M = this.M, P = M.player, w = M.w, s = M.scope, p = this.aimPointOf(T), dist = p.distanceTo(P.pos), auto = w.kind === 'auto', e = this.o.err / 100;
     const S = solveAim(M.ammo, [P.pos.x, P.pos.y - .045, P.pos.z], p.toArray(), this.velOf(T.o), {atm: M.atm, wind: (q, t) => M.windAt(q, M.t), iter: 7});
     if (!S?.ok) { this.target = null; this.skip[T.o.id] = M.t + 3; return }
-    const d = S.dir, k = 1 - Math.exp(-dt * (s.k > .6 ? 9 : 6)), ox = s.k > .4 ? s.offYaw : 0, oy = s.k > .4 ? s.offPitch : 0;
+    const cue = this.o.cue && !auto && M.aimHelp() && s.k > .8 && M.state.scope.aim?.help, d = S.dir, k = 1 - Math.exp(-dt * (this.o.slow || (s.k > .6 ? 9 : 6))), ox = s.k > .4 ? s.offYaw : 0, oy = s.k > .4 ? s.offPitch : 0;
     const wob = auto ? [fbm1(this.t * .9, 3) * e * 2.4, fbm1(this.t * .8, 8) * e * 2.4] : this.off;
     const yaw = Math.atan2(-d[0], -d[2]) + wob[0], pitch = Math.asin(clamp(d[1], -1, 1)) - (auto ? 0 : M.zeroA) + wob[1];
     P.wy = clamp(P.wy + wrapAngle(yaw - ox - P.wy) * k, M.yr[0], M.yr[1]); P.wp = clamp(P.wp + (pitch - oy - P.wp) * k, M.pr[0], M.pr[1]);
     const miss = Math.hypot(wrapAngle(yaw - ox - P.yaw), pitch - oy - P.pitch);
     if (auto) return M.mountedFire(miss < Math.max(.02, 2.6 / dist) && P.heat < .92);
     if (miss < .09 && !M.wantAim && P.cycle <= 0 && P.reload <= 0 && P.mag > 0) M.aimStart();
-    if (!s.ready || !M.wantAim || miss > (T.v ? 1 : .16) / Math.max(20, dist)) { this.hold = 0; return }
-    if ((this.hold += dt) < .1) return;
-    this.hold = 0;
     const id = T.o.id, giveUp = t => { this.skip[id] = M.t + t; this.target = null; M.aimCancel() };
+    const A = cue && M.state.scope.aim; if (A?.box) {                                                       // 화면의 네모를 보고 그리로 끈다
+      const g = M.gfx, q = 2 * Math.tan(g._fov * DEG / 2) / g.cssH; P.wy = clamp(P.yaw - ((A.box.x - g.cssW / 2) * q + wob[0]) * k * 4, M.yr[0], M.yr[1]); P.wp = clamp(P.pitch - ((A.box.y - g.cssH * (g._pp ?? .46)) * q - wob[1]) * k * 4, M.pr[0], M.pr[1]);
+    }
+    if (cue) {                                                                                            // 네모를 보며 조금씩 고쳐 맞춘다
+      const c = Math.exp(-dt * 1.3); this.off[0] *= c; this.off[1] *= c; this.repick = Math.max(this.repick, this.t + .5);
+      this.hold = M.state.scope.aim?.hot ? this.hold + dt : 0; this.look = (this.look || 0) + dt;
+      if (this.hold < this.o.cue) { if (this.look > 7) { this.look = 0; giveUp(4) } return } this.look = 0;
+    } else {
+      if (!s.ready || !M.wantAim || miss > (T.v ? 1 : .16) / Math.max(20, dist)) { this.hold = 0; return }
+      if ((this.hold += dt) < .1) return;
+    }
+    this.hold = 0;
     if (!T.v && T.a.visible === false) return giveUp(3);
     if (M.blockedBy()) { this.wait = .8; return giveUp(2.5) }
     M.aimRelease(); this.last = T.o; this.wait = .35 + this.o.react * .5; this.target = null; this.off = [this.R.norm() * e, this.R.norm() * e];

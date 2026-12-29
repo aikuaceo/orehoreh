@@ -16,7 +16,7 @@ import {initMovers, stepMovers} from './movers.js';
 import {Rng} from './rng.js';
 import {clamp, TAU} from './geo.js';
 import {HULL} from './propdefs.js';
-import {TYPES, defaultArmy, PACE, STANCE, STAND, TIMED} from '../data/units.js';
+import {TYPES, defaultArmy, PACE, STANCE, STAND, TIMED, AUTO} from '../data/units.js';
 import {SKILLS, skillCd} from '../data/skills.js';
 import {botStep} from './bot.js';
 
@@ -130,7 +130,7 @@ export class World {
   fallBack() { for (const g of this.groups) if (g.side === 0 && !g.ally && g.kind !== 'convoy' && g.n && g.sx !== undefined) { this.setMode([g], 'defend', true); this.moveTo(g.sx, g.sy, [g]); } }
   // 제때 누르기: 손으로 누른 때만, 신호 하나에 한 번. 화면에는 cue {id:'timed'} 로 알린다
   timely(g, mode) {
-    const id = mode === 'defend' ? 'rush' : 'spent'; if (g.cueId !== id || this.t - g.cueAt > TIMED[id] || g.n < 4 || g.ally) return; g.cueId = ''; g.good = mode === 'defend' ? 1 : 2; g.goodT = this.t + TIMED.last; this.stat.timed++; const u = g.units.find(u => u.live && u.leader >= 0 && u.st === S.FREE) || g.units.find(u => u.live && !u.veh && u.st === S.FREE);
+    const id = mode === 'defend' ? 'rush' : 'spent'; if (g.cueId !== id || this.t - g.cueAt > TIMED[id] || g.n < 4 || g.ally) return; g.cueId = ''; g.good = mode === 'defend' ? 1 : 2; g.goodT = this.t + TIMED.last; this.stat.timed++; for (const L of this.leaders) if (L.skill && L.skill.cd > 0) L.skill.cd = Math.max(0, L.skill.cd - (L.u.g === g ? TIMED.own : TIMED.all)); const u = g.units.find(u => u.live && u.leader >= 0 && u.st === S.FREE) || g.units.find(u => u.live && !u.veh && u.st === S.FREE);
     if (u) { u.sayT = 0; this.sayGap = 0; this.say(u, mode === 'defend' ? 'defend' : 'charge', 1, mode === 'defend' ? ['제때 섰다! 버텨!', '왔다! 붙어 서!', '좋다, 막아 낸다!'][this.stat.timed % 3] : ['지금이다! 한 걸음에!', '숨 돌릴 틈을 주지 마!', '밀어붙여! 지금!'][this.stat.timed % 3]); } this.emit('ring', g.cx, g.cy, 0, 120, .9, .5, u || g.units[0], mode === 'defend' ? 'rally' : 'charge'); if (mode === 'attack') nudge(this, g); this.out('cue', {id: 'timed', mode, gid: g.id});
   }
   setMode(gs, mode, quiet) {
@@ -192,7 +192,7 @@ export class World {
     if (this.tick % 15 === 0) this.camAim();
   }
   auto() {
-    if (this.tick % 15 === 0 && this.autoSkill) { for (let i = 0; i < this.leaders.length; i++) if (this.leaders[i].skill?.auto && wantCast(this, i)) { castLeader(this, i, null); break; } for (let k = 0; k < 6; k++) { const u = this.live[0][this.rng.int(Math.max(1, this.liveN[0]))]; if (u && u.skill && u.skCd <= 0 && !u.ally && u.g && u.g.thd < 330 && u.leader < 0 && !(u.skill === 'rush' && u.g.mode === 'defend')) castSoldier(this, u); } }
+    if (this.tick % 15 === 0 && this.autoSkill) { for (let i = 0; i < this.leaders.length; i++) { const K = this.leaders[i].skill; if (!K) continue; K.rdy = K.cd > 0 ? 0 : (K.rdy || 0) + .5; if (K.auto && K.rdy > AUTO.skill && wantCast(this, i)) { castLeader(this, i, null); break; } } for (let k = 0; k < 6; k++) { const u = this.live[0][this.rng.int(Math.max(1, this.liveN[0]))]; if (u && u.skill && u.skCd <= 0 && !u.ally && u.g && u.g.thd < 330 && u.leader < 0 && !(u.skill === 'rush' && u.g.mode === 'defend')) castSoldier(this, u); } }
     for (const L of this.leaders) if (L.skill && L.skill.cd > 0) L.skill.cd = Math.max(0, L.skill.cd - DT * (L.u.ammoT > 0 ? 1.4 : 1)); if (this.autoMove && this.tick % 12 === 0) botStep(this);
   }
   finish(win) { finish(this, win); }

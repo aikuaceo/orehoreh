@@ -3,18 +3,18 @@ import { Pool, ROW, gridGeo } from './core.js';
 // 결(style): 0 먹붓, 1 불, 2 얼음, 3 번개, 4 바람, 5 달(초승 베기)
 export const STYLE = { ink: 0, fire: 1, ice: 2, thunder: 3, wind: 4, moon: 5 };
 const VS = /* glsl */`
-attribute vec4 a0,a1,a2,a3,a4; varying vec2 vUv; flat varying vec4 vP,vQ; varying vec3 vR;
+attribute vec4 a0,a1,a2,a3,a4; varying vec2 vUv; flat varying vec4 vP,vQ; varying vec3 vR; varying float vN;
 void main(){
   float age=uTime-a0.w,life=a2.z,s=age/life; if(s<0.||s>=1.){ HIDE; }
   float u=position.x,v=position.y,arc=a1.w,R=a2.x*mix(1.,a4.y,1.-pow(1.-s,2.)),ang=(u-.5)*arc; float prof=pow(max(sin(3.14159*pow(u,1.12)),0.),.62);
   float r=mix(R*(1.-a2.y*prof),R,v); vec3 p=vec3(sin(ang)*r,0.,cos(ang)*r); float wd=R*a2.y*prof; p.y+=(v-.4)*a4.w*wd;                       // 바깥 날을 들어 올려(원뿔 모양) 뒤에서 내려다보는 카메라에도 넓게 보인다
  
   p.xy=rot2(a1.y)*p.xy; p.yz=rot2(a1.z)*p.yz; float c=cos(a1.x),q=sin(a1.x); p=vec3(p.x*c+p.z*q,p.y,-p.x*q+p.z*c);
-  p+=a0.xyz+vec3(q,0.,c)*a4.x*age; vUv=vec2(u,v); vP=vec4(age,life,a2.w,a3.w); vQ=vec4(a3.x,a3.y,a3.z,abs(arc)*R); vR=vec3(a4.z,a2.y*R,prof);
+  p+=a0.xyz+vec3(q,0.,c)*a4.x*age; vUv=vec2(u,v); vP=vec4(age,life,a2.w,a3.w); vQ=vec4(a3.x,a3.y,a3.z,abs(arc)*R); vR=vec3(a4.z,a2.y*R,prof); vN=smoothstep(3.6,7.2,length(p-cameraPosition));   // 카메라 바로 앞을 지나는 날은 옅어진다(화면을 덮지 않게)
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 const FS = /* glsl */`
-varying vec2 vUv; flat varying vec4 vP,vQ; varying vec3 vR;
+varying vec2 vUv; flat varying vec4 vP,vQ; varying vec3 vR; varying float vN;
 void main(){
   float u=vUv.x,v=vUv.y,age=vP.x,life=vP.y,sweep=vP.z,seed=vP.w,row=vQ.x,br=vQ.y,ink=vQ.z,len=vQ.w,style=vR.x,wid=max(vR.y,.05); float la=age-sweep*(u+(1.-v)*(.42-.22*u)); if(la<0.) discard; float lt=clamp(la/(life-sweep*u),0.,1.);
   // 모양: 바깥은 칼날처럼 선 몸통, 안쪽은 드문드문 끌리는 붓결. 몸통 폭은 양 끝으로 뾰족해지고 시간이 가면 날만 남는다
@@ -37,7 +37,7 @@ void main(){
     float b=max(ln,st(lth*.86,s)*step(y,.62)); float t=st(.5,s*.6+v*.45); c=mix(ramp(.74,row),ramp(.18,row),t); a=b*.92; float lk=st(.80,s3)*ink; c=mix(c,vec3(.03,.05,.055),lk*st(.38,y)); }
   // 날: 가늘고 새하얀 선. 마지막까지 남아 끊어진다
   float brk=smoothstep(.42,1.,lt),ew=(.048*(1.-lt)+.010)*tp+.004,edge=st(y,ew)*st(brk*1.05-.05,nz(vec2(u*1.7+seed,.31+seed)).r*.75+s*.30); c=mix(c,ramp(style<1.5&&style>.5?.06:.02,row),edge*step(.02,tp)); a=max(a,edge*step(.02,tp)); if(style>4.5||style<.5) a=max(a,white*step(.02,tp)*st(brk*1.05-.05,nz(vec2(u*1.7+seed,.31+seed)).r*.75+s*.30));
-  put(c*br*uBright,a,sol);
+  put(c*br*uBright,a*vN,sol);
 }`;
 // ── 칼 자취: 뿌리·끝 두 점을 촘촘히 이어 붙인 띠. 모든 자취가 한 도형을 나눠 쓴다 ──
 const TV = /* glsl */`

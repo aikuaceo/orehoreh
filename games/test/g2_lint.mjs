@@ -17,7 +17,7 @@ const AI = {enemy: W('guard patrol column cross assault work talk gunner'), ally
 const F = {
   mission: W('id battle name kind seed env weapon weaponFree time timeWins temp alt wind zero ammo ambient music musicFull ground grade player nest see noFire noFail bulletcam enemyAcc allyAcc foeAcc allyKills enemyFocus smoke morale safePlayer grenades nestHits breachLeave diff stars autoEnd obs shipDmg auto paths cast cars ranges intro introTime groups vehicles allies civilians script objectives supports brief ending ride card result sway'),
   group: W('id type n path from gap cols colGap off jitter seg at spread yaw face spot spotFrom anchor ai gun weapon special delay when alarmed speed v lookAt workTo low clip label count skill untouchable marked stay wound side hp nation carry quiet look rise'),
-  vehicle: W('id type path from s off speed stopAt at pos y yaw side crew troops crewType troopType cargo hp special label count countCrew when delay gun reload hot leave group untouchable follow gap people marked nation crewGroup mg'),
+  vehicle: W('id type path from s off speed stopAt at pos y yaw side crew troops crewType troopType cargo hp special label count countCrew when delay gun reload hot leave group untouchable follow gap people marked nation crewGroup mg wreck'),
   objective: W('id type text of main hidden group ids flag total max min failText kind'), support: W('id left cd level name say who'),
   when: W('t kills shots missed obj dead arrive n alarm flag left lost health near after any all not got blast look'),
 };
