@@ -86,8 +86,9 @@ export class Vehicles {
         v.pos.y = (v.def.y ?? M.waterAt(v.pos.x, v.pos.z) ?? 0) + Math.sin(t * .8) * .25 - (v.sink || 0);
       }
     } else {
-      const [w, , l] = v.size, c = Math.cos(v.yaw), s = Math.sin(v.yaw), py = v.path && v.def.y == null ? v.path.at(v.s)[4] : null;
-      const H = (x, z) => py ?? M.env.heightAt(v.pos.x + c * x + s * z, v.pos.z - s * x + c * z), f = H(0, -l * .36), b = H(0, l * .36), L = H(-w * .4, 0), R = H(w * .4, 0), y = v.def.y ?? (f + b + L + R) / 4;
+      const [w, , l] = v.size, c = Math.cos(v.yaw), s = Math.sin(v.yaw), deck = ds => v.path && v.def.y == null ? v.path.at(v.s + ds)[4] : null;
+      // 바퀴마다 제 자리의 높이: 다리 위(길에 높이가 있는 곳)면 다리 바닥, 아니면 땅. 다리에 막 올라설 때 앞바퀴가 골짜기 바닥으로 꺼지지 않는다
+      const H = (x, z) => deck(-z) ?? M.env.heightAt(v.pos.x + c * x + s * z, v.pos.z - s * x + c * z), f = H(0, -l * .36), b = H(0, l * .36), L = H(-w * .4, 0), R = H(w * .4, 0), y = v.def.y ?? (f + b + L + R) / 4;
       v.pos.y = dt ? damp(v.pos.y, y, 14, dt) : y; v.pitch.to = Math.atan2(f - b, l * .72); v.roll.to = Math.atan2(R - L, w * .8);
       if (!dt) { v.pitch.set(v.pitch.to); v.roll.set(v.roll.to) }
     }
@@ -347,15 +348,15 @@ export class Vehicles {
   destroy(v, why = 'hit') {
     if (v.dead) return;
     const M = this.M, R = M.R, load = v.def.cargo || '', fuel = /fuel/.test(v.type) || /fuel|ammo/.test(load), size = v.ship ? 2.4 : v.tank ? 1.5 : fuel ? 2.3 : 1.35;
-    v.dead = true; v.t = 0; v.snd?.stop(.3); v.kin?.remove(); v.kin = null;
+    v.dead = true; v.t = 0; v.snd?.stop(.3); v.kin?.remove(); v.kin = null; let crew = 0;
     for (const a of v.crew) {
       if (!a.alive || !a.seat) continue;
       if (v.side !== 'enemy') { a.leaveSeat(); a.ai = 'hold'; continue }          // 우리 운전병은 뛰어내린다
-      a.seat = null; a.pos.copy(v.pos).add(_v.set((R() - .5) * 3, 1.4, (R() - .5) * 3)); a.c.group.position.copy(a.pos);
+      crew++; a.seat = null; a.pos.copy(v.pos).add(_v.set((R() - .5) * 3, 1.4, (R() - .5) * 3)); a.c.group.position.copy(a.pos);
       M.kill(a, {part: 'chest', point: a.pos.toArray(), dir: [R() - .5, 1, R() - .5], why: 'blast', force: 90});
     }
     M.onVehicle(v, 'destroy', why);
-    M.explode([v.pos.x, v.pos.y + 1, v.pos.z], {size, kind: fuel ? (load === 'ammo' ? 'ammo' : 'fuel') : 'he', by: v.side !== 'enemy' ? 'enemy' : !v.by || v.by === 'player' ? 'player' : v.by === 'ally' ? 'ally' : 'none', src: v});
+    M.explode([v.pos.x, v.pos.y + 1, v.pos.z], {size, kind: fuel ? (load === 'ammo' ? 'ammo' : 'fuel') : 'he', by: v.side !== 'enemy' ? 'enemy' : !v.by || v.by === 'player' ? 'player' : v.by === 'ally' ? 'ally' : 'none', src: v, more: crew});
     if (v.ship) { v.sinkT = 0; M.fx.fire([v.pos.x, v.pos.y + v.size[1] * .4, v.pos.z], {size: 4, life: 60}); return }
     const parts = v.m.wreck?.() || [];
     v.group.updateMatrixWorld(true);

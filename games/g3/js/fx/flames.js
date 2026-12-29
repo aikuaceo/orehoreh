@@ -23,7 +23,7 @@ void main(){
   float u=vP.x,k=vP.w,seed=vQ.x; vec2 q=vUv; float f=vQ.w*vQ.y*24.+seed*32.; float h;
   if(k<.5) h=flip(uFlame,q,f,1.,0.).r; else { q.x+=seed; h=flip(uFlame,q,f,1.,1.).g; float e=smoothstep(0.,.05,vQ.z)*smoothstep(1.,.95,vQ.z); if(k>1.5) h*=e; }
   float n=nz(vec2(q.x*.35+seed,q.y*.3-vQ.w*.3)).r; float die=smoothstep(.50,1.,u); h=h*(1.+.10*n)-die*(.18+.95*q.y)*(.45+.6*n)-smoothstep(.09,0.,u)*.25; // 끝날 때는 구멍이 나며 사그라든다
-  cut(mix(fireTone(h,vP.y),ramp(.72,vP.y),die*.35)*vP.z*uBright,st(.115,h));
+  float lo=step(vP.z,.6); /* 밝기 .6 아래로 부르면 흰 속불 없이 제 빛깔로만 탄다(큰 기술의 번쩍임 안전) */ cut(mix(fireTone(mix(h,min(h,.57),lo),vP.y),ramp(.72,vP.y),die*.35)*mix(vP.z,vP.z*1.9,lo)*uBright,st(.115,h));
 }`;
 export function createFlames(core) {
   const T = core.THREE, P = new Pool(core, { geo: gridGeo(T, 32, 2), mat: core.cutout(VS, FS), max: core.low ? 70 : 140, vecs: 4, order: 1, name: 'flame' });

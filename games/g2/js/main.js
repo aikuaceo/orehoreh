@@ -1,3 +1,4 @@
+import {pace} from '../shared/pace.js';   // 맨 앞: 모든 그리기 고리에 1초 60장 상한과 열 조절이 걸린다
 // 저격수 — 시작점. 화면을 바꾸고, 소리·저장·시험용 고리(window.__game)를 맡는다.
 import {createStage} from '../shared/orient.js';
 import {audio} from '../shared/audio.js';
@@ -7,7 +8,7 @@ import {loadWar} from './ui/war.js';
 import {loadArt} from './ui/photo.js';
 import {ahead, hush} from './ui/ahead.js';
 
-const Q=new URLSearchParams(location.search), stage=createStage($('#stage'),{mode:'portrait'}), ui=$('#ui'), over=$('#over'), canvas=$('#gl'); stage.onResize(s=>s.el.style.setProperty('--sh',(s.h/s.u).toFixed(1)));   // --sh = 화면 높이(--u 로 몇 칸). 낮은 화면에서 사진을 줄이는 데 쓴다
+const Q=new URLSearchParams(location.search), stage=createStage($('#stage'),{mode:'portrait',wide:1.4}), ui=$('#ui'), over=$('#over'), canvas=$('#gl'); stage.onResize(s=>{ const H=s.h/s.u; s.el.style.setProperty('--sh',H.toFixed(1)); s.el.classList.toggle('low',H<720); s.el.classList.toggle('flat',H<640); s.el.classList.toggle('wide',s.wide); s.el.style.setProperty('--sw',(s.w/s.u).toFixed(1)) });   // --sh, --sw = 화면 높이와 너비(--u 로 몇 칸). low = 360x640 같은 낮은 화면, flat = 태블릿·가로로 든 전화기(590 안팎), wide = 접는 전화기의 안쪽(너비 650~800, 높이 722)
 const SCREENS={ title:()=>import('./ui/title.js'), map:()=>import('./ui/map.js'), brief:()=>import('./ui/brief.js'), mission:()=>import('./ui/play.js'), result:()=>import('./ui/result.js'), armory:()=>import('./ui/armory.js'), town:()=>import('./ui/townscreen.js'), archive:()=>import('./ui/archive.js'), settings:()=>import('./ui/settings.js') };
 const MUSIC={ title:'title', map:'map', brief:'briefing', armory:'briefing', town:'village', settings:null, archive:'memorial', result:null, mission:null };
 // 첫 임무를 치르기 전에는 첫 화면의 노래를 지도와 브리핑까지 잇는다(처음 받는 양이 노래 두 곡만큼 준다)
@@ -34,7 +35,7 @@ function back(){ if(ctx.screen?.back?.()) return; const p=history.pop(); audio.s
 let last=performance.now(), manual=false; function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.1,(t-last)/1000); last=t; if(!manual&&!document.hidden) ctx.screen?.update?.(dt) } requestAnimationFrame(frame);
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&ctx.name!=='mission'){ if(over.lastElementChild?.classList.contains('sheet-back')) return; back() } });
 addEventListener('pointerdown',()=>audio.init(),{capture:true}); for(const n of ['gesturestart','dblclick']) addEventListener(n,e=>e.preventDefault(),{passive:false}); document.addEventListener('contextmenu',e=>e.preventDefault());
-const applySettings=()=>{ $('#stage').style.setProperty('--ts',profile.settings.textSize||1) }; onProfile(applySettings); applySettings();
+const applySettings=()=>{ $('#stage').style.setProperty('--ts',profile.settings.textSize||1); pace.saver((profile.settings.fps||60)<=30) }; onProfile(applySettings); applySettings();
 
 // 시험용 고리
 const g=window.__game={ ready:false, get state(){ const s=ctx.screen; return {screen:ctx.name, params:ctx.params, profile:JSON.parse(JSON.stringify(profile)), session:{...session}, ...(s?.state?.()||{})} },

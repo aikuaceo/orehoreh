@@ -1,7 +1,7 @@
 // 맞음과 폭발: 탄이 사람·탈것·물건에 닿았을 때, 포탄이 터졌을 때, 적이 쏠 때, 참매가 다쳤을 때. Mission.prototype 에 더해진다.
 // 피는 그리지 않는다. 옷에서 먼지가 일고, 투구가 벗겨지고, 관절이 있는 몸이 쓰러졌다가 4초 뒤 옅어진다.
 import * as THREE from 'three';
-import {clamp, wrapAngle} from './util.js';
+import {clamp, smooth, wrapAngle} from './util.js';
 import {L} from './physics.js';
 import {GUN} from './ai.js';
 import {audio} from '../../shared/audio.js';
@@ -218,10 +218,14 @@ export const Combat = {
     });
   },
   // 우리 편과 피란민이 위험에 닿았다. 민간인은 다치는 장면을 보여 주지 않는다: 웅크리고 멈춘다.
+  // 꼭 이루어야 하는 목표(데려오기, 지키기)에 적힌 무리인가
+  goalFolk(g) { return this.script.obj.some(o => o.main && !o.done && (o.type === 'reach' || o.type === 'protect') && [].concat(o.o.group || []).includes(g)) },
   hurtActor(o, h) {
     if (o.def.untouchable || !o.alive) return;
     o.hp -= h.dmg || .34;
-    const gone = () => { if (o.lostC) return false; o.lostC = true; this.lost[o.gid] = (this.lost[o.gid] || 0) + 1; this.emit('lost', {group: o.gid, n: this.lost[o.gid]}); return true };
+    // 한숨에 여럿을 잃지 않는다: 지켜야 할 한 사람이 쓰러지면 몇 초 동안 다음 사람은 엎드려 버틴다. 어디서 쏘는지 찾아 막을 틈이다. 오래 손을 놓으면(lull) 봐주지 않는다
+    if (o.hp <= 0 && !o.lostC && (this.lull || 0) < 22 && this.t - (this.lostT ?? -99) < (this.diff.room || 0) * (1 + .4 * this.ease) && this.goalFolk(o.gid)) { o.hp = .1; o.halt = Math.max(o.halt || 0, 1.8); return }
+    const gone = () => { if (o.lostC) return false; o.lostC = true; this.lostT = this.t; this.lost[o.gid] = (this.lost[o.gid] || 0) + 1; this.emit('lost', {group: o.gid, n: this.lost[o.gid]}); return true };
     if (o.side === 'civ') { o.halt = 2.5; o.panic = 1; this.scare(o); if (o.hp <= 0) gone(); return }
     if (o.hp > 0) { o.halt = 1.2; return }
     if (o.def.wound !== false && gone()) this.kill(o, {...h, own: 'enemy'});
@@ -317,7 +321,7 @@ export const Combat = {
     if (s.length) this.radio('노을 하사', s.join(', ') + '.', s.map(x => x.split('. ').pop()));
     void r;
   },
-  explode(p, {size = 1, kind = 'he', by = 'none', src = null, noVeh = null, quiet = false} = {}) {
+  explode(p, {size = 1, kind = 'he', by = 'none', src = null, noVeh = null, quiet = false, more = 0} = {}) {
     const pl = this.player.pos, d0 = Math.hypot(p[0] - pl.x, p[1] - pl.y, p[2] - pl.z), R = this.R;
     if (!quiet) this.fx.explosion(p, {size, kind});
     if (by === 'player') { (this.blasts ||= []).push([p[0], p[2]]); if (this.blasts.length > 40) this.blasts.shift() }        // 조건 blast 가 읽는다
@@ -356,10 +360,7 @@ export const Combat = {
         a.rag?.blast(p, reach * 1.4, 5.5 * size);
       });
     }
-    if (kills && by === 'player') {
-      this.tally.chain = Math.max(this.tally.chain, kills);
-      this.after(.12, () => this.emit('hit', {part: 'blast', dist: Math.round(d0), time: 0, chain: kills, special: false, kind: 'blast', text: kills > 1 ? '한 번에 ' + kills + '명 제압' : '폭발에 휩쓸렸습니다 ' + Math.round(d0) + 'm'}));
-    }
+    if (by === 'player') this.boomed(kills + more, d0);                     // core/chain.js: 한 발에서 이어진 폭발을 모아 센다
     for (const v of this.vehicles.list) {
       if (v === src || v === noVeh || v.dead || v.gone || (by === 'ally' && v.special)) continue;
       const d = Math.hypot(v.pos.x - p[0], v.pos.z - p[2]), rr = reach * 1.05 + v.size[2] * .3, k = 1 - d / rr;
@@ -381,14 +382,10 @@ export const Combat = {
   },
   // 참매가 직접 풀어야 하는 표적인가: 특별한 적, 특별한 포를 다루는 무리
   mineOnly(a) { return !!a.special || this.vehicles.list.some(v => v.special && v.def.crewGroup && v.def.crewGroup === a.gid) },
-  hitDestructible(d, {energy = 3000, point} = {}) {
+  hitDestructible(d, {energy = 3000} = {}) {
     if (d.dead) return;
     d.hp -= energy / 3000 * 40; d.by = 'player';
-    if (d.explosive && d.kind === 'barrel') {
-      d.shots = (d.shots || 0) + 1;
-      if (d.shots >= 2 || this.R() < .35) d.fuse = .02;
-      else { d.fuse = d.fuse ?? (1.6 + this.R() * 1.2); d.fire ||= this.fx.fire(point, {size: .6, life: 6}) }
-    } else if (d.explosive) d.fuse = .05;
+    if (d.explosive) d.fuse = Math.min(d.fuse ?? 9, .05);                  // 겨누어 쏜 한 발은 곧바로 터진다. 누른 손가락과 폭발 사이가 비면 누가 한 일인지 흐려진다
     else if (d.hp <= 0) d.fuse = .01;
   },
   breakDestr(d) {
@@ -508,7 +505,9 @@ export const Combat = {
   // 병사끼리의 사격: 맞을 확률은 낮게 두어 참매의 한 발이 결과를 가르게 한다
   shotAt(a, g, tgt, {f, T, D, dir, trace}) {
     const R = this.R, ally = a.side === 'ally', veh = !!tgt.size;
-    const p = clamp(g.acc * (100 / Math.max(40, D)) * (tgt.speed > 2 ? .45 : 1) * (veh ? 2.5 : tgt.low ? .6 : 1) * (ally ? (this.def.allyAcc ?? .35) : (this.def.foeAcc ?? .5) * this.easing.foe));
+    // 참매가 오래 손을 놓으면(20초 넘게 쏘지도 부르지도 않음) 눌러 주는 총이 없으니 적의 조준이 차분해진다. 한 발 쏘면 바로 돌아온다. 가만히 있어도 이기는 임무가 없게 한다
+    const calm = 1 + 1.8 * smooth(20, 50, this.lull || 0);
+    const p = clamp(g.acc * (100 / Math.max(40, D)) * (tgt.speed > 2 ? .45 : 1) * (veh ? 2.5 : tgt.low ? .6 : 1) * (ally ? (this.def.allyAcc ?? .35) : (this.def.foeAcc ?? .5) * this.easing.foe * calm));
     const hit = R() < p, e = hit ? .1 : .5 + D * .012, dx = (R() - .5) * e * 2, dy = (R() - .35) * e, dz = (R() - .5) * e * 2;
     dir.set(T.x + dx - f.x, T.y + dy - f.y, T.z + dz - f.z).normalize();
     const dv = [dir.x, dir.y, dir.z], at = [T.x + dx, 0, T.z + dz];

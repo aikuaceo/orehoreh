@@ -147,17 +147,17 @@ export const CHAPTERS_D=[
 
   // ── 41. 1953년 6월 10일~18일, 중대 하나가 겨우 서는 고지. 밤마다 새 중대가 올라오고 아침마다 부상병이 내려간다. 마지막 밤은 돌담과 그리스 중대
   {id:'g3-41',battle:'harry',name:'해리 전초 전투',env:{id:'night_hill',variant:{site:'harry',time:'night',season:'summer'}},length:'boss',seed:41,hold:true,music:'battle_night',flares:{every:9},
-    squads:[{type:'us_rifle',n:7,at:[-8.5,3],dir:PI-.5},{type:'us_rifle',n:7,at:[8.5,3],dir:PI+.5}],
+    squads:[{type:'us_rifle',n:7,at:[-6.4,.8],dir:PI-.5},{type:'us_rifle',n:7,at:[6.4,.8],dir:PI+.5}],
     enter(F){ pound(F,[[-9,-6],[8,-8],[0,-12]],{n:4}) },
     greet:[W('무선','중대 하나가 하룻밤씩 맡습니다. 오늘이 첫째 밤입니다.',{delay:.5})],
     waves:[
       {name:'첫째 밤',at:[0,4],shell:{from:'enemy',every:3,n:2,r:2.8,delay:5},groups:[{type:R,n:28,form:'line',from:'n'},{type:R,n:20,form:'line',from:'nw',delay:1.6},{type:G,n:6,form:'line',from:'ne',delay:3.6}],
         say:[W('무명','좁구려. 두 팔을 벌리면 양쪽 끝이 닿겠소.',{delay:2.8})]},
-      {name:'첫째 아침',at:[0,4],look:{at:[-5.5,3],from:[4.5,3.6,9],h:1.1,dur:3,fov:38},time:5.8,timeLabel:'새 중대가 올라온다',on(F){ turn(F,'dawn',1.4); relieve(F,2) },squads:[{type:'us_rifle',n:7,at:[-9,2],dir:PI-.6},{type:'us_rifle',n:7,at:[9,2],dir:PI+.6}],civ:{n:14,type:'us_rifle',label:'장갑차로 내려간 부상병',path:[[-7,-7],[-5.5,-1],[-5.5,7],[-7,16]],speed:2.2,gap:1.2,fear:3},groups:[],
+      {name:'첫째 아침',at:[0,4],look:{at:[-5.5,3],from:[4.5,3.6,9],h:1.1,dur:3,fov:38},time:5.8,timeLabel:'새 중대가 올라온다',on(F){ turn(F,'dawn',1.4); relieve(F,2) },squads:[{type:'us_rifle',n:7,at:[-7.2,.6],dir:PI-.6},{type:'us_rifle',n:7,at:[6.6,.6],dir:PI+.6}],civ:{n:14,type:'us_rifle',label:'장갑차로 내려간 부상병',path:[[-7,-7],[-5.5,-1],[-5.5,7],[-7,16]],speed:2.2,gap:1.2,fear:3},groups:[],
         say:[W('무선','장갑차가 왔습니다. 다친 분부터 태웁니다.')]},
       {name:'넷째 밤',at:[0,4],shell:{from:'enemy',every:2.6,n:2,r:2.8},on(F){ turn(F,'night',1.6) },groups:[{type:R,n:24,form:'swarm',from:'w',mix:SM},{type:R,n:24,form:'swarm',from:'ne',delay:1.2,mix:SM},{type:G,n:8,form:'line',from:'n',delay:3},{type:R,n:18,form:'column',from:'sw',delay:5,mix:SMO}],
         say:[W('병사','교통호 안까지 들어왔습니다! 총이 너무 깁니다!'),W('무명','팔 닿는 데는 내가 맡겠소.',{delay:3.2})]},
-      {name:'마지막 저녁',at:[0,4],time:7,timeLabel:'그리스 중대가 올라온다',on(F){ turn(F,'dusk',1.4); relieve(F,2); pile(F,[arc(0,4,10.4,PI+.3,PI+1.35),arc(0,4,10.4,PI-.3,PI-1.35)],{high:3,sec:5.8,kind:'stone'}) },squads:[{type:GREEK,n:8,at:[-8.5,3],dir:PI-.5},{type:GREEK,n:8,at:[8.5,3],dir:PI+.5}],join:[{actor:'nikos',nation:'그리스',greet:'야 사스. 여드레째 밤은 그리스 중대가 맡는다.',orig:'Γεια σας.'}],drop:[{at:[0,-1],delay:.4,label:'올려 보낸 탄약'}],groups:[],
+      {name:'마지막 저녁',at:[0,4],time:7,timeLabel:'그리스 중대가 올라온다',on(F){ turn(F,'dusk',1.4); relieve(F,2); pile(F,[arc(0,4,10.4,PI+.3,PI+1.35),arc(0,4,10.4,PI-.3,PI-1.35)],{high:3,sec:5.8,kind:'stone'}) },squads:[{type:GREEK,n:8,at:[-6.4,.8],dir:PI-.5},{type:GREEK,n:8,at:[6.4,.8],dir:PI+.5}],join:[{actor:'nikos',nation:'그리스',greet:'야 사스. 여드레째 밤은 그리스 중대가 맡는다.',orig:'Γεια σας.'}],drop:[{at:[0,-1],delay:.4,label:'올려 보낸 탄약'}],groups:[],
         say:[W('니코스','돌은 다 올라왔나. 담부터 쌓는다.',{delay:4.3})]},
       {name:'여드레째 밤',at:[0,4],time:32,timeLabel:'돌담을 지킨다',shell:{from:'enemy',every:3,n:2,r:2.8,delay:7},on(F){ turn(F,'night',2) },groups:[{type:R,n:28,form:'line',from:'n',loop:8.6},{type:R,n:20,form:'swarm',from:'ne',delay:2.2,loop:9.4},{type:R,n:20,form:'swarm',from:'nw',delay:4.2,loop:9.4},{type:G,n:6,form:'line',from:'n',delay:7,loop:12},{type:BUG,n:1,from:'n',delay:8}],
         say:[W('니코스','염소도 바람도 이 담은 못 넘었다.',{delay:3})]},
@@ -177,7 +177,7 @@ export const CHAPTERS_D=[
         say:[W('무선','군함에서 묻습니다. 어디를 비추면 되느냐고 합니다.'),W('무명','저 비탈이오. 제일 붐비는 곳으로.',{delay:4})]},
       {name:'굵어지는 비',at:[-3,-3],music:'battle_night',shell:{from:'enemy',every:3,n:2,r:2.8},on(F){ turn(F,'night',5,'rain'); F.fx.weather?.('rain',.95); lightning(F,1); lightning(F,8) },groups:[{type:'nk_mg',n:3,form:'line',from:'n',ai:'line',gap:4},{type:'nk_rifle',n:24,form:'swarm',from:'nw',delay:1,mix:NK},{type:'nk_rifle',n:20,form:'swarm',from:'w',delay:3},{type:'nk_line',n:8,form:'line',from:'ne',delay:4.4,ai:'line'}],
         say:[W('바우','비탈이 미끄럽습니다. 어제도 여기까지였습니다.')]},
-      {name:'굴에서 나온 포',at:[2,-6],on(F){ for(const t of [15,26,37]) F.later(t,()=>F.boss&&!F.boss.dead&&naval(F,{n:2,dmg:2.2})) },groups:[{type:'nk_rifle',n:18,form:'column',from:'nw',delay:8,loop:16}],boss:{id:'battery',name:'굴속의 포대',hp:.85,troops:['nk_rifle','nk_grenadier']},
+      {name:'굴에서 나온 포',at:[2,-6],on(F){ for(const t of [15,26,37]) F.later(t,()=>F.boss&&!F.boss.dead&&naval(F,{n:2,dmg:2.2})) },groups:[{type:'nk_rifle',n:18,form:'column',from:'nw',delay:8,loop:16}],boss:{id:'battery',name:'굴속의 포대',hp:.85,dmg:.72,troops:['nk_rifle','nk_grenadier']},
         say:[W('바우','낮에는 굴에 숨고 밤에만 쏘는 포입니다. 지금입니다!',{delay:2.8})]},
       {name:'봉우리 앞',at:[0,-11],look:{at:[-10,-66],from:[3,4.6,-2],h:13,dur:3.2,fov:36},music:'battle_full',time:32,timeLabel:'다시 비탈을 오른다',shell:{from:'enemy',every:3,n:2,r:2.8,delay:6},civ:{n:20,type:'rok_rifle',label:'바닷가로 내려간 부상병',path:[[11,-20],[8,-9],[7.5,2],[9,14]],speed:1.9,gap:1.4,fear:3.4},on(F){ F.fx.weather?.('none',0); turn(F,'dawn',2.2,'clear'); for(const t of [6,19]) F.later(t,()=>naval(F)) },groups:[{type:'nk_rifle',n:28,form:'line',from:'n',loop:8.6,mix:NK},{type:'nk_rifle',n:20,form:'line',from:'nw',delay:2.4,loop:9.4},{type:'nk_rifle',n:18,form:'line',from:'ne',delay:4.6,loop:9.8},{type:'nk_mg',n:2,form:'line',from:'n',delay:6,ai:'line',gap:6},{type:'nk_officer',n:1,from:'n',delay:9,loop:18}],
         say:[W('병사','봉우리가 코앞입니다. 저 너머가 제 고향입니다.')],after:[W('무선','…휴전 소식입니다. 모두 그 자리에 멈추랍니다.')]},
@@ -207,11 +207,11 @@ export const CHAPTERS_D=[
 
   // ── 44. 1953년 7월 15일~16일, 임진강 건너 작은 고지. 오늘 처음 만난 서른다섯 사람이 열아홉 번을 소리 내어 세어 가며 막는다. 앞의 것이 끝나기 전에 다음 것이 온다
   {id:'g3-44',battle:'betty',name:'베티고지 전투',env:{id:'night_hill',variant:{site:'betty',time:'night',season:'summer',weather:'rain'}},length:'normal',seed:44,hold:true,music:'battle_night',weather:{kind:'rain',k:.45},flares:{every:9},
-    squads:[{type:'rok_rifle',n:5,at:[-9,2],dir:PI-.6,pose:'crouch'}],
+    squads:[{type:'rok_rifle',n:5,at:[-6.6,.8],dir:PI-.6,pose:'crouch'}],
     waves:[
       {name:'첫 번째',at:[0,4],left:.5,echo:0,look:{at:[6.4,13],from:[1.2,2.9,3.2],h:1.1,dur:2.4,fov:42},civ:{n:35,type:'rok_rifle',label:'고지에 오른 소대원',path:[[7.6,28],[7,22],[5.5,12],[5.5,4],[8,-3]],speed:3.4,gap:.95,fear:2.2},groups:[{type:R,n:28,form:'line',from:'n',delay:.8},{type:R,n:20,form:'line',from:'nw',delay:2.4},{type:R,n:20,form:'line',from:'ne',delay:4}],
         say:[W('병사','어두워지면 얼굴이 안 보입니다. 목소리로 알아봐 주십시오!',{delay:.4}),W('무명','목소리는 이미 다 외웠소.',{delay:4.6})]},
-      {name:'네 번째',at:[0,4],left:.6,echo:0,shell:{from:'enemy',every:3,n:2,r:2.8,delay:4},squads:[{type:'rok_rifle',n:5,at:[9,2],dir:PI+.6,pose:'crouch'},{type:'rok_rifle',n:5,at:[-5,8],dir:PI-.2,pose:'crouch'}],groups:[{type:R,n:26,form:'swarm',from:'w',mix:SM},{type:R,n:20,form:'swarm',from:'sw',delay:1.4},{type:R,n:18,form:'line',from:'nw',delay:2.8},{type:L,n:7,form:'line',from:'n',delay:3.4,ai:'line'}],
+      {name:'네 번째',at:[0,4],left:.6,echo:0,shell:{from:'enemy',every:3,n:2,r:2.8,delay:4},squads:[{type:'rok_rifle',n:5,at:[6.8,.6],dir:PI+.6,pose:'crouch'},{type:'rok_rifle',n:5,at:[-5,8],dir:PI-.2,pose:'crouch'}],groups:[{type:R,n:26,form:'swarm',from:'w',mix:SM},{type:R,n:20,form:'swarm',from:'sw',delay:1.4},{type:R,n:18,form:'line',from:'nw',delay:2.8},{type:L,n:7,form:'line',from:'n',delay:3.4,ai:'line'}],
         say:[W('병사','네 번째입니다. 제가 세고 있습니다.')]},
       {name:'일곱 번째',at:[0,4],left:.55,echo:0,shell:{from:'enemy',every:2.6,n:2,r:2.8},on(F){ F.fx.weather?.('rain',.9); lightning(F,1.6) },groups:[{type:R,n:30,form:'wedge',from:'nw',mix:SM},{type:G,n:7,form:'line',from:'n',delay:1.4},{type:R,n:22,form:'column',from:'w',delay:2.4},{type:R,n:18,form:'wedge',from:'ne',delay:3.8}],
         say:[W('서윤','참호에 물이 무릎까지 찼어요. 다친 분은 이쪽으로요!')]},

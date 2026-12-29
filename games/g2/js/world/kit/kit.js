@@ -28,9 +28,9 @@ export class Kit {
     const f = this.field, e = eye || [0, 0]; f.waterY = this.waterY; f.slope(); f.cavity(5, .3); f.cavity(18, .22); f.slope(); this.groundLayers = layers.slice();
     const m = await groundMaterial(this.THREE, f, layers, { size: this.low ? 512 : 1024, nsize: 512, aniso: this.low ? 2 : 6, ...o }), wy = this.waterY;
     const T = tol || ((x, z, h, fine) => { const d = Math.hypot(x - e[0], z - e[1]); let t = .025 + .0021 * d; if (d > 230) t += (d - 230) * .008; if (fine) t *= 1 - .75 * fine; else if (wy !== null && Math.abs(h - wy) < .35 && d < 230) t *= .5; return t });
-    const mesh = groundMesh(this.THREE, f, m, T); f._depthTex = m.userData.depth; this.groundM = mesh; this.group.add(mesh); this.stat.groundTris = mesh.geometry.index.count / 3;
-    // 부딪힘용 땅: 싸움터 둘레만, 조금 거칠게
-    const c = f.mesh((x, z) => (Math.abs(x) > 170 || z < -330 || z > 30) ? 60 : .05 + .0018 * Math.hypot(x, z)), g = new this.THREE.BufferGeometry(); g.setAttribute('position', new this.THREE.BufferAttribute(c.position, 3)); g.setIndex(new this.THREE.BufferAttribute(c.index, 1)); this.collision.push({ geometry: g, material: 'dirt', ground: true, materialAt: (x, y, z) => this.matAt(x, z) }); this.stat.colGround = c.index.length / 3; return mesh;
+    this.groundTol = T; const mesh = groundMesh(this.THREE, f, m, T); f._depthTex = m.userData.depth; this.groundM = mesh; this.group.add(mesh); this.stat.groundTris = mesh.geometry.index.count / 3;
+    // 부딪힘용 땅: 싸움터 둘레만. 그려진 땅과 같은 굵기로 나눈다(굵기가 다르면 쓰러진 몸이 먼 비탈의 땅속에 묻힌다)
+    const c = f.mesh((x, z, h, fine) => (Math.abs(x) > 170 || z < -330 || z > 30) ? 60 : T(x, z, h, fine)), g = new this.THREE.BufferGeometry(); g.setAttribute('position', new this.THREE.BufferAttribute(c.position, 3)); g.setIndex(new this.THREE.BufferAttribute(c.index, 1)); this.collision.push({ geometry: g, material: 'dirt', ground: true, materialAt: (x, y, z) => this.matAt(x, z) }); this.stat.colGround = c.index.length / 3; return mesh;
   }
   matAt(x, z) { return MATS[this.groundLayers[this.field.layerAt(x, z)]] || 'dirt' }
   // ---------- 하늘·빛 ----------

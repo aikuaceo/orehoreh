@@ -133,7 +133,7 @@ export function createHud({app, b, battle, info, onPause, onLog}) {
     if (dead) return; const now = performance.now();
     for (const [uid, o] of bubs) { o.t -= dt; if (o.t <= 0) { o.el.remove(); bubs.delete(uid); } else place(uid, o); }
     evac(dt); if (rt > 0) { rt -= dt; if (rt <= 0) { clear(rd); rnow = null; } } if (rt <= 0 && rq.length) { const [w, t] = rnow = rq.shift(); clear(rd).append(h('div.pn-dark', icon('radio', 20), h('div', h('b', w + ' '), t))); rt = (2 + t.length * .06) * (rq.length > 1 ? 1 : Math.min(2, S.speed || 1)); audio.sfx('radio_on', {vol: .5}); }
-    if (aim >= 0) { /* 자리를 고르는 동안 띠와 카드는 비켜서 기다린다 */ } else if (bt > 0) { bt -= dt; if (bt < .25) bcur?.classList.add('bye'); if (bt <= 0) { bcur?.remove(); bcur = null; } } else if (bq.length) nextBanner();
+    if (aim >= 0) { /* 자리를 고르는 동안 띠와 카드는 비켜서 기다린다 */ } else if (bt > 0) { bt -= dt; if (bt < .25) bcur?.classList.add('bye'); if (bt <= 0) { bcur?.remove(); bcur = null; } } else if (bq.length) nextBanner(); root.classList.toggle('bnon', !!bcur && !bcur.thin);
     if (aim >= 0) { if (S.phase !== 'fight' || !S.leaders[aim]?.alive) endAim(); else reAim?.(); }
     if (cue && ((cue.t -= dt) <= 0 || cue.g.mode === cue.m || S.autoMove)) cueOff();
     if (now - last < 90) return; last = now;

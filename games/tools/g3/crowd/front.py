@@ -188,6 +188,8 @@ class Pack:
     b.lay = {piece or group: layer 0..15 (a number, or a function of the points)}: the game draws a piece as if it lay 1.2 cm per layer closer to the camera, so a waistcoat hides the jacket under it in every pose"""
     def __init__(s, b, sh):
         s.b, s.sh = b, sh; s.pc = {}; s.L = []
+        for p in b.a.parts:      # a second shape with the same layout of the picture (rims turned in under the skin)
+            if getattr(p, 'v2', None) is not None: assert p.v2.shape == p.v.shape, p.name; p.v = p.v2; p.n = None; p.v2 = None
         for lod in (0, 1):
             for p in b.a.parts:
                 if p.meta.get('ghost'): continue

@@ -1,5 +1,7 @@
 // 건물·소품 묶음(batch): 움직이지 않는 것은 모두 한 덩어리로 합쳐 한두 번에 그린다. 겉면은 배열 텍스처의 재질 번호로 고른다.
 import { loadArray, loadJSON } from './tex.js';
+// 전화기에서는 결(법선·거칠기) 배열을 작게: 27MB → 11MB. 색 배열은 그대로
+const PHONE = typeof matchMedia === 'function' && !!matchMedia('(pointer:coarse)').matches;
 
 const VPARS = `attribute vec4 aCol; attribute float aLay; varying vec4 vCol; varying vec3 vWp; varying float vLay; varying vec2 vSuv; varying vec3 vWn;`;
 const FPARS = `precision highp sampler2DArray; uniform sampler2DArray sAlb, sNrm; uniform vec4 uL[32]; uniform float uWet, uSnow, uGrime; uniform vec3 uSnowC; uniform float uNear; varying vec4 vCol; varying vec3 vWp; varying float vLay; varying vec2 vSuv; varying vec3 vWn; vec3 sN; float sR, sM, sAO;
@@ -13,7 +15,7 @@ const FMAIN = `{ if(uNear>.002){ float nd=length(vViewPosition); if(nd<4.&&fract
   sN=M; diffuseColor.rgb*=a*mix(1.,sAO,.30); }`;
 
 export async function surfMaterial(THREE, layers, { size = 512, aniso = 4, wet = 0, snow = 0, snowColor = [.58, .63, .70], grime = .8, side, near = { value: 0 } } = {}) {
-  const idx = await loadJSON('surf/index.json'), [alb, nrm] = await Promise.all([loadArray(THREE, layers.map(k => `surf/${k}_a.webp`), size, { srgb: true, aniso }), loadArray(THREE, layers.map(k => `surf/${k}_n.jpg`), size, { aniso: Math.min(aniso, 4), fill: [128, 128, 200] })]);
+  const idx = await loadJSON('surf/index.json'), [alb, nrm] = await Promise.all([loadArray(THREE, layers.map(k => `surf/${k}_a.webp`), size, { srgb: true, aniso }), loadArray(THREE, layers.map(k => `surf/${k}_n.jpg`), PHONE ? Math.min(size, 320) : size, { aniso: Math.min(aniso, 4), fill: [128, 128, 200] })]);
   const uL = Array.from({ length: 32 }, (_, i) => { const l = idx[layers[i]] || {}; return new THREE.Vector4(1 / (l.size || 1.5), l.metal || 0, l.nk ?? 1, 0) });
   const U = { sAlb: { value: alb }, sNrm: { value: nrm }, uL: { value: uL }, uWet: { value: wet }, uSnow: { value: snow }, uSnowC: { value: new THREE.Vector3(...snowColor) }, uGrime: { value: grime }, uNear: near };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: side ?? THREE.FrontSide }); m.name = 'surf';

@@ -42,7 +42,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 14 서울 수복: 전찻길 위의 바리케이드 셋 ─────────────────────────
 // 한 문장: 전차 한 대 뒤에 붙어 바리케이드 셋을 차례로 넘는 동안, 골목에서는 숨어 있던 사람들이 남쪽으로 빠져나온다.
-{ id: 'g1-14', battle: 'seoul', name: '서울 수복', mode: 'street', time: 270, par: {alive: .5, obj: 'people'}, light: 'day', weather: null, wind: [8, 3], power: .78, crowd: 1.3, force: 'marine', plane: 'f4u', botSkills: ['charge', 'smoke', 'aid', 'rally'],
+{ id: 'g1-14', battle: 'seoul', name: '서울 수복', mode: 'street', time: 270, par: {alive: .5, obj: 'people'}, light: 'day', weather: null, wind: [8, 3], power: .78, crowd: 1.2, force: 'marine', plane: 'f4u', botSkills: ['charge', 'smoke', 'aid', 'rally'],
   map: {w: 56, h: 88, seed: 1428, base: 'city', season: 'autumn', features: [
     // 남쪽에서 북쪽 중앙청까지 곧게 뻗은 큰길. 가운데 전찻길, 세 곳에서 가로길과 만난다
     {t: 'road', pts: [[28, 91], [28, 46], [28, 10]], w: 10.6}, {t: 'road', pts: [[-2, 67.6], [58, 67.6]], w: 3.4}, {t: 'road', pts: [[-2, 47.6], [58, 47.6]], w: 3.4}, {t: 'road', pts: [[-2, 27.6], [58, 27.6]], w: 3.4}, {t: 'rail', pts: [[28, 91], [28, 50], [28, 13]]},
@@ -72,13 +72,13 @@ export const STAGES_B = [
     {when: {obj: 'b1'}, delay: 14, from: [28, 20], to: 'b1', units: {nk_rifle: 28, nk_smg: 10, nk_officer: 1}, order: 'charge'},
     {when: {obj: 'b1'}, delay: 33, from: [8, 27.6], to: 'b2', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'}, {when: {obj: 'b1'}, delay: 41, from: [48, 27.6], to: 'b2', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'},
     {hold: true, when: {zone: 'b2', n: 5}, from: [28, 16.4], to: 'plaza', face: 90, units: {nk_mg: 2, nk_rifle: 20, nk_officer: 1}, name: '중앙청 앞'},
-    {when: {obj: 'b2'}, delay: 3, from: [9, 10.6], to: 'plaza', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge', say: '중앙청 쪽에서 쏟아져 나옵니다. 여기가 마지막입니다!'}, {when: {zone: 'plaza', n: 4}, from: [47, 10.6], to: 'plaza', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'}],
+    {when: {obj: 'b2'}, delay: 3, from: [9, 10.6], to: 'plaza', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge', say: '중앙청 쪽에서 쏟아져 나옵니다. 여기가 마지막입니다!'}, {when: {zone: 'plaza', n: 4}, delay: 14, from: [47, 10.6], to: 'plaza', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'}],
   boss: {unit: 'su76', n: 1, when: {obj: 'b1'}, delay: 22, from: [28, 12], to: 'b2', name: '자주포 SU-76', escort: {nk_rifle: 10}, order: 'advance', say: '자주포가 큰길로 나왔습니다! 전차를 앞세우십시오.'},
   allies: [{at: 22, nation: 'US', units: {tank: 1, rifle: 14}, veh: 'm26', from: [28, 87], to: 'b2', name: '미 제1해병사단', greet: {native: 'Seoul, right?', ko: '서울 맞죠? 집에 모셔다드리죠.'}}],
   convoy: [{at: 58, label: '빠져나온 사람', need: 9, units: [{civ: 'civ_woman', n: 3}, {civ: 'civ_child', n: 2}, {civ: 'civ_elder', n: 2}], path: [[11, 45], [11, 60], [11, 74], [11, 90]], say: '왼쪽 골목에서 사람들이 나옵니다. 쏘지 마십시오!', who: '가람 하사'}, {at: 74, units: [{civ: 'civ_elder', n: 1}, {civ: 'civ_woman', n: 2}, {civ: 'civ_child', n: 1}, {civ: 'civ_man', n: 2}], path: [[45, 45], [45, 60], [45, 74], [45, 90]]}],
   events: [{at: 57, do: 'smoke', to: [28, 43.4, 4.4], n: 7, time: 20}, {when: {obj: 'b2'}, delay: 3, do: 'light', set: 'dawn', time: 8, banner: '9월 27일 새벽', sub: '중앙청까지 얼마 남지 않았습니다'}, {when: {zone: 'plaza', n: 8}, delay: 4, do: 'prop', id: 'flag_capitol', to: [28, 7], fixed: true, say: '중앙청입니다. 태극기를 올리겠습니다!', who: '해병 소대'}],
   radio: [{at: 5, who: '루 상병', text: '빨래가 보여요. 사람이 있습니다. 한 번 더 봅시다.'}],
-  objectives: [{id: 'b1', type: 'capture', zone: 'b1', time: 6, text: '첫 바리케이드를 넘으세요'}, {id: 'b2', type: 'capture', zone: 'b2', time: 7, after: {down: 6, left: 12}, text: '전차와 함께 둘째 바리케이드를 넘으세요'}, {id: 'plaza', type: 'capture', zone: 'plaza', time: 10, after: {obj: 'b2'}, text: '중앙청 앞을 되찾으세요'}, {id: 'people', type: 'escort', count: 9, optional: true, text: '골목에서 나온 사람들 보내기'}] },
+  objectives: [{id: 'b1', type: 'capture', zone: 'b1', time: 6, text: '첫 바리케이드를 넘으세요'}, {id: 'b2', type: 'capture', zone: 'b2', time: 7, after: {down: 6, left: 12}, text: '전차와 함께 둘째 바리케이드를 넘으세요'}, {id: 'plaza', type: 'capture', zone: 'plaza', time: 16, after: {obj: 'b2'}, text: '중앙청 앞을 되찾으세요'}, {id: 'people', type: 'escort', count: 9, optional: true, text: '골목에서 나온 사람들 보내기'}] },
 
 // ───────────────────────── 15 대동강 도하: 끊긴 다리와 섬 하나 ─────────────────────────
 // 한 문장: 눈앞에서 다리가 끊기자, 강 가운데 섬을 징검다리 삼아 여울을 건너 평양 쪽 강둑에 올라선다.
@@ -118,7 +118,7 @@ export const STAGES_B = [
 
 // ───────────────────────── 16 온정리·운산: 앞뒤가 막힌 골짜기 ─────────────────────────
 // 한 문장: 골짜기 길의 앞뒤가 한꺼번에 막히자, 트럭과 포를 버리고 달빛 아래 좁은 산길 하나로 사람만 데리고 빠져나간다.
-{ id: 'g1-16', battle: 'chosan', name: '온정리의 나팔', mode: 'breakout', time: 255, par: {alive: .5, best: .68}, light: 'night', weather: 'snow', wind: [7, 5], grade: {amb: [1.56, 1.44, 1.1], sat: .88}, power: .84, crowd: 1.1, uniform: 'winter', nightVision: 200, botSkills: ['charge', 'flare', 'aid', 'rally'],
+{ id: 'g1-16', battle: 'chosan', name: '온정리의 나팔', mode: 'breakout', time: 255, par: {alive: .5, best: .68}, light: 'night', weather: 'snow', wind: [7, 5], grade: {amb: [1.56, 1.44, 1.1], sat: .88}, power: .79, crowd: 1.1, uniform: 'winter', nightVision: 200, botSkills: ['charge', 'flare', 'aid', 'rally'],
   map: {w: 62, h: 82, seed: 1616, base: 'grass', season: 'autumn', features: [
     // 남북으로 길게 난 골짜기. 동쪽은 걸어 내려올 수 있는 비탈, 서쪽은 벼랑이고 산길 하나만 나 있다
     {t: 'hill', poly: [[-3, -3], [20, -3], [21, 10], [19.6, 22], [21, 34], [19.4, 46], [20.6, 60], [20, 85], [-3, 85]], lv: 1}, {t: 'hill', poly: [[-3, -3], [15, -3], [15.6, 12], [14, 24], [14.6, 34], [14, 46], [15.4, 60], [15, 85], [-3, 85]], lv: 2}, {t: 'hill', poly: [[-3, -3], [8, -3], [9, 10], [6.6, 18], [-3, 20]], lv: 3}, {t: 'hill', poly: [[-3, 42], [7, 43], [9, 54], [8, 85], [-3, 85]], lv: 3},

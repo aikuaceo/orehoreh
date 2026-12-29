@@ -21,7 +21,7 @@ export async function createView(kind, { THREE, quality = 'high', gloves = 'wool
   // 아직 없는 무기는 오류로 알린다(엔진이 임시 총으로 바꿔 쓴다)
   const want = WEAPONS[kind], def = want && !any && !HAVE.has(want.file) ? WEAPONS[INSTEAD[kind]] : want; if (!def) throw new Error('아직 없는 무기: ' + kind);
   const half = quality === 'low'; let set = ARMS[gloves] || 'wool'; if (!READY.has(set)) set = 'wool'; const arm = base + 'arm_' + (LIKE[set] || set);
-  const [shape, mat, armMat] = await Promise.all([loadShape(THREE, base + def.file + '.json'), viewMaterial(THREE, base + def.file, { half, normal: def.normal ?? 1 }), viewMaterial(THREE, arm, { half, fuzz: set === 'bare' ? 0 : .35, color: base + 'arm_' + set })]);
+  const [shape, mat, armMat] = await Promise.all([loadShape(THREE, base + def.file + '.json'), viewMaterial(THREE, base + def.file, { half, normal: def.normal ?? 1 }), viewMaterial(THREE, arm, { half, fine: false, fuzz: set === 'bare' ? 0 : .35, color: base + 'arm_' + set })]);
   const arms = await loadArms(THREE, arm + '.json', armMat);
   const rig = new Rig({ THREE, def, shape, mat, lensMat: lensMaterial(THREE), arms, armMat, onEvent }); if (winter) rig.winter(true); return rig;
 }

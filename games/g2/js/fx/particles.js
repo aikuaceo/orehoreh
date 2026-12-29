@@ -1,5 +1,6 @@
 // 입자 묶음: 자리(slot)를 미리 만들어 두고 돌려쓴다. 매 프레임 움직임을 계산하고 멀리 있는 것부터 줄 세워 한 번에 그린다.
 import { PARTICLE_VS, PARTICLE_FS } from './shaders.js';
+import { lensData } from '../core/gfx.js';
 export const BILL = 0, STAND = 1, STREAK = 2, FLAT = 3;       // 판의 종류: 카메라 보기, 땅에 섬, 진행 방향으로 늘임, 바닥에 누움
 const NF = 32; const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const DEF = { sheet: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, drag: 0, grav: 0, windK: 0, delay: 0, life: 1, age: 0, s0: 1, s1: 1, sp: .5, asp: 1, rot: 0, rotV: 0, r: 1, g: 1, b: 1, a: 1, fi: .05, fo: .4, er0: 0, er1: 0, ep: 1, em: 0, emTau: 0, type: 0, bias: 0, soft: 0, gy: 0, mode: 0, fps: 12, rate: 1, f0: 0, mir: 1, seed: 0, ax: 0, ay: 1, az: 0, kind: -1, bend: 0, stretch: 0, floor: 0, own: null, on: false, size: 1, px: 0, glow: 1, tr: null, ord: 0, key: 0, fr: 0, ns: 1.35, lean: 0, len: 0, ox: 0, oz: 0, u: .5, w: .5, sz: .5 }; // 모든 자리의 모양(속성 차례)을 같게 두어야 빠르다
@@ -13,7 +14,7 @@ export class Particles {
     this.buf = new THREE.InstancedInterleavedBuffer(new Float32Array(max * NF), NF, 1); this.buf.setUsage(THREE.DynamicDrawUsage);
     ['aPos', 'aShape', 'aColor', 'aUV', 'aFrame', 'aLook', 'aGlow', 'aAxis'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); this.geo = g;
-    this.mat = new THREE.ShaderMaterial({ vertexShader: PARTICLE_VS, fragmentShader: PARTICLE_FS, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uniforms, fogUniforms || {}), defines, fog: true, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, depthTest: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+    this.mat = new THREE.ShaderMaterial({ vertexShader: PARTICLE_VS, fragmentShader: PARTICLE_FS, uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uniforms, fogUniforms || {}, { uAim: { value: lensData } }), defines, fog: true, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, depthTest: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.name = 'fx_particles';
   }
   // 새 입자. o 의 값만 바꾸고 나머지는 기본값. 자리가 없으면 가장 덜 중요한(가장 오래 산) 입자를 바꾼다.

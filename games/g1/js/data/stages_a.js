@@ -13,7 +13,7 @@ const NK = (rifle, smg, o = {}) => ({nk_rifle: rifle, nk_smg: smg, nk_officer: 1
 export const STAGES_A = [
 // ───────────────────────── 01 대한해협 ─────────────────────────
 // 한 문장: 이름도 깃발도 없는 배에 탐조등을 비추니 갑판 가득 군인이 서 있고, 두 배가 나란히 달리며 갑판에서 갑판으로 쏘는 밤, 포장 밑에 숨긴 포를 멎게 해 부산을 지킨다.
-{ id: 'g1-01', battle: 'strait', name: '밤바다의 두 갑판', mode: 'boss', time: 215, par: {alive: .6, best: .8}, light: 'night', grade: {amb: [1.46, 1.4, 1.16]}, weather: null, wind: [0, 0], nightVision: 230, power: 1, reach: 1.25, swimHome: [18, 8.4], pull: false, noRout: true, plane: 'f51_rok',
+{ id: 'g1-01', battle: 'strait', name: '밤바다의 두 갑판', mode: 'boss', time: 215, par: {alive: .6, best: .8}, light: 'night', grade: {amb: [1.58, 1.52, 1.26]}, weather: null, wind: [0, 0], nightVision: 230, power: 1, reach: 1.25, swimHome: [18, 8.4], pull: false, noRout: true, plane: 'f51_rok',
   map: {w: 50, h: 28, seed: 11, base: 'beach', season: 'summer', features: [
     {t: 'sea', poly: [[-4, -4], [54, -4], [54, 32], [-4, 32]]},
     // 뱃머리는 둘 다 부산이 있는 왼쪽(남서)을 본다

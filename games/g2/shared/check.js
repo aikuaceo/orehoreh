@@ -1,0 +1,83 @@
+import {pace} from './pace.js';
+const KEEP = 'oreh.check.keep', RUN = 'oreh.check.run', ALL = 'oreh.check.all', LAST = 'oreh.check.last', AT = new URLSearchParams(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), now = () => performance.now(), G = () => window.__game;
+const get = k => { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const GAMES = {
+g1: {name: '방어선', like: 'jikyeo.g1', list: ['chuncheon', 'jangjin', 'gapyeong', 'seoul', 'baekma', 'geumseong'], open: id => { G().autoplay(true); return G().goto('battle:' + id) }, over: () => G().state.screen !== 'battle' || G().state.battle?.phase === 'end', rest: 'map', poke() { const p = G().app.cur?.player?.el; (p?.querySelector('.sbx') || p)?.click() }},
+g2: {name: '저격수', like: 'jikyeo.g2', list: ['chuncheon', 'seoul', 'jangjin', 'gapyeong', 'baekma', 'geumseong'], open: async id => { G().autoplay(true); await G().goto('mission:' + id); for (let i = 0; i < 300 && !G().ctx.screen?.m?.()?.phase; i++) await wait(100); G().ctx.screen?.m?.()?.skipIntro?.(); G().autoplay(true) }, over: () => G().state.screen !== 'mission' || !!G().state.ended, rest: 'map', poke() {}},
+g3: {name: '무명', like: 'jikyeo.g3', list: ['chuncheon', 'dabudong', 'seoul', 'jangjin', 'baekma', 'geumseong'], open: async id => { await G().goto('field:' + id); G().autoplay(true) }, over: () => G().state.screen !== 'field', rest: 'scroll', poke() {}},
+};
+const which = () => { const g = G(); return g?.ctx ? 'g2' : g?.CH ? 'g3' : 'g1' };
+let root = null, box = null, S = null;
+const CSS = `#oc{position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:500 14px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#f4efe2;letter-spacing:0}#oc *{box-sizing:border-box}
+#oc .in{position:absolute;left:50%;top:50%;display:flex;align-items:center;justify-content:center}#oc .sheet{position:relative;z-index:1;pointer-events:auto;width:min(94%,560px);max-height:94%;overflow:auto;background:#191a17;border:1px solid #57513f;border-radius:14px;padding:18px 18px 16px;box-shadow:0 18px 60px #000c;-webkit-overflow-scrolling:touch;touch-action:pan-y;user-select:text;-webkit-user-select:text}
+#oc h2{margin:0 0 6px;font-size:19px;font-weight:800;line-height:1.35}#oc h3{margin:14px 0 4px;font-size:16px;font-weight:800;color:#e9c77a}#oc p{margin:0 0 10px;color:#d6cfbd}#oc ol{margin:0 0 14px;padding:0 0 0 20px;color:#d6cfbd}#oc li{margin:2px 0}#oc .r{display:flex;gap:8px;flex-wrap:wrap}#oc button{appearance:none;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid #7a7159;background:#2b2c26;color:#f4efe2;font:700 15px/1 inherit;font-family:inherit;flex:1 1 auto;pointer-events:auto}#oc button.go{background:#c9a24a;border-color:#c9a24a;color:#1b1608}#oc button:active{transform:translateY(1px)}
+#oc .veil{position:absolute;inset:0;background:#000a;pointer-events:auto}#oc .pill{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#0e0f0dcc;border:1px solid #57513f;border-radius:999px;padding:3px 4px 3px 14px;font-size:12.5px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}#oc .pill button{min-height:34px;padding:0 13px;font-size:12.5px;border-radius:999px}
+#oc table{width:100%;border-collapse:collapse;margin:4px 0 12px;font-variant-numeric:tabular-nums;font-size:13px}#oc th,#oc td{padding:5px 6px;border-bottom:1px solid #37342a;text-align:right;white-space:nowrap}#oc th:first-child,#oc td:first-child{text-align:left}#oc th{color:#a99f86;font-weight:600}#oc .v{display:flex;gap:9px;align-items:baseline;margin:5px 0}#oc .v b{flex:none;min-width:44px;text-align:center;font-size:12px;border-radius:6px;padding:2px 7px;background:#2f6b46;color:#eafff0}#oc .v.no b{background:#a13b2c;color:#fff}#oc .v.q b{background:#4a4636;color:#f0e6c8}#oc textarea{width:100%;height:92px;margin:2px 0 10px;background:#0f100e;color:#d6cfbd;border:1px solid #37342a;border-radius:8px;padding:8px;font:500 12px/1.5 ui-monospace,monospace}`;
+function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e }
+const btn = (t, f, cls) => { const b = el('button', cls, t); b.type = 'button'; for (const n of ['pointerdown', 'touchstart', 'mousedown']) b.addEventListener(n, e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); f(b) }); return b };
+function stage() {
+if (!root) { root = el('div'); root.id = 'oc'; const s = el('style'); s.textContent = CSS; box = el('div', 'in'); root.append(s, box); document.body.append(root); for (const n of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'wheel', 'keydown']) root.addEventListener(n, e => e.stopPropagation(), {passive: true}); addEventListener('resize', fit) }
+fit(); return box;
+}
+function fit() { if (!box) return; const r = document.getElementById('stage')?.dataset.rot === '90', w = innerWidth, h = innerHeight; Object.assign(box.style, {width: (r ? h : w) + 'px', height: (r ? w : h) + 'px', transform: `translate(-50%,-50%) rotate(${r ? 90 : 0}deg)`}) }
+const show = (...k) => { stage().replaceChildren(...k); fit() }, hide = () => box?.replaceChildren();
+const clock = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
+export function open() {
+const sheet = el('div', 'sheet', el('h2', '', '내 전화기로 점검하기'), el('p', '', '게임이 스스로 싸움을 이어 갑니다. 그동안 느려지지 않는지, 메모리가 쌓이지 않는지 적어 두었다가 끝나면 보여 드립니다. 지금까지의 놀이 기록은 바뀌지 않습니다.'),
+el('ol', '', el('li', '', '충전기를 빼고, 화면 밝기는 평소대로 둡니다.'), el('li', '', '시간을 고르면 바로 시작합니다. 전화기는 그대로 두면 됩니다.'), el('li', '', pace.app ? '끝나면 나온 결과를 보내 주세요.' : '온도는 인터넷 창에서 읽을 수 없으니 뒷면이 얼마나 따뜻한지 손으로 보아 주세요.')),
+el('div', 'r', btn('10분', () => start(10)), btn('20분', () => start(20), 'go'), btn('30분', () => start(30))), el('div', 'r', ...(Array.isArray(get(LAST)) ? [btn('지난 결과 보기', () => sheetOf(get(LAST)))] : []), btn('닫기', hide)));
+sheet.lastChild.style.marginTop = '8px'; show(el('div', 'veil'), sheet);
+}
+export async function boot(min) {
+for (let i = 0; i < 1200 && !G()?.ready; i++) await wait(100); const r = get(RUN), id = which(); if (AT.get('first')) put(ALL, null);
+if (r) { r.died = (r.died || 0) + 1; put(RUN, null); S = r; const p = phone(); S.to = p; if (r.next?.length) { put(ALL, [...(get(ALL) || []), S]); return go(r.next, r.min) } return report(true) }
+if (+min > 0) start(Math.min(120, +min), (AT.get('next') || '').split(',').filter(g => GAMES[g] && g !== id));
+}
+let lock = null; const awake = async on => { try { window.OrehPhone?.awake?.(!!on) } catch {} try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null } } catch {} };
+const go = (next, min) => { location.href = location.pathname.replace(/[^/]+\/[^/]*$/, '') + `${next[0]}/index.html?check=${min}` + (next.length > 1 ? '&next=' + next.slice(1).join(',') : '') };
+let batt = null; const phone = () => { const p = pace.phone || {}, m = performance.memory; return {temp: p.temp || 0, bat: p.level ?? (batt ? Math.round(batt.level * 100) : 0), avail: p.avail || 0, mem: p.pss || 0, gfx: p.gfx || 0, heap: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, thermal: p.thermal || 0, room: p.room || 0, heat: pace.heat || 0} };
+export async function start(min, next = []) {
+const LEN = min <= 12 ? 55 : 105, id = which(), g = GAMES[id], data = {}; for (const k of Object.keys(localStorage)) if (k.startsWith(g.like)) data[k] = localStorage.getItem(k); put(KEEP, {like: g.like, data});
+try { batt = await navigator.getBattery?.() } catch {} await awake(true); pace.hold(true); if (pace.app) for (let i = 0; i < 12 && !pace.read()?.temp; i++) await wait(500); try { window.OrehPhone?.checking?.(true) } catch {}
+S = {game: id, min, next, at: new Date().toISOString().slice(0, 16), t: 0, rows: [], five: [], from: phone(), dpr: devicePixelRatio, size: innerWidth + 'x' + innerHeight, ua: (navigator.userAgent.match(/Android [\d.]+|OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [''])[0], model: pace.phone?.model || '', web: pace.phone?.web || (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || ''}; put(RUN, S);
+let stop = false; const txt = el('span', '', '점검을 시작합니다'), pill = el('div', 'pill', txt, btn('그만하기', () => { stop = true })); pill.style.pointerEvents = 'auto'; show(pill);
+let last = now(), box5 = null; const fresh = () => ({n: 0, f: 0, low: 999, gap: 0, temp: 0}), roll = () => { if (!box5?.n) return; const p = phone(); S.five.push({t: Math.round(S.t), fps: Math.round(box5.f / box5.n), low: box5.low, gap: Math.round(box5.gap), temp: box5.temp, bat: p.bat, mem: p.mem, heap: p.heap, avail: p.avail}); box5 = fresh() }; box5 = fresh(); let quiet = true, saved = 0;
+const tick = setInterval(() => { const t = now(), d = Math.min(3, (t - last) / 1000); last = t; if (document.hidden) return; S.t += d; const p = phone(); if (!quiet) { box5.n++; box5.f += pace.fps; box5.low = Math.min(box5.low, pace.fps); box5.gap = Math.max(box5.gap, pace.worst) } box5.temp = Math.max(box5.temp, p.temp);
+if (Math.floor(S.t / 300) > S.five.length) roll(); if (S.t - saved > 10) { saved = S.t; put(RUN, S) } txt.textContent = `점검 ${clock(min * 60 - S.t)} 남음 · 1초에 ${pace.fps}장` + (p.temp ? ` · ${p.temp.toFixed(1)}도` : '') + (p.bat ? ` · 배터리 ${p.bat}%` : '') }, 1000);
+try {
+for (let n = 0; !stop && S.t < min * 60; n++) {
+const b = g.list[n % g.list.length], t0 = S.t, before = {f: 0, n: 0, low: 999, gap: 0}; quiet = true; await Promise.race([Promise.resolve(g.open(b)).catch(e => console.warn('점검', e)), wait(45000)]); await wait(2500); quiet = false;
+while (!stop && S.t < min * 60 && S.t - t0 < LEN && !g.over()) { await wait(1000); if (!document.hidden) { before.f += pace.fps; before.n++; before.low = Math.min(before.low, pace.fps); before.gap = Math.max(before.gap, pace.worst) } try { g.poke() } catch {} }
+quiet = true; const p = phone(); if (before.n) S.rows.push({b, n: Math.floor(n / g.list.length) + 1, sec: Math.round(S.t - t0), fps: Math.round(before.f / before.n), low: before.low, gap: Math.round(before.gap), ...p}); put(RUN, S); await wait(1500); await Promise.race([Promise.resolve(G().goto(g.rest)).catch(() => 0), wait(8000)]); await wait(2500);
+}
+} catch (e) { S.err = String(e?.message || e).slice(0, 120) }
+clearInterval(tick); roll(); S.to = phone(); S.stopped = stop; const q = pace.phone; if (q) { S.err = S.err || (q.err ? `${q.err}개 ${(q.errs || []).join(' / ')}`.slice(0, 500) : ''); S.gone = q.gone || 0; S.exit = q.exit || null } put(RUN, null);
+if (!stop && next.length) { put(ALL, [...(get(ALL) || []), S]); return go(next, min) }
+awake(false); pace.hold(false); try { window.OrehPhone?.checking?.(false) } catch {} report(false);
+}
+const avg = (L, k) => L.length ? L.reduce((s, r) => s + (r[k] || 0), 0) / L.length : 0;
+export function verdict(S) {
+const R = S.rows, k = Math.max(1, Math.round(R.length / 4)), a = R.slice(0, k), z = R.slice(-k), V = [], f0 = Math.round(avg(a, 'fps')), f1 = Math.round(avg(z, 'fps')), low = Math.min(...R.map(r => r.fps), 999), gap = Math.max(0, ...R.map(r => r.gap));
+const add = (ok, t) => V.push([ok, t]); if (!R.length) { add(null, '싸움을 한 판도 마치지 못해 견줄 것이 없습니다.'); return V }
+add(!S.died, S.died ? `${Math.round(S.t / 60)}분째에 게임이 꺼졌다가 다시 열렸습니다.` : `${Math.round(S.t / 60)}분 동안 싸움 ${R.length}판을 이어서 했고, 한 번도 꺼지지 않았습니다.`);
+add(f1 >= f0 * .88, `1초에 그린 장수가 처음 ${f0}장, 끝날 때 ${f1}장입니다.` + (f1 >= f0 * .88 ? ' 느려지지 않았습니다.' : ' 뒤로 갈수록 느려졌습니다.'));
+const key = R.some(r => r.mem) ? 'mem' : R.some(r => r.heap) ? 'heap' : null; if (key) { const again = R.filter(r => r.n > 1 && R.some(q => q.n === 1 && q.b === r.b)), pair = again.map(r => r[key] - R.find(q => q.n === 1 && q.b === r.b)[key]), m0 = Math.round(R[0][key]), m1 = Math.round(R.at(-1)[key]); if (pair.length) { const up = Math.round(pair.slice(-3).reduce((s, x) => s + x, 0) / Math.min(3, pair.length)), ok = up < Math.max(40, m0 * .12); add(ok, `같은 싸움을 다시 했을 때 쓰는 메모리가 ${up > 0 ? up + 'MB 늘었습니다.' : '늘지 않았습니다.'}` + (ok ? ' 쌓이지 않습니다.' : ' 쌓이고 있습니다.')) } else add(null, `쓰는 메모리가 첫 싸움 뒤 ${m0}MB, 마지막 싸움 뒤 ${m1}MB입니다. 쌓이는지 보려면 20분이 넘게 해 보아야 합니다.`) }
+const rest = R.filter(r => r.n > 1 && r.avail && R.some(q => q.n === 1 && q.b === r.b && q.avail)).map(r => R.find(q => q.n === 1 && q.b === r.b).avail - r.avail).slice(-3); if (rest.length) { const d = Math.round(rest.reduce((s, x) => s + x, 0) / rest.length); if (d > 500) add(false, `전화기에 남은 메모리가 같은 싸움에서 ${d}MB 줄었습니다.`) }
+const T = [S.from?.temp, ...S.five.map(r => r.temp), ...R.map(r => r.temp)].filter(Boolean); if (T.length) { const hi = Math.max(...T); add(hi < 42 ? true : false, `온도가 처음 ${(S.from.temp || T[0]).toFixed(1)}도, 가장 높을 때 ${hi.toFixed(1)}도입니다.`) } else add(null, '온도는 인터넷 창에서 읽을 수 없습니다. 뒷면이 얼마나 따뜻한지 함께 적어 주세요.');
+if (S.from?.bat && S.to?.bat) add(null, `배터리가 ${S.from.bat}%에서 ${S.to.bat}%가 됐습니다.`); if (low < 28 && !V.some(v => v[0] === false)) add(null, `가장 느렸던 싸움은 1초에 ${low}장이었습니다.`); if (gap > 400) add(null, `가장 길게 멈칫한 것은 ${(gap / 1000).toFixed(1)}초입니다.`); return V;
+}
+export function text(S) {
+const g = GAMES[S.game] || {}, x = S.exit, L = [`[${g.name} 점검] ${S.at}Z ${Math.round(S.t / 60)}/${S.min}분 ${S.model || ''} ${S.ua} 웹${S.web || '?'} ${S.size}@${S.dpr}${S.died ? ' 꺼짐' + S.died : ''}${S.gone ? ' 화면죽음' + S.gone : ''}${S.stopped ? ' 그만함' : ''}`];
+for (const r of S.rows) L.push(`${r.b}#${r.n} ${r.sec}초 ${r.fps}장(${r.low}) 멈칫${r.gap} ${r.temp ? r.temp.toFixed(1) + '도 ' : ''}${r.bat ? r.bat + '% ' : ''}힙${r.heap}${r.mem ? ' 앱' + r.mem : ''}${r.gfx ? ' 그림' + r.gfx : ''}${r.avail ? ' 남음' + r.avail : ''}${r.thermal ? ' 열' + r.thermal : ''}${r.room ? ' 여유' + r.room : ''}${r.heat ? ' 줄임' + r.heat : ''}`);
+if (S.err) L.push('오류 ' + S.err); if (x) L.push(`지난번 닫힘: ${x.why}(${x.code}/${x.status})${x.front ? ' 앞에서' : ' 뒤에서'} ${x.rss}MB ${x.desc || ''}`); return L.join('\n');
+}
+export function report(dead) { const L = [...(get(ALL) || []), S]; put(ALL, null); put(LAST, L); sheetOf(L, dead) }
+function sheetOf(L, dead) {
+const many = L.length > 1, ta = el('textarea'); ta.readOnly = true; ta.value = L.map(text).join('\n\n');
+const mark = ([ok, t]) => el('div', 'v' + (ok === false ? ' no' : ok === null ? ' q' : ''), el('b', '', ok === false ? '확인' : ok === null ? '참고' : '좋음'), el('span', '', t));
+const table = S => { const tb = el('table', '', el('tr', '', ...['때', '1초 장수', '온도', '배터리', '메모리'].map(t => el('th', '', t))), ...S.five.map((r, i) => el('tr', '', el('td', '', `${i * 5}~${Math.max(1, Math.round(r.t / 60))}분`), el('td', '', r.fps + '장'), el('td', '', r.temp ? r.temp.toFixed(1) + '도' : '-'), el('td', '', r.bat ? r.bat + '%' : '-'), el('td', '', (r.mem || r.heap || '-') + (r.mem || r.heap ? 'MB' : ''))))); tb.style.marginTop = '10px'; return tb };
+const share = window.OrehPhone?.share, copy = btn(share ? '결과 보내기' : '결과 복사하기', async b => { try { if (share) { window.OrehPhone.share(ta.value); return } } catch {} let ok = false; try { await navigator.clipboard.writeText(ta.value); ok = true } catch { ta.focus(); ta.select(); try { ok = document.execCommand('copy') } catch {} } b.textContent = ok ? '복사했습니다' : '글을 길게 눌러 복사해 주세요' }, 'go');
+const out = () => { if (window.OrehPhone?.home && AT.get('check')) window.OrehPhone.home(); else if (AT.get('check')) location.replace(location.pathname); else if (dead) hide(); else location.reload() };
+const one = S => [...(many ? [el('h3', '', GAMES[S.game]?.name || '')] : []), ...(S.died ? [el('p', '', '점검하던 중 게임이 꺼졌다가 다시 열렸습니다. 그때까지 적은 것입니다.')] : []), ...verdict(S).map(mark), ...(S.five.length ? [table(S)] : [])];
+show(el('div', 'veil'), el('div', 'sheet', el('h2', '', many ? '세 게임 점검 결과' : `${GAMES[L[0].game]?.name || ''} 점검 결과`), ...L.flatMap(one), el('p', '', share ? '‘결과 보내기’를 누르면 아래 글을 메신저나 문자로 보낼 수 있습니다.' : '이 화면을 찍거나 아래 글을 복사해 보내 주시면 됩니다.'), ta, el('div', 'r', copy, btn('닫기', out))));
+}

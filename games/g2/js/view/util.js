@@ -3,16 +3,18 @@ import { unz, grab } from '../../shared/bin.js';
 const jc = new Map(), tc = new Map();
 export function loadJSON(url) { if (!jc.has(url)) { const p = grab(url).then(r => r.json()).then(unz); jc.set(url, p); p.catch(() => jc.delete(url)); } return jc.get(url); }
 export function forget(url) { jc.delete(url); }
-// 텍스처. 못 읽으면 단색으로 대신한다. half=true 면 절반 크기로 줄여 메모리를 아낀다. rg=true 면 두 칸짜리(법선 그림용, 메모리 절반).
+// 손가락으로 쓰는 기기(전화기). 그림 기억을 아껴야 한다
+export const PHONE = typeof matchMedia === 'function' && !!matchMedia('(pointer:coarse)').matches;
+// 텍스처. 못 읽으면 단색으로 대신한다. half=true 면 절반 크기로(수이면 그 배율로) 줄여 메모리를 아낀다. rg=true 면 두 칸짜리(법선 그림용, 메모리 절반).
 export function loadTex(THREE, url, { srgb = false, half = false, aniso = 4, rg = false, fallback = '#777' } = {}) {
-  const key = url + (half ? '#h' : ''); if (tc.has(key)) return tc.get(key);
+  const q = half === true ? .5 : +half || 1, key = url + (q < 1 ? '#' + q : ''); if (tc.has(key)) { const h = tc.get(key); tc.delete(key); tc.set(key, h); return h; }
   const p = new Promise(ok => {
     const im = new Image(); im.decoding = 'async';
     const done = src => { const t = new THREE.Texture(src); if (rg) t.format = THREE.RGFormat; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; ok(t); };
-    im.onload = () => { if (!half) return done(im); const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); done(c); };
+    im.onload = () => { if (q >= 1) return done(im); const c = document.createElement('canvas'); c.width = Math.round(im.width * q); c.height = Math.round(im.height * q); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); done(c); };
     let again = 2; im.onerror = () => { if (again-- > 0) { setTimeout(() => { im.src = url; }, 600); return; } const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.fillStyle = fallback; x.fillRect(0, 0, 4, 4); done(c); };
     im.src = url;
-  }); tc.set(key, p); return p;
+  }); tc.set(key, p); if (tc.size > 18) { const [k0, old] = tc.entries().next().value; tc.delete(k0); old.then(t => t.dispose()); } return p; // 상한: 가장 오래 안 쓴 것부터 놓는다
 }
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));

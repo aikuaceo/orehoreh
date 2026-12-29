@@ -94,6 +94,13 @@ export class Atlas {
     this.cuts = new Map(); this._nrm = null; /* depth: 그림 장 → [장 안의 x,y,w,h, 쪽, 쪽 안의 x,y] … (법선 장을 같은 자리에 담으려고) */
   }
   get pages() { return this.packer.pages; }
+  // 새 전투를 열기 직전에 부른다: 지난 전투들의 그림이 쌓이지 않게 창고를 비운다(한 쪽이 24MB. 비우지 않으면 전투를 옮길 때마다 늘어난다).
+  // 이번 전투에 쓸 것이 이미 다 있으면(다시 싸우기) 그대로 둔다. 잘라 담은 그림을 들고 있는 화면이 없을 때만 부른다
+  renew(want, keep = 3) {
+    if (this.pages.length <= keep || want && want.units.every(k => this._units.has(k)) && want.vehicles.every(k => this._veh.has(k)) && want.props.every(k => this._props.has(k))) return false;
+    const G = this._gl; if (G && !G.gl.isContextLost()) G.gl.deleteTexture(G.tex); this._nrm?.drop(); for (const p of this.pages) p.canvas.width = p.canvas.height = 1;
+    this.packer = new Packer(); this._gl = this._nrm = this._empty = null; for (const m of [this._units, this._veh, this._props, this._fx, this._loading, this.cuts, this._psame]) m?.clear(); return true;
+  }
 
   // ── 불러오기 ── want = {units:[…], vehicles:[…], props:'all'|[…], fx:'all'|[…]}
   async add(want = {}) {

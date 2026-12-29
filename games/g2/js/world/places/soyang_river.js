@@ -1,7 +1,8 @@
 // 소양강(춘천, 1950년 6월 말 아침): 봉의산 자락의 진지에서 안개 낀 강과 콘크리트 다리, 모내기 끝난 논과 마을을 내려다본다.
 import { clamp, lerp, smooth, alongPath, pathLength } from '../kit/kit.js';
 import { cullAlong } from '../kit/kit_g2env_d.js';
-import { plumes } from '../kit/kit_g2env_b.js';
+import { plumes, skyZoom } from '../kit/kit_g2env_b.js';
+import { rooted } from '../kit/kit_g2env_c.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
 export const defaults = { season: 'summer', time: 'morning', weather: 'mist', seed: 3 };
 const SP = 13.4, NS = 8, DY = 4.3, U = (() => { const l = Math.hypot(19, 104); return [19 / l, -104 / l] })(), A = [-9, -27], B = [A[0] + U[0] * SP * NS, A[1] + U[1] * SP * NS], YAW = Math.atan2(-U[0], -U[1]);
@@ -58,7 +59,7 @@ export async function build(k) {
   // ---- 하늘·빛·물 ----
   k.wind = { dir: [.9, .25], speed: 1.8 };
   await k.sky('storm', { gain: 1.45, haze: .20, rot: .02, tint: [1, 1, 1.02], hazeColor: [.46, .50, .50] }); k.lights({ sun: [.72, .40, -.52], color: [1, .88, .70], power: 9, hemi: .2, env: .8 });
-  await k.ground(['meadow', 'soil', 'pebble', 'mud'], { eye: [0, 0], puddle: .03, tints: [[.50, .60, .42], [.80, .78, .74], [.72, .74, .74], [.9, .9, .9]] }); await k.water({ flow: [-1, .12], speed: .5, amp: .10, tile: 7, deep: [.014, .024, .022], shallow: [.055, .058, .042], clarity: .8, sunColor: [1.2, .95, .7] });
+  await k.ground(['meadow', 'soil', 'pebble', 'mud'], { eye: [0, 0], puddle: .03, tints: [[.40, .46, .34], [.66, .63, .59], [.60, .62, .62], [.72, .72, .72]] }); await k.water({ flow: [-1, .12], speed: .5, amp: .10, tile: 7, deep: [.014, .024, .022], shallow: [.055, .058, .042], clarity: .8, sunColor: [1.2, .95, .7] });
   // ---- 나무 ----
   const F = await k.veg('trees_a'), G = await k.veg('grass_a'), E = await k.veg('near_a'), inside = (x, z, m) => V.some(([id, vx, vz]) => Math.hypot(x - vx, z - vz) < m), pad = (x, z) => paddies.some(p => pd(p, x, z)[2] > -.5), roadD = (x, z) => { let d = 1e9; for (const p of road) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d };
   { const L = pathLength(road); for (let s = 12; s < 330; s += 8.6) for (const sd of [-1, 1]) { const [x, z, a] = alongPath(road, s + sd * 1.7), o = 4.1 * sd + (R() - .5) * .8, px = x + Math.cos(a) * o, pz = z - Math.sin(a) * o; if (R() < .12 || (s < 40 && R() < .4)) continue; F.add(R() < .5 ? 'poplar' : 'poplar2', px, k.y(px, pz), pz, { s: R.range(.66, .98), flip: R() < .5, tint: [R.range(.85, 1.15), R.range(.9, 1.1), .95] }) } }
@@ -71,19 +72,19 @@ export async function build(k) {
   k.scatter([-90, -245, 60, -140], 6.5, (x, z, y) => pad(x, z) || roadD(x, z) < 4 || inside(x, z, 6.5) ? 0 : .22, (x, y, z, r) => F.add(r.pick(['shrub_a', 'shrub_b', 'oak_y']), x, y, z, { s: r.range(.5, .95), flip: r() < .5 }));
   k.grow(F, { shadow: true });
   // ---- 풀·벼·갈대 ----
-  for (const p of paddies) { const d0 = -p.cz, st = d0 < 200 ? .62 : 1.15; for (let b = -p.d / 2 + .8; b < p.d / 2 - .8; b += st) for (let a = -p.w / 2 + .8; a < p.w / 2 - .8; a += 1.12) { const x = p.cx + a * p.c + b * p.s, z = p.cz - a * p.s + b * p.c, [, e, ed] = pd(p, x, z); if (ed < 1.4 || e < .95 || R() < .06) continue; G.add('rice', x, k.y(x, z), z, { s: R.range(.85, 1.15) * (d0 < 200 ? 1 : 1.25), tint: [R.range(.85, 1.1), 1, .9], flip: R() < .5 }) } }
+  for (const p of paddies) { const d0 = -p.cz, st = d0 < 200 ? .62 : 1.15; for (let b = -p.d / 2 + .8; b < p.d / 2 - .8; b += st) for (let a = -p.w / 2 + .8; a < p.w / 2 - .8; a += 1.12) { const x = p.cx + a * p.c + b * p.s, z = p.cz - a * p.s + b * p.c, [, e, ed] = pd(p, x, z); if (ed < 1.4 || e < .95 || R() < .06) continue; G.add('rice', x, k.y(x, z), z, { s: R.range(.85, 1.15) * (d0 < 200 ? 1 : 1.25), tint: (v => [.70 * v * R.range(.92, 1.10), .66 * v, .62 * v])(R.range(.84, 1.08)), flip: R() < .5 }) } }
   const grassy = (x, z) => { const [q] = [f.layerAt(x, z)]; return q === 0 };
-  k.scatter([-62, -240, 72, -118], 1.25, (x, z, y) => !grassy(x, z) || y < .6 || inside(x, z, 5) ? 0 : (pad(x, z) ? .8 : .20), (x, y, z, r) => G.add(r.pick(['g_mid', 'g_low', 'g_wide', 'g_mid', 'weed_a']), x, y, z, { s: r.range(.7, 1.25), flip: r() < .5, tint: [r.range(.85, 1.2), r.range(.9, 1.1), .9] }));
+  k.scatter([-62, -240, 72, -118], 1.25, (x, z, y) => !grassy(x, z) || y < .6 || inside(x, z, 5) ? 0 : (pad(x, z) ? .8 : .20), (x, y, z, r) => G.add(r.pick(['g_mid', 'g_low', 'g_wide', 'g_mid', 'weed_a']), x, y, z, { s: r.range(.7, 1.25), flip: r() < .5, tint: (v => [.86 * v * r.range(.9, 1.2), .78 * v, .66 * v])(r.range(.8, 1.05)) }));
   k.scatter([-70, -128, 80, -30], 1.5, (x, z, y) => y > .02 && y < .75 && Math.hypot(x - 41, z + 80) > 5 ? .42 * smooth(.02, .3, N.fbm(x * .09, z * .09, 2)) : 0, (x, y, z, r) => G.add(r.pick(['reed', 'g_tall', 'g_scrub', 'g_mid', 'weed_a']), x, y - .05, z, { s: r.range(.5, 1.0), flip: r() < .5, tint: [.72, .78, .62] }));
-  k.scatter([-34, -32, 34, 6], .95, (x, z, y) => (Math.hypot(x, z) < 2.4 || y < .4 || !grassy(x, z)) ? 0 : .62 * smooth(-1.2, .4, N.fbm(x * .2, z * .2, 2) + .5), (x, y, z, r) => G.add(r.pick(['g_mid', 'g_tall', 'g_low', 'g_wide', 'weed_a', 'weed_b', 'g_scrub']), x, y, z, { s: r.range(.75, 1.35), flip: r() < .5, tint: [r.range(.85, 1.2), r.range(.9, 1.1), .9] }));
-  k.grow(G, { shadow: false, shk: .4, alpha: .34, up: .9, trans: .6 });
+  k.scatter([-34, -32, 34, 6], .95, (x, z, y) => (Math.hypot(x, z) < 2.4 || y < .4 || !grassy(x, z)) ? 0 : .62 * smooth(-1.2, .4, N.fbm(x * .2, z * .2, 2) + .5), (x, y, z, r) => G.add(r.pick(['g_mid', 'g_tall', 'g_low', 'g_wide', 'weed_a', 'weed_b', 'g_scrub']), x, y, z, { s: r.range(.75, 1.35), flip: r() < .5, tint: (v => [.86 * v * r.range(.9, 1.2), .78 * v, .66 * v])(r.range(.8, 1.05)) }));
+  rooted(k, G); k.grow(G, { shadow: false, shk: .4, alpha: .34, up: .9, trans: .6 });
   E.add('br_pine_l', -.98, ey + .30, -2.55, { s: 1.05, sway: .02 }).add('br_pine_l', -1.32, ey + .06, -2.85, { s: .9, sway: .02 }).add('gn_tall', -.95, ey - .92, -1.80, { s: 1.05, sway: .03 }).add('gn_weed', .95, ey - .80, -1.68, { s: 1.1, sway: .02 }).add('gn_tall', 1.35, ey - .92, -1.9, { s: 1.1, sway: .03 }).add('br_leaf_r', 1.75, ey + .2, -3.1, { s: 1.1, sway: .03 }); k.grow(E, { shadow: false, name: '_near' });
   // ---- 먼 산·연기·안개 ----
   k.far([{ r: 760, d: 420, h: 190, base: -6, f: .0021, col: [.020, .030, .020], col2: [.040, .046, .032], rows: 9 }, { r: 1400, d: 700, h: 400, base: -10, f: .0013, col: [.022, .030, .030], col2: [.040, .045, .040], rows: 8 }], { n: 260, az: [-75, 75] });
   await plumes(k, [{ x: -12, y: 3, z: -204, W: 34, h: 62, dark: .85, lean: .5, glow: 1 }, { x: 150, y: 8, z: -470, W: 90, h: 170, dark: .9, lean: .45 }, { x: -170, y: 10, z: -560, W: 80, h: 150, dark: .8, lean: .5 }, { x: 40, y: 4, z: -222, W: 20, h: 36, dark: .6, lean: .5 }]);
   k.mist([[-40, .3, -122, 90, 7, .5], [40, .3, -116, 80, 6, .5], [0, .2, -70, 90, 4.5, .35], [-60, .3, -90, 80, 5, .4], [60, 3, -215, 110, 9, .55], [-60, 3, -245, 120, 10, .6], [0, 4, -300, 220, 18, .7], [-150, 6, -330, 200, 26, .7], [160, 6, -340, 220, 28, .7], [0, 14, -520, 520, 60, .6]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a })), { color: [.60, .64, .655] });
   (k.fireSpots ||= []).push({ pos: [-10, 4.2, -203.5], size: 2.2 }, { pos: [40, 4.2, -221], size: 1.2 });
-  cullAlong(k, [[k.eye[0], k.eye[1], k.eye[2]], [k.eye[0] - 14, k.eye[1] + 9, 12], [k.eye[0] + 6, k.eye[1] + 5, 6]], { keep: 32, thin: .0003 }); await k.flush({ wet: .25 }); { const up = c => c.pos[1] > k.y(c.pos[0], c.pos[2]) + 1, deck = k.spots.cover.filter(up); k.spots.cover = k.spots.cover.filter(c => !up(c)); settle(k, { paths: false }); k.spots.cover.push(...deck) } // 다리 위 엄폐는 그대로, 땅 위에서 끝내 안 보이는 자리만 옮기거나 뺀다
+  cullAlong(k, [[k.eye[0], k.eye[1], k.eye[2]], [k.eye[0] - 14, k.eye[1] + 9, 12], [k.eye[0] + 6, k.eye[1] + 5, 6]], { keep: 32, thin: .0003 }); await k.flush({ wet: .25 }); skyZoom(k, { con: 1.75 }); { const up = c => c.pos[1] > k.y(c.pos[0], c.pos[2]) + 1, deck = k.spots.cover.filter(up); k.spots.cover = k.spots.cover.filter(c => !up(c)); settle(k, { paths: false }); k.spots.cover.push(...deck) } // 다리 위 엄폐는 그대로, 땅 위에서 끝내 안 보이는 자리만 옮기거나 뺀다
   return k.finish({ player: { pos: [0, ey, 0], yaw: .02, pitch: -.13, yawRange: [-.62, .62], pitchRange: [-.42, .22] }, photo: { pos: [6, ey + 6, 6], look: [0, 2, -90], fov: 46 },
     grade: { exposure: 1.1, sat: .92, contrast: 1.2, fog: { color: [.33, .41, .445], sun: [.95, .78, .56], sunK: .55, density: .00105, falloff: .012, base: 0, max: .94, start: 25, low: .0014, lowColor: [.50, .55, .565], lowH: 3 } } });
 }

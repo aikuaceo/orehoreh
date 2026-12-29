@@ -15,6 +15,8 @@ export function add(el,kids){ for(const c of [kids].flat(9)) if(c!=null&&c!==fal
 export const clear=el=>{ el.replaceChildren(); return el };
 /** u 단위를 CSS 값으로 */
 export const u=n=>`calc(${n}*var(--u))`;
+/** 도화지의 배율. 편 폴드처럼 큰 화면에서도 화소가 상한을 넘지 않게 shared/pace.js 가 정한다. max 는 이 도화지만의 상한 */
+export const dprOf=(w,h,cap=2,max)=>globalThis.__pace?globalThis.__pace.dpr(w,h,cap,max):Math.min(cap,globalThis.devicePixelRatio||1);
 
 // 누르면 곧바로 반응하고(소리·눌림), 손을 뗄 때 일이 일어난다. 목록을 끌면 눌림이 취소된다.
 let pressed=null; export const cancelPress=()=>{ if(pressed){ pressed.el.classList.remove('press'); pressed.dead=true; pressed=null } };
@@ -47,10 +49,11 @@ export function scroller(el,stage,{axis='y',onMove}={}){
   let p=null,v=0,raf=0; const get=()=>axis==='y'?el.scrollTop:el.scrollLeft, set=n=>{ axis==='y'?el.scrollTop=n:el.scrollLeft=n; onMove?.(get()) };
   el.classList.add('scr'); if(axis==='x') el.classList.add('x');
   const stop=()=>{ cancelAnimationFrame(raf); raf=0 };
-  el.addEventListener('pointerdown',e=>{ stop(); const q=stage.toLocal(e.clientX,e.clientY); p={id:e.pointerId,q0:axis==='y'?q.y:q.x,q:axis==='y'?q.y:q.x,s:get(),t:performance.now(),on:false}; v=0 });
-  addEventListener('pointermove',e=>{ if(!p||p.id!==e.pointerId||!el.isConnected) return; const a=stage.toLocal(e.clientX,e.clientY), q=axis==='y'?a.y:a.x; if(!p.on){ if(Math.abs(q-p.q0)<6*stage.u) return; p.on=true; cancelPress() } const n=performance.now(), d=q-p.q; v=v*.6+.4*(d/Math.max(1,n-p.t)); p.q=q; p.t=n; set(get()-d) });
-  const end=e=>{ if(!p||p.id!==e.pointerId) return; const on=p.on; p=null; if(!on) return; let l=performance.now(); const go=()=>{ const n=performance.now(), dt=Math.min(40,n-l); l=n; set(get()-v*dt); v*=Math.pow(.995,dt); if(Math.abs(v)>.02&&el.isConnected) raf=requestAnimationFrame(go); else raf=0 }; raf=requestAnimationFrame(go) };
-  addEventListener('pointerup',end); addEventListener('pointercancel',end);
+  // 창에 다는 듣는이는 누르고 있는 동안만 단다. 달아 둔 채로 두면 화면을 닫은 뒤에도 그 화면이 통째로 메모리에 남는다(두루마리 한 번에 요소 850개)
+  const off=()=>{ removeEventListener('pointermove',mv,true); removeEventListener('pointerup',end,true); removeEventListener('pointercancel',end,true) };
+  el.addEventListener('pointerdown',e=>{ stop(); off(); const q=stage.toLocal(e.clientX,e.clientY); p={id:e.pointerId,q0:axis==='y'?q.y:q.x,q:axis==='y'?q.y:q.x,s:get(),t:performance.now(),on:false}; v=0; addEventListener('pointermove',mv,true); addEventListener('pointerup',end,true); addEventListener('pointercancel',end,true) });
+  const mv=e=>{ if(!p||p.id!==e.pointerId) return; if(!el.isConnected){ p=null; off(); return } const a=stage.toLocal(e.clientX,e.clientY), q=axis==='y'?a.y:a.x; if(!p.on){ if(Math.abs(q-p.q0)<6*stage.u) return; p.on=true; cancelPress() } const n=performance.now(), d=q-p.q; v=v*.6+.4*(d/Math.max(1,n-p.t)); p.q=q; p.t=n; set(get()-d) };
+  const end=e=>{ if(!p||p.id!==e.pointerId) return; off(); const on=p.on; p=null; if(!on) return; let l=performance.now(); const go=()=>{ const n=performance.now(), dt=Math.min(40,n-l); l=n; set(get()-v*dt); v*=Math.pow(.995,dt); if(Math.abs(v)>.02&&el.isConnected) raf=requestAnimationFrame(go); else raf=0 }; raf=requestAnimationFrame(go) };
   el.addEventListener('wheel',e=>{ stop(); if(axis==='x'){ set(get()+(e.deltaY||e.deltaX)); e.preventDefault() } else requestAnimationFrame(()=>onMove?.(get())) },{passive:false});
   return {to:(n,smooth)=>{ stop(); if(!smooth) return set(n); const a=get(), t0=performance.now(), D=520; const go=()=>{ const t=clamp((performance.now()-t0)/D,0,1), e=1-Math.pow(1-t,3); set(a+(n-a)*e); if(t<1&&el.isConnected) raf=requestAnimationFrame(go) }; raf=requestAnimationFrame(go) },get,stop} }
 /** 누르고 있으면 되풀이 */

@@ -6,6 +6,7 @@ import {View} from './render/view.js';
 import {Camera} from './render/camera.js';
 import {Sound} from './render/sound.js';
 import {loadAtlas} from './atlas.js';
+import {pace} from '../shared/pace.js';
 import {stageOf} from './data/stages.js';
 import {defaultArmy, SHOW} from './data/units.js';
 import {SKILLS, SOLDIER_SKILLS} from './data/skills.js';
@@ -51,7 +52,7 @@ export async function createBattle(opts) {
   // 세 번 낮춰도 똑같이 33ms 면 처음 크기로 되돌리고 목표를 30장으로 바꾼다. 한 번 버거웠던 크기(cap) 위로는 한동안 올리지 않는다(시험 art/g1lead/pace.mjs)
   let half = !!st.tuned?.half, tries = 0, from = null, cap = 1, calm = 0;
   function tune(dt) {
-    if (st.autoScale === false || navigator.webdriver || dt <= 0 || state.t < 2) return; const rs0 = v.rs, q0 = v.depQ, h0 = half, lim = ft > .045 ? .6 : 1.4, goal = half ? .0333 : .0167; ft = ft ? ft + (dt - ft) * .05 : dt;
+    if (st.autoScale === false || navigator.webdriver || dt <= 0 || state.t < 2) return; const rs0 = v.rs, q0 = v.depQ, h0 = half, lim = ft > .045 ? .6 : 1.4, goal = half || pace.target < 45 ? .0333 : .0167; ft = ft ? ft + (dt - ft) * .05 : dt;
     if (half && ft < .026) half = false; if (ft > goal * (half ? 1.25 : 1.4)) { slow += dt; quick = 0; } else if (ft < goal * 1.065) { quick += dt; slow = Math.max(0, slow - dt); if (!half) tries = 0; } else slow = quick = 0;
     if (slow > lim) { slow = 0; if (half || Math.abs(ft - .0333) > .0014) tries = 0; else { if (!tries) from = {q: v.depQ, rs: v.rs, cap}; tries++; }
       if (tries > 3) { half = true; tries = 0; if (v.depQ !== from.q) v.setDepth(undefined, from.q); v.rs = from.rs; cap = from.cap; v.resize(); } else if (!v.depEase() /* depth */ && v.rs > .56) { cap = Math.max(.55, v.rs * .97); calm = 0; v.rs = Math.max(.55, v.rs * .85); v.resize(); }

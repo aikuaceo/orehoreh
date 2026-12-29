@@ -5,6 +5,8 @@ import {NATIONS} from '../shared/nations.js';
 import {HEROES} from '../shared/heroes.js';
 import {openArchive} from '../shared/record.js';
 
+// 점검이 빌려 쓴 저장을 되돌린다(앱에서는 세 게임과 대문의 저장이 한곳에 있다. shared/pace.js 의 첫 줄과 같은 일)
+try { const c = JSON.parse(localStorage.getItem('oreh.check.keep') || 'null'); if (c) { for (const k of Object.keys(localStorage)) if (k.startsWith(c.like) && !(k in c.data)) localStorage.removeItem(k); for (const k in c.data) localStorage.setItem(k, c.data[k]); localStorage.removeItem('oreh.check.keep') } } catch {}
 const $ = id => document.getElementById(id), DAY = 864e5, T0 = Date.UTC(1950, 5, 25), LAST = 1128;
 const iso = d => new Date(T0 + d * DAY).toISOString().slice(0, 10), dayOf = s => Math.round((Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) - T0) / DAY);
 const words = s => `${+s.slice(0, 4)}년 ${+s.slice(5, 7)}월 ${+s.slice(8, 10)}일`;
@@ -70,7 +72,8 @@ function show(i) { const b = B[ORDER[i]]; if (b === cur) return; ticks.forEach(t
 function put(v, fromInput) { day = Math.max(0, Math.min(LAST, v)); $('hd').style.left = day / LAST * 100 + '%'; if (!fromInput) $('t').value = Math.round(day); $('t').setAttribute('aria-valuetext', words(iso(Math.round(day)))); show(near(day)); draw(day, cur); }
 const PATH = {on: 'M7 5h4v14H7zM13 5h4v14h-4z', off: 'M7 4l13 8-13 8z'};
 function setPlay(v) { playing = v; $('pi').setAttribute('d', v ? PATH.on : PATH.off); $('play').setAttribute('aria-label', v ? '멈춤' : '재생'); if (v) { last = 0; requestAnimationFrame(tick); } }
-function tick(now) { if (!playing) return; const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
+function tick(now) { if (!playing) return; if (last && now - last < 30) { requestAnimationFrame(tick); return; }      // 지도는 1초에 30장이면 충분하다(전화기가 덜 뜨겁다)
+  const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
   if (seen && !hold) { pos += dt / 1.55; const i = Math.min(ORDER.length - 1, Math.floor(pos)), u = Math.min(1, Math.max(0, (pos - i - .45) / .55)), a = B[ORDER[i]].d, b = i + 1 < ORDER.length ? B[ORDER[i + 1]].d : LAST; put(a + (b - a) * u * u * (3 - 2 * u)); if (pos >= ORDER.length) { put(LAST); return setPlay(false); } }
   requestAnimationFrame(tick); }
 $('play').onclick = () => { if (!playing && day >= LAST) pos = 0; else pos = near(day); setPlay(!playing); };
@@ -78,18 +81,29 @@ $('t').addEventListener('input', e => { setPlay(false); put(+e.target.value, tru
 const watch = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); watch.observe($('war'));
 
 // ── 게임 셋 ──
-const L = window.GAME_LINKS || {g1: './g1/', g2: './g2/', g3: './g3/'}, ext = !!window.GAME_LINKS;
+const L = window.GAME_LINKS || {g1: './g1/', g2: './g2/', g3: './g3/'}, APP = window.OrehPhone || null, ext = !!window.GAME_LINKS && !APP;      // APP: 설치 앱 안에서 열렸다
 const GAMES = [
   ['g1', '방어선', '병사 예순 명의 중대를 이끌고 진지를 지키고 고지를 오르는 도트 부대 전투.', '가로 화면 · 한 판 3분 안팎', '도트로 그린 강변의 부대 전투'],
   ['g2', '저격수', '숨을 고르고, 바람을 읽고, 한 발로 길을 여는 1인칭 3D 저격 임무.', '세로 화면 · 한 판 1–2분', '조준경 너머로 보이는 마을과 다리'],
   ['g3', '무명', '이름을 남기지 않은 택견 고수가 네 신의 기운으로 적의 물결을 막는 3D 무쌍 액션.', '가로 화면 · 한 판 2분 안팎', '백호, 청룡, 주작, 현무가 둘러선 가운데 서 있는 흰 머리의 무인']];
 const MOVE = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-$('games').innerHTML = GAMES.map(([g, n, t, s, alt]) => `<a class="game ${g}" href="${L[g]}"${ext ? ' target="_blank" rel="noopener"' : ''}>${MOVE ? `<video src="./hub/${g}.mp4" poster="./hub/${g}.jpg" muted loop playsinline preload="none" aria-label="${alt}"></video>` : `<img src="./hub/${g}.jpg" alt="${alt}">`}<div class="tx"><h2>${n}</h2><p>${t}</p><small>${s}</small><b>시작</b></div></a>`).join('');
+$('games').innerHTML = GAMES.map(([g, n, t, s, alt]) => `<a class="game ${g}" href="${L[g]}"${ext ? ' target="_blank" rel="noopener"' : ''}>${MOVE ? `<video ${APP ? 'data-' : ''}src="./hub/${g}.mp4" poster="./hub/${g}.jpg" muted loop playsinline preload="none" aria-label="${alt}"></video>` : `<img src="./hub/${g}.jpg" alt="${alt}">`}<div class="tx"><h2>${n}</h2><p>${t}</p><small>${s}</small><b>시작</b></div></a>`).join('');
 // 짧은 전투 영상은 보이는 동안만 돈다. 재생이 막히면 첫 장면 그림이 그대로 남는다
-const film = new IntersectionObserver(E => { for (const e of E) e.isIntersecting ? e.target.play().catch(() => 0) : e.target.pause(); }, {threshold: .15}); for (const v of $('games').querySelectorAll('video')) { v.muted = true; film.observe(v); }
+// (앱 안에서는 영상을 통째로 읽어 메모리에서 튼다. 앱의 파일은 조각으로 나눠 받을 수 없기 때문이다)
+const fetchFilm = async v => { const u = v.dataset.src; if (!u) return; delete v.dataset.src; try { v.src = URL.createObjectURL(await (await fetch(u)).blob()); } catch {} };
+const film = new IntersectionObserver(async E => { for (const e of E) { const v = e.target; v._on = e.isIntersecting; if (!v._on) { v.pause(); continue; } await fetchFilm(v); if (v._on) v.play().catch(() => 0); } }, {threshold: .15}); for (const v of $('games').querySelectorAll('video')) { v.muted = true; film.observe(v); }
+
+// ── 설치 앱에서만: 내 전화기로 점검하기 ──
+if (APP) {
+  const s = document.createElement('section'); s.className = 'trial band'; s.id = 'trial'; const W = [['g1,g2,g3', 10, '세 게임 이어서', '10분씩, 모두 30분'], ['g1', 20, '방어선', '20분'], ['g2', 20, '저격수', '20분'], ['g3', 20, '무명', '20분']];
+  s.innerHTML = `<h2>내 전화기로 점검하기</h2><p>게임이 스스로 싸움을 이어 가는 동안 온도, 배터리, 메모리와 1초에 그린 장수를 적어 두었다가 끝나면 보여 드립니다. 충전기를 빼고 눌러 두면 됩니다. 놀던 기록은 바뀌지 않습니다.</p><div class="ways">${W.map(([g, m, a, b], i) => `<button type="button" data-i="${i}"><b>${a}</b><span>${b}</span></button>`).join('')}</div>`;
+  s.onclick = e => { const b = e.target.closest('button'); if (!b) return; const [g, m] = W[+b.dataset.i], [first, ...next] = g.split(','); location.href = `../${first}/index.html?check=${m}&first=1${next.length ? '&next=' + next.join(',') : ''}`; };
+  $('games').after(s); const a = document.createElement('a'); a.href = '#trial'; a.textContent = '점검하기'; a.className = 'line'; $('arch').after(a);
+}
 
 // ── 이름의 벽 ──
 const over = $('over'); let busy = false;
+window.__back = () => { if (!busy) return false; dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return true; };      // 앱의 뒤로 가기: 열린 기록관부터 닫는다
 async function archive(o = {}) { if (busy) return; busy = true; hold = true; over.classList.add('on'); document.body.style.overflow = 'hidden'; try { await openArchive({root: over, theme: 'dark', ...o}); } catch (e) { console.error(e); } over.classList.remove('on'); over.replaceChildren(); document.body.style.overflow = ''; busy = hold = false; last = 0; }
 $('arch').onclick = () => archive(); $('rec').onclick = () => cur && archive({battleId: cur.id});
 const idx = new Map(B.map((b, i) => [b.id, i])), when = h => h.battles.length ? Math.min(...h.battles.map(id => idx.get(id) ?? 99)) : 99;

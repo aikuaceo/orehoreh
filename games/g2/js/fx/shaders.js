@@ -45,7 +45,7 @@ attribute vec4 aLook;   // 불빛 세기, 깎임(0..1), 부호화 방식, 좌우
 attribute vec4 aGlow;   // 둘레 불빛(rgb), 땅에서 부드럽게 끊는 정도(1/m)
 attribute vec4 aAxis;   // 기울기/진행 방향/법선, 땅 높이
 uniform vec3 uSunDir; uniform float uViewH;
-varying vec2 vUv; flat varying vec4 vBA; flat varying vec4 vMA; flat varying vec4 vBB; flat varying vec4 vMB; flat varying vec4 vFr; varying vec4 vCol; flat varying vec4 vLook; varying vec3 vGlow; varying vec4 vSun; varying vec2 vFade;
+varying vec2 vUv; flat varying vec4 vBA; flat varying vec4 vMA; flat varying vec4 vBB; flat varying vec4 vMB; flat varying vec4 vFr; varying vec4 vCol; flat varying vec4 vLook; varying vec3 vGlow; varying vec4 vSun; varying vec3 vFade;
 void cell(float i, out vec4 b, out vec4 m){ int k = int(i + .5); ivec2 c = ivec2((k & 127)*2, k >> 7); b = texelFetch(uTab, c, 0); m = texelFetch(uTab, c + ivec2(1,0), 0); }
 void main(){
   vec3 C = aPos.xyz; float hs = aPos.w; float asp = aShape.x; float type = aShape.z; float bias = aShape.w;
@@ -80,7 +80,7 @@ void main(){
   vCol.a *= alphaK * (type<.5||type>2.5 ? smoothstep(.25, 1.15, dist/max(hs,.4)) : smoothstep(.0, .5, dist/max(hs,.2)));
   // 조준경(좁은 화각)으로 볼 때 코앞의 연기·먼지가 렌즈를 덮지 않게: 4m 안은 거의 비치고 34m 부터 제 진하기
   if(projectionMatrix[1][1] > 4.2 && aLook.z < 1.5) vCol.a *= mix(.13, 1., smoothstep(4., 34., dist));
-  vFade = vec2(aGlow.w>0. ? (P.y - aAxis.w)*aGlow.w : 1., abs(aLook.w)-1.);
+  vFade = vec3(aGlow.w>0. ? (P.y - aAxis.w)*aGlow.w : 1., abs(aLook.w)-1., dist);
   if(type>.5 && type<2.5) vFade.x = 1.;
   vec3 transformed = P; vec4 worldPosition = vec4(P,1.);
   vec4 mvPosition = viewMatrix*worldPosition;
@@ -98,7 +98,7 @@ export const PARTICLE_FS = /* glsl */`
 uniform sampler2D uAtlas, uMV, uNoise;
 uniform vec3 uSunCol, uSkyCol, uGndCol, uFill, uSunDir; uniform vec2 uTexel; uniform float uDetail;
 float uSunDirY(){ return uSunDir.y; }
-varying vec2 vUv; flat varying vec4 vBA; flat varying vec4 vMA; flat varying vec4 vBB; flat varying vec4 vMB; flat varying vec4 vFr; varying vec4 vCol; flat varying vec4 vLook; varying vec3 vGlow; varying vec4 vSun; varying vec2 vFade;
+varying vec2 vUv; flat varying vec4 vBA; flat varying vec4 vMA; flat varying vec4 vBB; flat varying vec4 vMB; flat varying vec4 vFr; varying vec4 vCol; flat varying vec4 vLook; varying vec3 vGlow; varying vec4 vSun; varying vec3 vFade; uniform vec4 uAim[2];
 ${FIRE_RAMP}
 ${FOG_SPLIT}
 void main(){
@@ -137,6 +137,8 @@ void main(){
   }
   if(vSun.z > .5){ vec2 eA = min(uA - vBA.xy, vBA.zw - uA)*vMA.zw/uTexel, eB = min(uB - vBB.xy, vBB.zw - uB)*vMB.zw/uTexel; float fe = mix(smoothstep(.5,2.,min(eA.x,eA.y)), smoothstep(.5,2.,min(eB.x,eB.y)), b); rgb *= fe; al *= fe; } // 크게 확대될 때 그림 칸 끝이 가는 줄로 보이지 않게
   float f = clamp(vFade.x, 0., 1.); rgb *= f; al *= f;
+  // 조준경의 한가운데는 늘 맑게: 눈과 표적 사이의 연기와 먼지를 옅게 한다(표적 뒤의 것과 불빛은 그대로)
+  if(uAim[0].w > .5 && kind < 1.5){ float q = length(gl_FragCoord.xy - uAim[0].xy)/uAim[0].z, m = 1. - .72*(1. - smoothstep(.10,.52,q))*(1. - smoothstep(uAim[1].x + 1., uAim[1].x + 7., vFade.z)); rgb *= m; al *= m; }
   vec3 ins, tr; fxFog(ins, tr);
   gl_FragColor = vec4(rgb*tr + ins*al, al);
   #include <tonemapping_fragment>

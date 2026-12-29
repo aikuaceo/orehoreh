@@ -2,11 +2,13 @@
 import {h,icon,btn,fmt,tap,resTag} from './dom.js'; import {P,onProfile} from '../data/profile.js'; import {audio} from '../../shared/audio.js';
 export const app={stage:null,field:null,chapter:null,screens:{},root:null,params:new URLSearchParams(location.search)};
 export const sfx=(n,o)=>audio.sfx(n,o);
-export function toast(text,{kind='',ic,ms=1900}={}){ const box=document.getElementById('toast'); if(!box) return; for(const e of box.children) if(e.textContent===text) return; while(box.children.length>2) box.firstChild.remove(); const t=h('div.t'+(kind?'.'+kind:''),ic?icon(ic,15):null,ic?' ':null,text); box.append(t); setTimeout(()=>t.classList.add('out'),ms); setTimeout(()=>t.remove(),ms+450) }
+/** 떠 있는 알림을 모두 거둔다. 결과와 기록 앞에서는 아무것도 덮지 않는다 */
+export const hush=()=>document.getElementById('toast')?.replaceChildren();
+export function toast(text,{kind='',ic,ms=1900}={}){ const box=document.getElementById('toast'); if(!box) return; for(const e of box.children) if(e._q===text&&!e.classList.contains('out')) return; while(box.children.length>2) box.firstChild.remove(); const t=h('div.t'+(kind?'.'+kind:''),ic?icon(ic,15):null,ic?' ':null,text); t._q=text; box.append(t); setTimeout(()=>t.classList.add('out'),ms); setTimeout(()=>t.remove(),ms+450) }
 
 // ── 화면(메뉴) 이동. 등록: app.screens.growth={full,dark,title,sub,mount(el,params,api)}
 const st=[]; const layer=()=>document.getElementById('menu');
-const cover=()=>{ const f=app.field, full=st.some(s=>s.def.full), any=st.length>0; f?.setRender?.(!full); f?.setDim?.(any&&!full?.55:1); app.root.classList.toggle('covered',full); app.root.classList.toggle('menu',any) };
+const cover=()=>{ const f=app.field, full=st.some(s=>s.def.full), any=st.length>0; f?.setRender?.(!full); f?.setStill?.(full); f?.setDim?.(any&&!full?.55:1); app.root.classList.toggle('covered',full); app.root.classList.toggle('menu',any) };
 export const nav={
   get top(){ return st[st.length-1]?.name||null }, get open_(){ return st.length>0 },
   open(name,params={}){ const [id,arg]=name.split(':'); const def=app.screens[id]; if(!def) return; if(arg) params={...params,tab:arg}; const cur=st[st.length-1]; if(cur&&cur.name===id&&!def.again){ cur.api?.show?.(params); return } app.guide?.end(); if(def.full) while(st.length) this._drop(); audio.sfx('ui_open');

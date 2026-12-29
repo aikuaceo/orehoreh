@@ -13,7 +13,7 @@ export const SUN = {
   night: {s: [.86, .50], k: .70, d: .90, c: [.48, .58, .84], w: [1.06, 1.12, 1.24], r: 1.05},
 };
 const WXK = {rain: .55, snow: .74, fog: .66, dust: .82, blizzard: .60};       // 흐린 날에는 해의 몫과 그늘이 옅어진다
-export function sunOf(light, wx, season) { const L = SUN[light] || SUN.day, q = WXK[wx] ?? 1, w = season === 'winter' && light === 'day' ? 1.25 : 1; return {sx: L.s[0] * w, sy: L.s[1] * w, k: L.k * lerp(.45, 1, q), d: L.d * q, r: L.r * lerp(.5, 1, q), c: [...L.c], w: wx === 'dust' && light === 'dusk' ? [1.10, .99, .88] : [...L.w]}; }
+export function sunOf(light, wx, season) { const L = SUN[light] || SUN.day, q = WXK[wx] ?? 1, w = season === 'winter' && light === 'day' ? 1.25 : 1; return {sx: L.s[0] * w, sy: L.s[1] * w, k: L.k * lerp(.45, 1, q), d: L.d * q, r: L.r * lerp(.5, 1, q), c: season === 'winter' && (light === 'dusk' || light === 'dawn') ? [.54, .61, .80] /* 눈 위의 그늘은 보랏빛이 아니라 푸른빛 */ : [...L.c], w: wx === 'dust' && light === 'dusk' ? [1.10, .99, .88] : [...L.w]}; }
 // 지금의 빛. View 가 하나 갖는다(this.lit)
 export class Light {
   constructor(v) { this.v = v; this.sx = .5; this.sy = .3; this.k = .4; this.d = .5; this.r = .4; this.c = [.6, .6, .8]; this.w = [1, 1, 1]; this.fx = this.fy = 0; this.fz = 1 / 200; this.fk = 0; this.o = null; }

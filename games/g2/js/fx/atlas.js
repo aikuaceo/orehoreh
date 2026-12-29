@@ -6,7 +6,7 @@ const W = 2048; // 원본 기준 아틀라스 너비
 
 export class FxAtlas {
   constructor({ THREE, base, quality, maxH }) {
-    this.THREE = THREE; this.base = base; this.k = quality === 'low' ? .5 : quality === 'mid' ? .75 : 1; this.H = maxH || 2688;
+    this.THREE = THREE; this.base = base; this.k = quality === 'low' ? .5 : quality === 'mid' || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) ? .75 : 1; // 전화기는 4분의 3이면 넉넉하다(29MB → 16MB) this.H = maxH || 2688;
     this.sheets = {}; this.packs = {}; this.free = [[0, this.H]]; this.queue = []; this.sun = new THREE.Vector3(.4, .6, .5).normalize(); this.renderer = null; this.clock = 0;
     const rt = (w, h, mip) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.NoColorSpace });
     this.color = rt(W * this.k, this.H * this.k, true); this.motion = rt(W / 4, this.H / 4, false); this.noise = rt(256, 256, true);
@@ -53,16 +53,16 @@ export class FxAtlas {
   }
   async load(P) {
     try {
-      const bl = await (await grab(this.base + P.file)).blob();
+      const bl = P.blob ||= await (await grab(this.base + P.file)).blob(); // 묶인 채로(다섯 장 2MB) 지니고 있다가 다시 구울 때 쓴다
       P.bmp = await createImageBitmap(bl, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       if (P.y < 0) { P.bmp.close?.(); P.bmp = null; } else if (this.renderer) this.bakeFile(P); else this.queue.push(P);
     } catch (e) { P.failed = String(e); }
   }
   setRenderer(r) { if (this.renderer || !r) return; this.renderer = r; this.bakeNoise(); for (const k in this.packs) { const P = this.packs[k]; if (P.y >= 0 && P.state === 'wait' && !P.bmp) this.bakeProc(P); } for (const P of this.queue) if (P.bmp) this.bakeFile(P); this.queue.length = 0; }
-  // 전화기가 그림 기억을 거두어 갔다가 돌려준 뒤: 구워 둔 것이 모두 사라졌으므로 임시 그림부터 다시 굽고, 파일은 브라우저 저장소에서 다시 읽는다
+  // 전화기가 그림 기억을 거두어 갔다가 돌려준 뒤: 구워 둔 것이 모두 사라졌으므로 임시 그림부터 다시 굽고, 파일은 지니고 있던 것을 다시 푼다
   again() { if (!this.renderer) return; this.noiseDone = false; this.bakeNoise(); for (const k in this.packs) { const P = this.packs[k]; if (P.y < 0) continue; this.bakeProc(P); if (P.file && P.state === 'ready') P.loading = this.load(P); } }
   // 햇빛 방향(화면 기준 x 오른쪽, y 위, z 카메라 쪽)이 바뀌면 다시 굽는다
-  setSun(v) { if (this.sun.angleTo(v) < .12) return; this.sun.copy(v).normalize(); for (const k in this.packs) { const P = this.packs[k]; if (P.state === 'ready' && P.file) P.loading = this.load(P); } }
+  setSun(v) { const a = this.sun.angleTo(v); if (this.sunAt === undefined ? a < .02 : a < .35 || this.clock - this.sunAt < 1.5) return; this.sunAt = this.clock; this.sun.copy(v).normalize(); for (const k in this.packs) { const P = this.packs[k]; if (P.state === 'ready' && P.file) P.loading = this.load(P); } }
   pass(rt, x, y, w, h, mat) {
     const r = this.renderer, o = r.getRenderTarget(), ac = r.autoClear, sm = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
     rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true; this.quad.material = mat; r.setRenderTarget(rt); r.render(this.scene, this.cam);

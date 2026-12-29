@@ -163,6 +163,25 @@ function standin(id){ const N=10,R=14,L=id==='dragon'?10:3.4, g=new THREE.Buffer
   const cl={}; for(const c of ['idle','stand','run','fly','leap','roar']) cl[c]={dur:.8,loop:true,fps:F/.8,n:F,Q:q,T:t,tb:[0],name:c}; const flames=[]; for(let i=1;i<N;i++) for(const s of [-1,0,1]) flames.push({bone:'b'+i,p:[s*.4,1.6-Math.abs(s)*.4,L/2-i*L/N],n:[s*.7,.7,-.2],s:.3,l:.35}); const d=new Uint8Array(64*64*4); for(let i=0;i<4096;i++){ const y=i>>6,b=(y+((i&63)>>3))%16<4; d.set(b?[36,64,110,255]:[234,246,255,255],i*4) } const tx=new THREE.DataTexture(d,64,64); tx.colorSpace=THREE.SRGBColorSpace; tx.needsUpdate=true;
   return {id,meta:{standin:true,height:2},geo:g,bones,clips:cl,flames,sockets:{mouth:{bone:'b0',p:[0,1.2,L/2]},head:{bone:'b1',p:[0,1.6,L/2-.3]},tail:{bone:'b'+(N-1),p:[0,1.2,-L/2]}},tex:tx} }
 
+// ───────────────────────── 구도 지킴이
+// 신은 카메라 코앞이나 화면 밖으로 나가지 않는다: 주인공보다 카메라 쪽이면 그 뒤로 물리고, 옆이나 멀리 벗어나면 안으로 당긴다.
+// 보이는 자리만 옮긴다(판정과 땅의 자국은 그대로). 카메라를 따로 잡는 필살기에서는 spawn 에 free:1 을 주어 끈다
+const GD={on:false,x:0,z:0,fx:0,fz:1,dh:9,tw:.7,cy:5,up:.07,th:.36}, _gv=V(), _gh=V();
+function guardAt(cam){ const h=TOON.heroNow?.(); GD.on=false; if(!h||!(SEE.value.z>0)) return; const x=h.x-cam.position.x,z=h.z-cam.position.z,l=Math.hypot(x,z); if(l<4||l>16) return; GD.on=true; GD.x=cam.position.x; GD.z=cam.position.z; GD.fx=x/l; GD.fz=z/l; GD.dh=l; GD.th=Math.tan(cam.fov*Math.PI/360); GD.tw=GD.th*cam.aspect; cam.getWorldDirection(_gv); GD.cy=cam.position.y; GD.up=Math.tan(cam.fov*Math.PI/360-Math.asin(clamp(-_gv.y,-1,1))) }
+const soft=(x,w)=>(x+Math.sqrt(x*x+w*w))/2;
+/** v 를 제자리에서 고친다. front 주인공보다 카메라 쪽으로 나와도 되는 걸음(음수면 그만큼 뒤에), side 화면 반 폭의 몫, far 주인공 뒤로 가도 되는 걸음 */
+export function frame(v,front,side=.8,far=99){ if(!GD.on) return v; const dx=v.x-GD.x,dz=v.z-GD.z; let d=dx*GD.fx+dz*GD.fz, l=dx*GD.fz-dz*GD.fx; const lo=GD.dh-front, hi=GD.dh+far; d=lo+soft(d-lo,.9); if(far<90) d=hi-soft(hi-d,1.6); const hw=d*GD.tw,a=hw*side*.55,b=hw*side; let s=Math.abs(l); if(s>a) s=a+(b-a)*Math.tanh((s-a)/(b-a)); l=l<0?-s:s; v.x=GD.x+GD.fx*d+GD.fz*l; v.z=GD.z+GD.fz*d-GD.fx*l; return v }
+/** 그 자리에서 화면 위 끝의 높이(위로 k 만큼의 화면을 남긴다) */
+const topAt=(x,z,k=.05)=>{ const d=Math.max(2,(x-GD.x)*GD.fx+(z-GD.z)*GD.fz); return GD.cy+d*(GD.up-2*k*GD.th) };
+/** v.y 가 화면 위 끝에서 m 만큼 아래에 머물게 부드럽게 누른다 */
+export function under(v,m=0){ if(!GD.on) return v; const t=topAt(v.x,v.z)-m, a=t-1; if(v.y>a) v.y=t-Math.exp(-(v.y-a)); return v }
+// d 주인공 뒤로 물리는 몫(몸 크기에 곱함) · side 몸 가운데가 있을 너비 · far 주인공 뒤 한도 · f,h 머리의 앞·높이(첫 순간의 짐작) · top 머리 꼭대기까지 더 남길 높이 · hs 머리가 있을 너비 · low 땅에서 떠 있을 가장 낮은 높이
+const HOLD={tiger:{d:.62,side:.60,far:7,f:1.6,h:1.9,top:.46,hs:.70,low:0},turtle:{d:.70,side:.62,far:8,f:1.1,h:2.9,top:.42,hs:.66,low:0},bird:{d:.1,side:.60,far:14,f:1.9,h:1.4,top:.55,hs:.72,low:.9}};
+function hold(p){ const g=p.group.position,s=p.group.scale.x,H=HOLD[p.kind],hf=p.S.ctx.fx?.k?.core?.heightAt,y0=hf?(hf(g.x,g.z)||0):0,ry=p.group.rotation.y; frame(g,-H.d*s,H.side,H.far); const y1=hf?(hf(g.x,g.z)||0):0; g.y+=y1-y0;
+  const o=p._ho; if(o?.ok) _gh.copy(o); else _gh.set(Math.sin(ry)*H.f*s,H.h*s,Math.cos(ry)*H.f*s); const hx=g.x+_gh.x,hz=g.z+_gh.z, l=(hx-GD.x)*GD.fz-(hz-GD.z)*GD.fx, d=Math.max(3,(hx-GD.x)*GD.fx+(hz-GD.z)*GD.fz), b=d*GD.tw*H.hs, a=b*.6, q=Math.abs(l);
+  if(q>a){ const e=(a+(b-a)*Math.tanh((q-a)/(b-a))-q)*Math.sign(l); g.x+=GD.fz*e; g.z-=GD.fx*e }
+  const up=g.y-y1, lo=H.low*s, m=Math.max(lo,topAt(g.x+_gh.x,g.z+_gh.z)-y1-_gh.y-H.top*s); if(up>lo){ const w=Math.max(.25,(m-lo)*.35), a2=m-w; if(up>a2) g.y=y1+m-w*Math.exp(-(up-a2)/w) } }
+
 // ───────────────────────── 짐승 한 마리
 let uid=0; const _m=new THREE.Matrix4(),_q=Q(),_a={};
 export class Spirit{
@@ -173,7 +192,7 @@ export class Spirit{
     // 재질: 값 묶음(own)을 다섯 그리기가 함께 쓴다
     const own=this.u=spiritUniforms(def.uniforms?def.uniforms():{}); if(L.drift) own.uDrift.value.set(...L.drift); const mats=(def.materials?.(this,own,A)||[]), body=mats.length?mats:[spiritMat({map:A.tex,own,...L.body})], side=L.side??L.body?.side??THREE.FrontSide, vp=L.vertPars||'',vt=L.vert||'';
     const mk=(mat,ro,name)=>{ const m=new THREE.SkinnedMesh(A.geo,mat); m.frustumCulled=false; m.renderOrder=ro; m.name=name; m.bind(this.skeleton,_m.identity()); m.castShadow=m.receiveShadow=false; this.group.add(m); return m };
-    this.zpass=mk(depthMat(own,side,vp,vt),order,'z'); this.line=mk(spiritLine({own,vertPars:vp,vert:vt,...L.line}),order+.1,'line'); this.mesh=mk(body.length>1?body:body[0],order+.2,'body'); this.aura=L.aura===false?null:mk(spiritAura({own,vertPars:vp,vert:vt,...L.aura}),order+.05,'aura'); if(body.length<2) for(const m of [this.zpass,this.line,this.mesh,this.aura]) if(m) m.geometry=A.geo;
+    this.zpass=mk(depthMat(own,side,vp,vt),order,'z'); this.line=mk(spiritLine({own,vertPars:vp,vert:vt,...L.line}),order+.1,'line'); this.mesh=mk(body.length>1?body:body[0],order+.2,'body'); this.aura=L.aura===false?null:mk(spiritAura({own,vertPars:vp,vert:vt,...L.aura}),order+.05,'aura'); if(body.length<2) for(const m of [this.zpass,this.line,this.mesh,this.aura]) if(m) m.geometry=A.geo; if(A.meta?.standin) for(const m of [this.zpass,this.line,this.mesh,this.aura]) if(m) m.visible=false; /* 몸을 받지 못했으면 통나무 같은 대역 대신 신의 불꽃만 달린다 */
     this.mesh.onBeforeRender=(r,s,cam)=>{ own.uLV.value.copy(TOON.light.dir).transformDirection(cam.matrixWorldInverse) };
     // 불꽃
     const an=(def.flames||A.flames).map(f=>({...f,i:A.bones.findIndex(b=>b[0]===f.bone)})).filter(f=>f.i>=0); this.flame=an.length?spiritFlame({anchors:an,own,order:order+.4,...L.flame}):null; this.fm=this.bones.map(()=>new THREE.Matrix4()); if(this.flame){ S.root.add(this.flame.mesh); this.flame.mesh.visible=false } this.boneM=a=>this.fm[a.i];
@@ -183,7 +202,7 @@ export class Spirit{
     const nb=this.nb; this.q0=new Float32Array(nb*4); this.qn=new Float32Array(nb*4); this.t0=new Float32Array(nb*3); this.tn=new Float32Array(nb*3); this._ev={}; Object.assign(this,def.methods||{}); def.setup?.(this,S.ctx) }
 
   /** o={x,y,z,dir,pitch,roll,scale,clip,speed,fadeIn,tint,glow,flame,opacity,follow,off:[앞,위,옆],life} */
-  start(o={}){ const u=this.u; this.id=++uid; this.o=o; this.done=false; this.active=true; this.age=0; this._path=null; this._end=null; this._fade=null; this._in=null; this._ev={}; this.follow=o.follow||null; this.off=o.off||[0,0,0]; this.life=o.life??Infinity; const g=this.group; g.position.set(o.x||0,o.y||0,o.z||0); g.rotation.set(o.pitch||0,o.dir||0,o.roll||0); g.scale.setScalar((o.scale??1)*(this.def.scale??1)); g.visible=true;
+  start(o={}){ const u=this.u; this.id=++uid; this.o=o; this.done=false; this.active=true; this.age=0; this._path=null; this._end=null; this._fade=null; this._in=null; this._ev={}; this._raw=null; this._yield=null; if(this._ho) this._ho.ok=false; this.follow=o.follow||null; this.off=o.off||[0,0,0]; this.life=o.life??Infinity; const g=this.group; g.position.set(o.x||0,o.y||0,o.z||0); g.rotation.set(o.pitch||0,o.dir||0,o.roll||0); g.scale.setScalar((o.scale??1)*(this.def.scale??1)); g.visible=true;
     this.opacity=o.opacity??1; this.dissolve=0; this.flameK=o.flame??1; this.glow=o.glow??1; u.uFlash.value=0; if(o.tint){ const c=new THREE.Color(o.tint.color||o.tint); u.uTint.value.set(c.r,c.g,c.b,o.tint.k??.85) } else u.uTint.value.set(1,1,1,0);
     this.clip=null; this.play(o.clip||this.def.clip||Object.keys(this.asset.clips)[0],{speed:o.speed??1,fade:0,at:o.at||0}); const f=o.fadeIn??.18; if(f>0){ this._in={t:0,dur:f}; this.dissolve=1 } this.def.start?.(this,o,this.S.ctx); this.pose(0); this._sync(); this.flame?.reset(); this._push(0); return this }
   /** 동작 바꾸기. loop 를 적지 않으면 동작에 적힌 대로 */
@@ -208,11 +227,14 @@ export class Spirit{
   _walk(dt){ const P=this._path; if(!P) return; P.t+=dt; let u=P.t/P.dur; const over=u>=1; if(P.loop) u%=1; else u=Math.min(1,u); const e=P.ease(u), r=P.fn(e)||{}, g=this.group; let d=r.dir,pt=r.pitch; const y=r.y??g.position.y; if(d===undefined||pt===undefined){ const h=.004,b=P.fn(Math.min(1,e+h))||r,a=P.fn(Math.max(0,e-h))||r,dx=b.x-a.x,dz=b.z-a.z,dy=(b.y??0)-(a.y??0),l=Math.hypot(dx,dz); if(d===undefined) d=l>1e-6?Math.atan2(dx,dz):g.rotation.y; if(pt===undefined) pt=P.tilt?-Math.atan2(dy,Math.max(l,1e-6))*P.tilt*(l+Math.abs(dy)>1e-6?1:0):0 }
     g.position.set(r.x??g.position.x,y,r.z??g.position.z); g.rotation.set(pt,d,r.roll??0); if(r.scale) g.scale.setScalar(r.scale*(this.def.scale??1)); if(over&&!P.loop){ const th=P.then; if(this._path===P) this._path=null; th?.(this) } }
   _sync(){ this.group.updateMatrixWorld(true); if(this.flame) for(let i=0;i<this.nb;i++) this.fm[i].multiplyMatrices(this.bones[i].matrixWorld,this.inv[i]) }
-  _push(dt){ const u=this.u; u.uDis.value=clamp(this.dissolve); u.uFade.value=clamp(this.opacity); u.uGlow.value=this.glow; const live=(1-this.dissolve*.6)*Math.min(1,this.opacity*1.3); u.uAura.value=(this.auraK??1)*this.flameK*(.4+.6*live); if(this.aura) this.aura.visible=this.flameK>.03&&!this.S.low; if(this.flame){ this.flame.amount=this.flameK*live*(this._in?.7+.6*this.dissolve:1); this.flame.count=this.S.low?Math.ceil(this.flame.n/2):this.flame.n; this.flame.update(dt,this.boneM,this.group.scale.x) } }
+  _push(dt){ const u=this.u; u.uDis.value=clamp(this.dissolve); u.uFade.value=clamp(this.opacity)*(this._yield!=null?Math.max(0,1-this._yield/.24):1); u.uGlow.value=this.glow; const live=(1-this.dissolve*.6)*Math.min(1,this.opacity*1.3); u.uAura.value=(this.auraK??1)*this.flameK*(.4+.6*live); if(this.aura) this.aura.visible=this.flameK>.03&&!this.S.low; if(this.flame){ this.flame.amount=this.flameK*live*(this._in?.7+.6*this.dissolve:1)*(this._yield!=null?Math.max(0,1-this._yield/.3):1); this.flame.count=this.S.low?Math.ceil(this.flame.n/2):this.flame.n; this.flame.update(dt,this.boneM,this.group.scale.x) } }
   update(dt){ if(!this.active) return; this.age+=dt; const c=this.clip; this.ft+=dt; const pt=this.t; this.t+=dt*this.speed; if(c?.ev&&dt>0){ const D=c.dur; for(const [et,n,v] of c.ev){ if(this.loop){ let a=Math.floor((pt-et)/D),b=Math.floor((this.t-et)/D); if(b>a) this.emit(n,v) } else if(pt<=et&&this.t>et) this.emit(n,v) } } if(!this.loop&&this.t>=(c?.dur||0)&&this.then){ const th=this.then; this.then=null; typeof th==='string'?this.play(th,{fade:.2}):th(this) }
     if(this._in){ this._in.t+=dt; this.dissolve=1-sm(this._in.t/this._in.dur); if(this._in.t>=this._in.dur){ this._in=null; this.dissolve=0 } } if(this._fade){ const F=this._fade; F.t+=dt; this.opacity=F.from+(F.to-F.from)*sm(F.t/F.dur); if(F.t>=F.dur) this._fade=null } if(this.age>=this.life) this.end(); if(this._end){ const E=this._end; E.t+=dt; this.dissolve=E.from+(1-E.from)*Math.min(1,E.t/E.dur); if(E.t>=E.dur){ this.stop(); return } }
-    this._walk(dt); if(this.follow){ const f=this.follow.position||this.follow, s=Math.sin(this.group.rotation.y),k=Math.cos(this.group.rotation.y),[a,b,e]=this.off; this.group.position.set(f.x+s*a+k*e,(f.y||0)+b,f.z+k*a-s*e) }
-    this.pose(dt); this.def.update?.(this,dt,this.S.ctx); this._sync(); this._push(dt) }
+    if(this._yield!=null){ this._yield+=dt; const k=Math.min(1,this._yield/.24); this.dissolve=Math.max(this.dissolve,k*.34); if(k>=1) this.group.visible=false } /* 비켜 주는 신은 찢기지 않고 먹물처럼 옅어진다 */
+    if(this._raw&&this.group.position.equals(this._shown)) this.group.position.copy(this._raw); this._walk(dt); if(this.follow){ const f=this.follow.position||this.follow, s=Math.sin(this.group.rotation.y),k=Math.cos(this.group.rotation.y),[a,b,e]=this.off; this.group.position.set(f.x+s*a+k*e,(f.y||0)+b,f.z+k*a-s*e) }
+    { const F=!this.follow&&!this.o.free&&GD.on&&HOLD[this.kind], g=this.group.position; if(F){ (this._raw||=V()).copy(g); hold(this); (this._shown||=V()).copy(g) } else this._raw=null }
+    this.pose(dt); this.def.update?.(this,dt,this.S.ctx); this._sync(); this._push(dt);
+    if(this._raw){ const h=this.socket.head||this.socket.brow, w=this.socket.shead; if(h){ const o=(this._ho||=V()), e=h.matrixWorld.elements, g=this.group.position; o.set(e[12]-g.x,Math.max(e[13],w?w.matrixWorld.elements[13]:-1e9)-g.y,e[14]-g.z); o.ok=true } } }
   stop(){ this.active=false; this.done=true; this.group.visible=false; if(this.flame) this.flame.mesh.visible=false; this.def.stop?.(this,this.S.ctx); this.follow=null; this._path=null }
 }
 
@@ -230,8 +252,8 @@ export function createSpirits({THREE:_T=THREE,toon=TOON,scene,quality='high',fx=
       if(!A){ A=standin(id); d={id,look:{},...(d&&d.look?{look:d.look}:{})} } if(!A.tex){ A.tex=standin(id).tex } defs[id]=d; assets[id]=A; pool[id]=[]; return A })()))) },
     ready:id=>!!assets[id],
     /** 풀에서 꺼낸다. 아직 못 읽었으면 null */
-    spawn(id,o={}){ const A=assets[id]; if(!A){ S.preload([id]); return null } let p=pool[id].find(q=>!q.active); if(!p){ p=new Spirit(S,defs[id],A); pool[id].push(p); root.add(p.group) } p.start(o); live.add(p); return p },
-    update(dt,camera){ S.camera=camera; if(live.size&&camera) seeAt(camera); for(const p of live){ p.update(dt); if(!p.active) live.delete(p) } },
+    spawn(id,o={}){ const A=assets[id]; if(!A){ S.preload([id]); return null } let p=pool[id].find(q=>!q.active); if(!p){ p=new Spirit(S,defs[id],A); pool[id].push(p); root.add(p.group) } /* 한 번에 한 신만 화면을 채운다: 새 신이 오면 앞의 신은 .3초 만에 흩어지고(판정과 소리는 그대로), 큰 신이 있는 동안 평타의 신령한 팔다리는 비켜 준다 */ let hush=false; if(!((o.y||0)<-20)) /* 땅속에서 미리 데우는 것은 셈에 넣지 않는다 */ for(const q of live){ if(!q.active||q._yield!=null||q.o.free) continue; if(o.limb){ if(!q.o.limb&&!q._end) hush=true } else q._yield=0 } p.start(o); if(hush) p._yield=9; live.add(p); return p },
+    update(dt,camera){ S.camera=camera; if(live.size&&camera){ seeAt(camera); guardAt(camera) } for(const p of live){ p.update(dt); if(!p.active) live.delete(p) } },
     clear(){ for(const p of live) p.stop(); live.clear() },
     setQuality(q){ S.quality=q; S.low=q==='low' },
     /** 셰이더 미리 굽기(불러오기 화면에서 한 번). 짐승마다 한 마리씩 보이게 하고 compile */

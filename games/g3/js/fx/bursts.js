@@ -3,7 +3,7 @@ import { Pool, ROW } from './core.js';
 const VS = /* glsl */`
 attribute vec4 a0,a1,a2,a3; varying vec2 vUv; varying vec4 vP,vQ; varying float vS;
 void main(){
-  vS=a2.w; float age=uTime-a0.w,u=age/a1.w; if(u<0.||u>=1.){ HIDE; } float k=a3.w; vec3 p=a0.xyz+a1.xyz*(k>.01?(1.-exp(-k*age))/k:age); float ds=length(p-cameraPosition),nk=smoothstep(1.8,5.6,ds),sz=mix(a2.x,a2.y,1.-pow(1.-u,2.2))*mix(.45,1.,nk),gy=groundY(p.xz); p.y=max(p.y,gy+sz*.18);
+  vS=a2.w; float age=uTime-a0.w,u=age/a1.w; if(u<0.||u>=1.){ HIDE; } float k=a3.w; vec3 p=a0.xyz+a1.xyz*(k>.01?(1.-exp(-k*age))/k:age); float ds=length(p-cameraPosition),nk=smoothstep(2.4,7.2,ds),sz=mix(a2.x,a2.y,1.-pow(1.-u,2.2))*mix(.45,1.,nk),gy=groundY(p.xz); p.y=max(p.y,gy+sz*.18);
   vec4 mv=viewMatrix*vec4(p,1.); vec2 c=position.xy-.5; vUv=vec2(a2.w<0.?1.-position.x:position.x,position.y); mv.xy+=rot2(a2.z)*c*sz; vP=vec4(u,a3.x,a3.y,a3.z); vQ=vec4(nk,ds,c);
   gl_Position=projectionMatrix*mv; vec4 q=projectionMatrix*vec4(mv.xy,mv.z+sz*.42,1.); gl_Position.z=q.z/q.w*gl_Position.w;   // 땅에 잘리지 않게 깊이만 앞으로 당긴다
 }`;

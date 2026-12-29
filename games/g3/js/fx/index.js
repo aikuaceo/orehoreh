@@ -36,6 +36,8 @@ export function registerSkills(map) {
   return () => { for (const [id, s] of Object.entries(old)) if (s) { SKILLS[id] = s; SKILL_FX[id] = s.meta; } else { delete SKILLS[id]; delete SKILL_FX[id]; } };
 }
 
+/* 이름 → 받아 둔 효과 그림(약속). 전장을 그리는 그리개는 하나뿐이라 전투가 바뀌어도 그대로 쓴다 */
+const KEPT = new Map();
 export async function createFX({ THREE, scene, camera, renderer = null, quality = 'high', heightAt = null, bounds = { x0: -40, x1: 40, z0: -40, z1: 40 }, base = new URL('../../assets/fx/', import.meta.url).href }) {
   const core = createCore(THREE, { quality }), U = core.U; U.uSoil = toon.G.uSoil; U.uSee = toon.SEE; scene.add(core.group); if (heightAt) core.setGround(heightAt, bounds);
   // 그림 불러오기(실패해도 빈 그림으로 계속 간다)
@@ -45,8 +47,9 @@ export async function createFX({ THREE, scene, camera, renderer = null, quality 
   const planes = (name, o = {}) => new Promise((ok) => { const im = new Image(); im.onerror = () => ok(null); im.onload = () => { try {
     const W = im.naturalWidth / 3, H = im.naturalHeight, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, A = mk(), B = mk(), a = A.getContext('2d'), b = B.getContext('2d'); a.fillStyle = '#000'; a.fillRect(0, 0, W, H); a.globalCompositeOperation = 'lighter';
     ['#f00', '#0f0', '#00f'].forEach((c, i) => { b.globalCompositeOperation = 'copy'; b.drawImage(im, -W * i, 0); b.globalCompositeOperation = 'multiply'; b.fillStyle = c; b.fillRect(0, 0, W, H); a.drawImage(B, 0, 0); }); ok(tune(new THREE.CanvasTexture(A), o)); } catch (e) { console.warn('효과 판을 합치지 못함', name, e?.message); ok(null); } }; im.src = base + name + '.g.webp'; });
-  const PICS = { uAtlas: ['atlas'], uNoise: ['noise', { tile: true }], uFlame: ['flame'], uInk: ['inkburst'], uBrush: ['brush', { aniso: 4 }], uCrack: ['crack', { aniso: 8 }], uFrost: ['frost', { aniso: 8 }], uMarks: ['marks', { aniso: 8 }], uSword: ['sword', { aniso: 4 }] }, pics = [];
-  await Promise.all(Object.entries(PICS).map(async ([u, [name, o]]) => { const t = (o?.tile ? null : await planes(name, o)) || await load(name + '.webp', o); if (t) { U[u].value = t; pics.push(t); } }));
+  const PICS = { uAtlas: ['atlas'], uNoise: ['noise', { tile: true }], uFlame: ['flame'], uInk: ['inkburst'], uBrush: ['brush', { aniso: 4 }], uCrack: ['crack', { aniso: 8 }], uFrost: ['frost', { aniso: 8 }], uMarks: ['marks', { aniso: 8 }], uSword: ['sword', { aniso: 4 }] };
+  // 효과 그림 아홉 장은 한 번만 받아 풀어 두고 다음 전투도 같은 것을 쓴다. 전투마다 새로 풀면 그때마다 100 MB 남짓이 브라우저의 그림 창고에 쌓인다
+  await Promise.all(Object.entries(PICS).map(async ([u, [name, o]]) => { const key = base + name; let p = KEPT.get(key); if (!p) { p = (async () => (o?.tile ? null : await planes(name, o)) || await load(name + '.webp', o))(); KEPT.set(key, p); } const t = await p; if (t) { t.userData.kept = true; U[u].value = t; } else KEPT.delete(key); }));
 
   const k = { core, THREE, camera, CELL }; k.P = createParticles(core); k.F = createFlames(core); k.X = createBursts(core); k.I = createImpacts(core); k.S = createSlashes(core); k.D = createDecals(core); k.B = createBolts(core); k.solids = createSolids(core); k.swords = createSwords(core); k.tornado = createTornado(core); k.R = createRibbons(core); k.clones = createClones(core); k.screen = createScreen(core, toon); k.weather = createWeather(core); k.C = createCombat(core, k); warmMask(core);
   // 무대 빛: 낮을 1 로 본 비율. 밤에는 먼지·연기·바위가 남빛으로 어두워진다
@@ -84,7 +87,7 @@ export async function createFX({ THREE, scene, camera, renderer = null, quality 
     get time() { return core.time; }, casts, registerSkills,
     // 다른 묶음(사신 짐승 따위)을 효과의 시계에 붙인다. 기술 안에서는 k[이름] 으로 쓴다. sys = { update(dt, camera), clear(), setQuality(q), warmup(renderer), dispose() } 모두 없어도 됨
     use(name, sys) { if (name in k) { console.warn('fx.use: 이미 있는 이름', name); return k[name]; } k[name] = sys; systems.push(sys); return sys; },
-    slash: (o) => k.S.slash({ ...o, ramp: o.ramp || (o.element ? (k.C.EL[o.element] || k.C.EL.steel)[1] : 'moon') }), trail: k.S.trail,
+    slash: (o) => k.S.slash({ ...o, ...(o.arc > 5 && (o.ramp === 'gold' || o.ramp === 'ice') ? { width: Math.min(.30, .85 / (o.radius || 3)), bright: .52, ink: .35 } : null) /* 부관의 큰 휘두름은 카메라 바로 앞에서 그어진다: 가늘고 덜 밝게, 무인의 획보다 앞서지 않게 */, ramp: o.ramp || (o.element ? (k.C.EL[o.element] || k.C.EL.steel)[1] : 'moon') }), trail: k.S.trail,
     hit: k.C.hit, ink: k.C.ink, dust: k.C.dust, explosion: k.C.explosion, ring: k.C.ring, muzzle: k.C.muzzle, projectile: k.C.projectile, warn: (o, p) => typeof o === 'string' ? k.C.warn(o, p) : k.C.warn(o.shape || 'circle', { ...o, life: o.life ?? o.t ?? 1 }), tracer: (a, b, o) => k.C.projectile('rifle', a, b, o), debris: k.C.dust, heal: k.C.heal, levelup: k.C.levelup, partBreak: k.C.partBreak, wave: k.C.wave, signal: k.C.signal,
     decal: (kind, o) => k.D[kind] ? k.D[kind](o) : k.D.add(kind, o), weather: (kind, strength) => k.weather.set(kind, strength), setGround: core.setGround,
     setQuality(q) { core.quality = q; core.low = q === 'low'; k.weather.refresh(); for (const s of systems) s.setQuality?.(q); },
@@ -101,7 +104,7 @@ export async function createFX({ THREE, scene, camera, renderer = null, quality 
     },
     stats() { let n = 0, d = 0; for (const m of core.meshes) if (m.visible) { d++; n += (m.geometry.instanceCount ?? 1); } return { draws: d, instances: n, casts: casts.size }; },
     clear() { for (const c of [...casts]) c.cancel(); for (const p of core.pools) { p.n = 0; p.dirty = true; } k.swords.small.reset(); k.swords.small.flush(); k.swords.big.hide(); k.screen.setInk(0); for (const s of systems) s.clear?.(); },
-    dispose() { fx.clear(); for (const s of systems) s.dispose?.(); core.group.removeFromParent(); for (const m of core.meshes) { m.geometry.dispose(); m.material.dispose(); } for (const t of pics) t.dispose(); for (const u of Object.values(U)) if (u?.value?.isTexture) u.value.dispose(); /* 땅 높이 그림과 빈 그림까지 */ },
+    dispose() { fx.clear(); for (const s of systems) s.dispose?.(); core.group.removeFromParent(); for (const m of core.meshes) { m.geometry.dispose(); m.material.dispose(); } for (const u of Object.values(U)) if (u?.value?.isTexture && !u.value.userData?.kept) u.value.dispose(); /* 땅 높이 그림과 빈 그림까지. 받아 둔 효과 그림(KEPT)은 다음 전투가 쓴다 */ },
   };
   if (KIT.fx === 'muin') try { await (await import('./skills_muin/index.js')).install(fx, { THREE, toon, scene, camera, renderer, quality }); } catch (e) { console.warn('무인 효과를 붙이지 못했습니다', e); } /* kit */
   return fx;

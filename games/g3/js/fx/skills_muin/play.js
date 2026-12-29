@@ -16,11 +16,11 @@ export function ultCam(H, t) { const s = Math.sin(H.yaw), c = Math.cos(H.yaw), x
   const e = sm(.56, 1.0, t), a = sm(1.66, 2.12, t), b = sm(2.54, 2.86, t); return { pos: P(-6.2 - e * 1.5 - a * 1.3 - b * 4.0, -1.5 + a * 1.5, 1.35 + e * .35 + a * 1.9 + b * 2.0), look: P(5.0 + a * 1.0 - b * 2.0, 0, 3.1 + e * .3 + a * .55 - b * 1.7), fov: 52 - a * 1 + b * 3 }; }
 
 export function createPlay(F, { state = {} } = {}) {
-  const mu = F.fx?.muin || {}, M = mu.M, K = mu.K, fxHit = F.fx.hit; if (M) { M.field = F; names().then((n) => { M.names = n; }); } let on = null, budget = 0, shoutT = -9, nShout = 0;
+  const X0 = F.fx, mu = X0?.muin || {}, M = mu.M, K = mu.K, fxHit = X0.hit; if (M) { M.field = F; names().then((n) => { M.names = n; }); } let on = null, budget = 0, shoutT = -9, nShout = 0;
   const sb = state.sabang = { kind: null, t: 0, dur: 6, dragon: false, tiger: false, bird: false, turtle: false, open: false, n: 0 };
   const sfx = (n, o) => M ? M.sfx(n, o) : F.sfx('melee_swing', o), ramp = () => K?.kind ? SPIRITS[K.kind].ramp : 'kick';
   // 사신강림은 사방을 모두 치니 바라보는 쪽을 골라도 된다: 카메라가 등 뒤로 아홉 걸음 물러설 자리가 있는 쪽 가운데, 지금 보는 쪽에서 가장 가까운 쪽(전장 끝에서 카메라가 신의 몸속으로 밀려들지 않게)
-  const stageYaw = (H) => { const b = F.world?.bounds; if (!b) return H.yaw; const room = (a, d) => { const x = H.x - Math.sin(a) * d, z = H.z - Math.cos(a) * d; return Math.min(x - b.x0 + 2, b.x1 + 2 - x, z - b.z0 + 2, b.z1 + 7 - z); }; let best = H.yaw, bv = -1e9; for (let k = 0; k <= 8; k++) for (const s of k ? [1, -1] : [1]) { const a = H.yaw + s * k * Math.PI / 8, v = room(a, 9.4); if (v >= 0) return a; if (v > bv) { bv = v; best = a; } } return best; };
+  const stageYaw = (H) => { const b = F.world?.bounds; if (!b) return H.yaw; const room = (a, d) => { const x = H.x - Math.sin(a) * d, z = H.z - Math.cos(a) * d; return Math.min(x - b.x0 + 2, b.x1 + 2 - x, z - b.z0 + 2, b.z1 + 7 - z); }; /* 그 쪽에 서면 배·집·담·비탈이 무인을 가리는가: 장면의 다섯 때에 카메라가 설 자리에서 가슴까지 줄을 그어 본다 */ const hid = (a) => { const W = F.world?.env; if (!W?.sight) return 0; const q = { x: H.x, y: H.y || 0, z: H.z, yaw: a }; let n = 0; for (const t of [.25, .8, 1.4, 2.2, 3.0]) { const p = ultCam(q, t).pos, g = W.heightAt(p[0], p[2]) + .5; n += W.sight([p[0], Math.max(p[1], g), p[2]], [q.x, q.y + 1.1, q.z]); } return n; }; let best = H.yaw, bv = -1e9; for (let k = 0; k <= 8; k++) for (const s of k && k < 8 ? [1, -1] : [1]) { const a = H.yaw + s * k * Math.PI / 8, r = Math.min(0, room(a, 9.4)), n = hid(a); if (r >= 0 && !n) return a; const v = r - n * 1.6 - k * .05; if (v > bv) { bv = v; best = a; } } return best; };
   const cast0 = F.cast; if (cast0) F.cast = (id, o, q) => { if (id === 'mumyeonggeom' && o?.follow && o.follow === F.hero) { const a = F.hero.yaw = stageYaw(F.hero); o = { ...o, dir: a }; } return cast0(id, o, q); };
   // 맞는 순간: 발질로 때리는 동안에는 칼날 불꽃 대신 만화 같은 터짐
   if (fxHit) F.fx.hit = (o) => { if (V.any && V.test?.(o.x, (o.y ?? 1) - 1, o.z)) return; if (!on) return fxHit(o); if (budget-- > 0) { const y = o.y ?? 1; K.punch({ x: o.x, y: y + .15, z: o.z, big: on.big && budget > 0, size: on.big ? 1.28 : .82 }); F.fx.k.C.sparks(o.x, y, o.z, on.big ? 9 : 5, 4, on.big ? 13 : 9, ramp(), on.big ? 1.3 : 1, o.dir); if (on.big) F.fx.k.X.add('inkB', { x: o.x, y: y + .1, z: o.z, size: .5, size1: 1.5, life: .36 }); } else F.fx.k.C.sparks(o.x, o.y ?? 1, o.z, 2, 4, 9, ramp(), .9, o.dir); };
@@ -68,7 +68,7 @@ export function createPlay(F, { state = {} } = {}) {
       // 전장의 끝에 등을 대고 써도 구도가 무너지지 않게, 카메라는 경계 밖으로 조금 더 물러날 수 있다(평소 카메라가 서는 남쪽은 넉넉히)
       const v = ultCam(H, last), b = F.world?.bounds, p = v.pos; if (b) { p[0] = Math.max(b.x0 - 3, Math.min(b.x1 + 3, p[0])); p[2] = Math.max(b.z0 - 3, Math.min(b.z1 + 9, p[2])); p[1] = Math.max(p[1], F.world.heightAt(p[0], p[2]) + .5); v.free = true; } return v; } }); },
     near(v) { const cam = F.camera; if (cam && cam.near !== v) { cam.near = v; cam.updateProjectionMatrix(); } },
-    dispose() { if (cast0) F.cast = cast0; unveil(); state.cine = false; if (Q.near0) Q.near(Q.near0); if (own) { for (const q of own.l) q.m.color.copy(q.c); for (const m of own.o) if (m.userData.heroLine) m.uniforms.uW.value = m.userData.heroLine * 1.3; } if (M) M.field = null; F.fx.hit = fxHit; },
+    dispose() { if (cast0) F.cast = cast0; unveil(); state.cine = false; if (Q.near0) Q.near(Q.near0); if (own) { for (const q of own.l) q.m.color.copy(q.c); for (const m of own.o) if (m.userData.heroLine) m.uniforms.uW.value = m.userData.heroLine * 1.3; } if (M) M.field = null; X0.hit = fxHit; },
   };
   if (K) K.attach(F.hero?.actor); return Q;
 }

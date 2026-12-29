@@ -69,7 +69,8 @@ const INST = `
 const FX = `
 #ifdef FXL
   uniform vec4 uFxV[FXL]; uniform vec3 uFxC[FXL];
-  vec3 fxLight(vec3 a, vec3 n, vec3 w){ vec3 c=vec3(0.), vp=(viewMatrix*vec4(w,1.)).xyz, vn=normalize(mat3(viewMatrix)*n); for(int i=0;i<FXL;i++){ vec3 d=uFxV[i].xyz-vp; float l=length(d),k=clamp(1.-l/uFxV[i].w,0.,1.); k*=k; float nd=dot(vn,d/max(l,.001))*.5+.5; c+=(a*.92+.05)*uFxC[i]*k*(.32+.95*smoothstep(.42,.62,nd)); } return c; }
+  vec3 fxKnee(vec3 s){ float l=dot(s,vec3(.34,.46,.20)); return l>.50?s*((.50+(l-.50)*.30)/l):s; }
+  vec3 fxLight(vec3 a, vec3 n, vec3 w){ vec3 c=vec3(0.), vp=(viewMatrix*vec4(w,1.)).xyz, vn=normalize(mat3(viewMatrix)*n); for(int i=0;i<FXL;i++){ vec3 d=uFxV[i].xyz-vp; float l=length(d),k=clamp(1.-l/uFxV[i].w,0.,1.); k*=k; float nd=dot(vn,d/max(l,.001))*.5+.5; c+=uFxC[i]*k*(.32+.95*smoothstep(.42,.62,nd)); } return (a*.92+.05)*fxKnee(c); }
 #else
   vec3 fxLight(vec3 a, vec3 n, vec3 w){ return vec3(0.); }
 #endif
@@ -157,8 +158,8 @@ export function makePaint(THREE, {quality='high'}={}){
       col*=1.+(fine-.5)*.34*(1.-sn*.7);
       // 빛: 경계가 붓질처럼 흔들리는 두 단 명암
       float jit=(b.r-.5)*.30+(c.g-.5)*.18*nearK;
-      float dl=dot(n,uSunDir)*.5+.5; float sh=bakedShadow(vW,n,c.r)*getShadowMask();
-      float lit_=smoothstep(.50,.74,dl+jit*.55)*smoothstep(.30,.62,sh+jit*.5); lit_*=cloudShade(vW);
+      float dl=dot(n,uSunDir)*.5+.5; float sh=bakedShadow(vW,n,c.r);
+      float lit_=smoothstep(.50,.74,dl+jit*.55)*smoothstep(.30,.62,sh+jit*.5)*mix(.36,1.,smoothstep(.12,.88,getShadowMask())); lit_*=cloudShade(vW);   /* 움직이는 사람의 그림자는 먹물이 아니라 그늘: 세기 2/3, 가장자리는 부드럽게 */
       vec3 shadeC=col*uShade; vec3 sunC=col*uSunCol;
       vec3 alb=col; col=mix(shadeC,sunC,lit_)+col*uSkyCol*.16;
       col*=mix(vec3(1.),vec3(.40,.33,.52),smoothstep(.02,.95,sp.a+(b.r-.5)*.22*step(.03,sp.a)));
@@ -319,7 +320,7 @@ export function makePaint(THREE, {quality='high'}={}){
       vec3 v=normalize(cameraPosition-vW); float fr=pow(1.-max(v.y,0.),2.4); vec3 sky=mix(uWs,uWs*vec3(.72,.76,.92),smoothstep(.35,.65,a.b)); col=mix(col,sky,clamp(fr*.85+smoothstep(.60,.74,b.r*.6+a.g*.4)*uFlow.w,0.,.9));
       float sh=smoothstep(.3,.6,bakedShadow(vW,vec3(0.,1.,0.),c.r)*getShadowMask()); vec3 alb=col; col=mix(col*mix(uShade,vec3(1.),.35),col*mix(uSunCol,vec3(1.),.4),sh);
       float glint=smoothstep(.80,.90,c.g*.5+b.g*.5+pow(max(dot(reflect(-uSunDir,vec3(0.,1.,0.)),v),0.),6.)*.35)*sh; col+=uSunCol*glint*.55;
-      float e=vDp+(b.b-.5)*.22+sin(uTime*.9+a.r*9.)*.05; float fo=smoothstep(.20,.08,e)*step(-.2,vDp); fo=max(fo,smoothstep(.05,.0,abs(e-.36-.05*sin(uTime*.7+a.b*12.)))*.55); col=mix(col,uFoam*(uSunCol*.55+.35)*mix(vec3(.6,.6,.8),vec3(1.),sh),fo*uWp.z);
+      float e=vDp+(b.b-.5)*.22+sin(uTime*.9+a.r*9.)*.05; float fo=smoothstep(.20,.08,e)*step(-.2,vDp); fo=max(fo,smoothstep(.05,.0,abs(e-.36-.05*sin(uTime*.7+a.b*12.)))*.55); col=mix(col,uFoam*(uSunCol*.55+.35)*mix(vec3(.6,.6,.8),vec3(1.),sh),min(fo*uWp.z,.84));
       if(uWp.w>0.){ vec2 g=vW.xz*1.1; vec2 id=floor(g),h=fract(g)-.5; float rr=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5); float ph=fract(uTime*1.3+rr*7.); float rg=length(h-(vec2(fract(rr*17.),fract(rr*91.))-.5)*.5); col+=uWs*smoothstep(.06,.0,abs(rg-ph*.42))*(1.-ph)*.5*uWp.w; }
       col+=fxLight(alb,vN,vW); col=fogMix(col,vW); float al=mix(.25,uWp.y,smoothstep(-.02,.35,vDp)); al=max(al,fo); gl_FragColor=vec4(col,al*smoothstep(-.12,-.02,vDp)); ${OUT} }`}));
 

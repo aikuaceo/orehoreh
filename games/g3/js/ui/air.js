@@ -18,4 +18,7 @@ export function airOff(){ away=true; layer(null) }
 export function airNew(){ now=null }
 export function airVolume(){ const g=audio.bus.amb?.gain; if(g) g.setTargetAtTime(K(),audio.context.currentTime,.05); if(lay) lay.h.vol(lay.v*K()) }
 /** 싸움터의 대본이 하늘을 바꾸거나(fx.weather) 소리를 잦아들게 하면(F.hush) 따라간다 */
-export function airWire(f){ const F=f?.F, X=F?.fx; if(X&&!X._air&&X.weather){ X._air=1; const w=X.weather; X.weather=(kind,k)=>{ sky=kind&&kind!=='clear'?{kind,k:k??.7}:null; put(3); return w.call(X,kind,k) } } if(F&&!F._air){ F._air=1; const q=F.hush, m=F.music; if(q) F.hush=(...a)=>{ quiet=true; layer(null); return q(...a) }; if(m) F.music=(...a)=>{ if(quiet&&a[0]){ quiet=false; put(2.5) } return m(...a) } } }
+/* 효과(X)는 전투마다 새로 생기고 전장(F)은 이어진다. 둘을 한 함수에서 감싸면 F 의 함수가 첫 전투의 효과를 끝까지 붙들므로 나눈다 */
+const wireSky=X=>{ X._air=1; const w=X.weather; X.weather=(kind,k)=>{ sky=kind&&kind!=='clear'?{kind,k:k??.7}:null; put(3); return w.call(X,kind,k) } };
+const wireF=F=>{ F._air=1; const q=F.hush, m=F.music; if(q) F.hush=(...a)=>{ quiet=true; layer(null); return q(...a) }; if(m) F.music=(...a)=>{ if(quiet&&a[0]){ quiet=false; put(2.5) } return m(...a) } };
+export function airWire(f){ const F=f?.F; if(!F) return; if(F.fx&&!F.fx._air&&F.fx.weather) wireSky(F.fx); if(!F._air) wireF(F) }

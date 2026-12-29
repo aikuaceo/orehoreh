@@ -1,8 +1,9 @@
 // 블렌더에서 구운 모형 묶음(assets/env/kit/<이름>.json)을 읽어 Batch 에 넣을 수 있는 조각으로 바꾼다.
-import { ENV_URL, loadJSON } from './tex.js';
+import { ENV_URL, loadJSON, touch, drops } from './tex.js';
 import { fromB64 as b64 } from '../../../shared/bin.js';
-const cache = new Map();
+const cache = new Map(); drops.push(used => { for (const n of [...cache.keys()]) if (!used.has('pack ' + n)) cache.delete(n) });
 export function loadPack(name) {
+  touch('pack ' + name); touch(ENV_URL + `kit/${name}.json`);
   if (!cache.has(name)) cache.set(name, (async () => {
     const j = await loadJSON(`kit/${name}.json`), buf = b64(j.data).buffer, out = {}; j.data = null;
     for (const [id, m] of Object.entries(j.models)) {

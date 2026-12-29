@@ -13,7 +13,7 @@ const FN=`
 float pHash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
 vec3 pGlove(float g){ return vec3(mod(g,64.),mod(floor(g/64.),64.),floor(g/4096.))/31.; }
 float pNoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(pHash(i),pHash(i+vec2(1,0)),f.x),mix(pHash(i+vec2(0,1)),pHash(i+1.),f.x),f.y); }`;
-const AO=THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity','* aoMapIntensity*(1.-.6*gSk)')+'\n reflectedLight.indirectDiffuse*=1.+.18*gSk;';                       // 살에는 그늘 그림을 덜 먹인다(모자 밑 얼굴이 숯처럼 까매지지 않게)
+const AO=THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity','* aoMapIntensity*(1.-.6*gSk)')+'\n { float mq=dot(normal,vec3(-.42,.78,.46)); reflectedLight.indirectDiffuse*=mix(clamp(.79+.56*mq,.44,1.34),1.30+.34*mq,gSk); }';                       // 살에는 그늘 그림을 덜 먹인다(모자 밑 얼굴이 숯처럼 까매지지 않게). 뒤의 줄 = 그늘 속에서도 주름과 몸의 둥근 모양이 읽히게, 하늘빛이 화면 왼쪽 위에서 부드럽게 온다고 본다(평균 밝기는 그대로)
 export function person(m,{part='body',hand=null}={}){ if(m.userData.person) return m; m.userData.person=true;      // 같은 재질을 두 번 고치면 셰이더가 깨진다
   const kit=part!=='body'; const U={uHand:{value:hand?new THREE.Vector4(...hand):new THREE.Vector4(2,2,3,3)},uSnow:SNOW,uRim:RIM}; m.userData.u=U; const prev=m.onBeforeCompile;
   m.onBeforeCompile=function(s,r){ prev?.call(this,s,r); Object.assign(s.uniforms,U);
@@ -35,7 +35,7 @@ export function person(m,{part='body',hand=null}={}){ if(m.userData.person) retu
   float sk=0.;
  #endif
   gSk=sk;
-  if(sk>.5){ const vec3 RF=vec3(${REF.map(x=>x.toFixed(3)).join(',')}); vec3 r=diffuseColor.rgb*vColor.rgb*${GAIN.toFixed(1)}/RF; float l=dot(r,vec3(.35,.5,.15)); r*=1.+.75*clamp(1.-l,0.,1.)*smoothstep(.16,.52,l); r*=RF*vPd.rgb;
+  if(sk>.5){ const vec3 RF=vec3(${REF.map(x=>x.toFixed(3)).join(',')}); vec3 r=diffuseColor.rgb*vColor.rgb*${GAIN.toFixed(1)}/RF; float l=dot(r,vec3(.35,.5,.15)); r*=1.+.62*clamp(1.-l,0.,1.)*smoothstep(.16,.52,l); r*=RF*vPd.rgb;
    if(vPc.w>.02&&vPp.z>.06){ vec2 ey=vec2((abs(vPp.x)-.031)/.0190,(vPp.y-1.580-vColor.a*.06375)/.0088); float ed=dot(ey,ey), xx=ey.x*ey.x, eu=mix(.62-.35*xx,-.50+.85*xx,vPc.w), up=ey.y-eu; float lid=smoothstep(1.,.55,ed)*smoothstep(-.08,.05,up); vec3 lc=RF*vPd.rgb*(.52+.12*smoothstep(.1,.7,up)*smoothstep(1.7,.8,up)); r=mix(r,max(r,lc),smoothstep(1.9,1.1,ed)*smoothstep(.1,.35,up)*vPc.w); r=mix(r,lc*mix(.2,1.,smoothstep(.02,.17,up)),lid); }
    diffuseColor.rgb=r/max(vColor.rgb,vec3(.004)); }
   else diffuseColor.rgb*=vPc.rgb;`:`
@@ -45,10 +45,11 @@ export function person(m,{part='body',hand=null}={}){ if(m.userData.person) retu
   vec2 hq=step(uHand.xy,vMapUv)*step(vMapUv,uHand.zw); float hk=hq.x*hq.y; diffuseColor.rgb*=mix(vPa.rgb,vPd.w>.5?pGlove(vPd.w):vPd.rgb,hk);
  #endif`}
  float nA=pNoise(vPp.xy*9.+vPb.w*37.+vPp.z*5.), nB=pNoise(vPp.zy*31.+vPb.w*91.);
- pMud=smoothstep(.52+.25*vPb.z,.02,vPp.y+(nA-.5)*.42)*vPb.z*(.55+.45*nB); pDust=vPb.y*(.35+.65*nA)*(.25+.75*clamp(vPn.y*.6+.5,0.,1.));
+ pMud=smoothstep(.52+.25*vPb.z,.02,vPp.y+(nA-.5)*.42)*vPb.z*(.55+.45*nB); pDust=vPb.y*(.58+.20*nA+.30*nB)*(.25+.75*clamp(vPn.y*.6+.5,0.,1.));
  ${kit?'float pS=1.-sk; pMud*=pS; pDust*=1.-.6*sk;':'pMud*=1.-hk; pDust*=1.-.6*hk; float pS=1.-hk;'}
- if(uSnow>0.){ float up=clamp(vPn.y*2.1-.95,0.,1.); pDust=uSnow*pS*up*smoothstep(.44,.70,nA*.42+nB*.58+.20*vPb.y); pMud*=uSnow*.75; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.70,.75),clamp(pMud*.50+pDust*.72,0.,.86)); pMud*=.4; }
- else { diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.185,.125),pMud*.80); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.31,.235),pDust*.42); }
+ if(uSnow>0.){ float up=clamp(vPn.y*2.1-.95,0.,1.), nC=pNoise(vPp.xy*74.+vPp.z*61.+vPb.w*13.), cl=nA*.30+nB*.42+nC*.28; float wet=pMud*uSnow; diffuseColor.rgb*=1.-.20*wet;      // 눈밭: 정강이 아래는 젖어 어두워지고, 눈은 덩어리로만 묻는다(장화와 바지가 통째로 하얘지지 않게)
+  pDust=uSnow*pS*up*smoothstep(.46,.66,cl+.14*vPb.y); pMud=wet*mix(.30,.92,smoothstep(.24,.03,vPp.y))*smoothstep(.26,.78,cl+.10*wet); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.64,.69),clamp(pMud*.50+pDust*.66,0.,.74)); pMud*=.5; }
+ else { diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.185,.125),pMud*.80); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.31,.235),pDust*.34); }
  }`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  roughnessFactor=min(1.,roughnessFactor+.25*pMud+.15*pDust);`).replace('#include <aomap_fragment>',`${AO}
  { float pf=1.-saturate(dot(normal,normalize(vViewPosition))), rm=smoothstep(.15,1.,pf); pf*=pf*pf; vec3 pc=max(diffuseColor.rgb,vec3(.03)); reflectedLight.indirectDiffuse+=min(reflectedLight.indirectDiffuse/pc,vec3(2.))*pf*${kit?'.045':'.085'}; reflectedLight.directDiffuse+=min(reflectedLight.directDiffuse/pc,vec3(3.))*pf*${kit?'.03':'.06'}; vec3 rt=diffuseColor.rgb/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.06); reflectedLight.indirectDiffuse+=uRim*(rt*rt*(.62+.5*rm)+.3*rm*rm); }`) }; const k0=m.customProgramCacheKey; m.customProgramCacheKey=function(){ return (k0?k0.call(this):'')+'|사람'+part }; return m }

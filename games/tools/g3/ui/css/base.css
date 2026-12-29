@@ -54,7 +54,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .veil{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(15,12,9,.35),rgba(10,8,6,.78));animation:fade .18s}
 .pop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);animation:popin .22s cubic-bezier(.2,.9,.3,1.12)}
 .pop .hd{display:flex;align-items:center;justify-content:center;position:relative;height:30u;font-family:var(--ft);font-size:19t}
-.pop .x{position:absolute;right:-9u;top:-10u;width:46u;height:46u;z-index:2;display:grid;place-items:center;font-size:18u;color:var(--ink)}
+.pop button.x{position:absolute;right:-9u;top:-10u;width:46u;height:46u;z-index:2;display:grid;place-items:center;font-size:18u;color:var(--ink)}
 .dk .x{color:#eee3cd}
 @keyframes fade{from{opacity:0}}
 @keyframes popin{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}}
@@ -88,6 +88,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 
 /* 짧은 알림 */
 #toast{position:absolute;left:0;right:0;top:86u;display:flex;flex-direction:column;align-items:center;gap:5u;pointer-events:none;z-index:60}
+/* 싸우는 동안: 물결 알림이나 우두머리의 막대와 겹치지 않게 그 아래로 */ #stage:has(#hud .bnr) #toast{top:172u}#stage:has(#hud .boss:not([hidden])) #toast{top:100u}#stage:has(#hud .tm:not([hidden])) #toast{top:138u}#stage:has(#hud .boss.intro) #toast{top:172u}
 #toast .t{position:relative;padding:6u 26u;font-family:var(--fb);font-size:13t;color:#f5ecda;isolation:isolate;animation:rise .2s;transition:opacity .4s}
 #toast .t::before{content:'';position:absolute;inset:-3u 0;z-index:-1;background:rgba(23,19,15,.9);-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat}
 #toast .t.out{opacity:0}

@@ -53,9 +53,10 @@ export const HudState = {
     for (const d of this.destr) {
       if (d.dead || d.fuse != null || !(goal.has(d) || d.explosive)) continue;
       const c = d.center, p = [c.x, c.y, c.z]; if (this.friendNear(p, 14)) continue;
-      if (!goal.has(d) && !this.actors.some(a => a.side === 'enemy' && a.alive && !a.safe && !a.gone && Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 6)) continue;
+      const ripe = this.chance?.d === d;                                   // 지금 쏘면 셋 넘게 막는다(core/chain.js): 목표처럼 붉은 화살표를 붙인다
+      if (!goal.has(d) && !ripe && !this.actors.some(a => a.side === 'enemy' && a.alive && !a.safe && !a.gone && Math.hypot(a.pos.x - c.x, a.pos.z - c.z) < 6)) continue;
       const o = this.thingOf(d), D = Math.hypot(c.x - eye[0], c.y - eye[1], c.z - eye[2]), h = this.phys.ray(eye, [(c.x - eye[0]) / D, (c.y - eye[1]) / D, (c.z - eye[2]) / D], D, {mask: L.STATIC});
-      o.goal = goal.has(d); o.visible = !h || h.meta?.destr === d || h.t > D - .6; o.dist = Math.round(D); out.push(o);
+      o.goal = goal.has(d) || ripe; o.visible = !h || h.meta?.destr === d || h.t > D - .6; o.dist = Math.round(D); out.push(o);
     }
     return out;
   },
@@ -150,7 +151,7 @@ export const HudState = {
 
   // 겨눈 적의 이름과 맞힐 곳. 사람은 몸통, 전차는 옆과 뒤·궤도, 트럭은 엔진과 연료통
   aimTag(o, t) {
-    t = t || {id: 0, name: '', where: ''}; if (t.id === o.id) return t; t.id = o.id;
+    t = t || {id: 0, name: '', where: ''}; if (t.id === o.id) return t; t.id = o.id; t.thing = !!o.thing;
     if (o.thing) { t.name = o.label; t.where = ''; t.man = 0; return t }
     if (o.def && o.size) { const big = /tube|naval/.test(this.w.kind); t.name = o.label || KIND[o.tank ? 'tank' : o.ship ? 'ship' : 'vehicle']; t.where = o.tank ? (big ? '옆·뒤·궤도를 맞히기' : (g => g ? g.name + ' 부르기' : '총탄은 튕깁니다')(this.supports?.find(u => u.left > 0 && /mortar|artillery|air/.test(u.id)))) : o.ship ? (big ? '옆면을 맞히기' : '노 젓는 병사를 맞히기') : big ? '한 발이면 멈춤' : /fuel/.test(o.type) || o.def.cargo === 'fuel' ? '기름통을 맞히기' : /gun|how/.test(o.type) ? (o.def.cargo ? '옆에 쌓은 탄약 맞히기' : '포 옆의 병사 맞히기') : o.def.cargo === 'ammo' ? '짐칸의 탄약 맞히기' : '엔진이나 연료통 맞히기'; t.man = 0 }
     else { t.name = o.def.label || KIND[this.kindOf(o)] || ''; t.where = this.w.kind === 'glass' ? '원 안에 담기' : ''; t.man = /tube|naval|glass/.test(this.w.kind) ? 0 : 1 }
@@ -171,7 +172,7 @@ export const HudState = {
         if (fresh || !SEEN.includes(t.part) || !see(t.part)) { t.part = SEEN.find(see) || 'chest'; t.up = 0 } else if (t.part !== 'chest') { t.up = see('chest') ? (t.up || 0) + 1 : 0; if (t.up > 3) { t.part = 'chest'; t.up = 0 } }
       }
     }
-    const dist = Math.max(8, o.pos.distanceTo(this.player.pos)), ppm = g.cssH * .5 / (dist * Math.tan(g._fov * DEG / 2)), u = g.cssW / 390; let Z = this.aimSpot(o, t.part, _b);
+    const dist = Math.max(8, o.pos.distanceTo(this.player.pos)), ppm = g.cssH * .5 / (dist * Math.tan(g._fov * DEG / 2)), u = g.u; let Z = this.aimSpot(o, t.part, _b);
     const shoots = this.ammo && !/glass|auto/.test(kind) && !(o.tank && !big), help = this.aimHelp();
     if (shoots && (fresh || n % 6 === 3)) {
       this.aimSolve(o, t, _b.toArray(), help);

@@ -5,7 +5,7 @@ const touchy=()=>matchMedia('(pointer:coarse)').matches;
 const STEP=[
   {hand:true,t:'지켜보기만 해도 싸웁니다',p:()=>touchy()?'화면 왼쪽을 끌면 직접 움직입니다. 손을 떼면 다시 스스로 싸웁니다.':'방향키를 누르면 직접 움직입니다. 손을 떼면 다시 스스로 싸웁니다.',did:S=>S?.stick?.on&&Math.hypot(S.stick.x,S.stick.y)>.35,s:7},
   {at:'.hx:not(.lk)',all:true,t:'육각형은 무예입니다',p:()=>`빛이 차오르면 눌러 보세요. 가장 큰 칸은 ${SKILLS.mumyeonggeom.name}입니다.`,press:'.hx',s:7},
-  {at:'.save,.waves',t:'물리치는 것보다 먼저',p:()=>'푸른빛은 우리 편, 붉은빛은 적입니다. 사람들이 무사히 지나가야 이깁니다.',s:7},
+  {at:'.save,.waves',t:'지키는 것이 먼저입니다',p:()=>'푸른빛은 우리 편, 붉은빛은 적입니다. 사람들이 무사히 지나가야 이깁니다.',s:7},
   {at:'.sc[data-go=growth]',t:'먹이 모이면 몸을 다지세요',p:()=>'성장에서 단련하면 힘이 오릅니다. 붉은 점은 지금 할 일이 있다는 뜻입니다.',s:14},
 ];
 export function guide(){ if(app.guide) return app.guide; const two=P.guide>=1, S=two?STEP.slice(3):STEP.slice(0,3), hud=document.getElementById('hud'), st=app.stage; let i=-1, t=0, last=performance.now(), alive=true, seen=0;

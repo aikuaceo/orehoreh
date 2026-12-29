@@ -1,11 +1,11 @@
-export function createStage(el, {mode='landscape', minAspect, maxAspect}={}){
-const land = mode==='landscape', lo = minAspect ?? (land?1.55:0.44), hi = maxAspect ?? (land?2.35:0.66);
-const s = {el, mode, w:0, h:0, rot:0, u:1, _cb:new Set()};
+export function createStage(el, {mode='landscape', minAspect, maxAspect, fill=0, wide=0, wideH=722}={}){
+const land = mode==='landscape', lo = minAspect ?? (land?(fill?.78:1.55):0.44), hi = maxAspect ?? (land?2.35:0.66);
+const s = {el, mode, w:0, h:0, rot:0, u:1, wide:false, _cb:new Set()};
 function fit(){
 const W=document.documentElement.clientWidth||innerWidth, H=innerHeight; let rot=0, w=W, h=H;
-if(land && H>W*1.05){ rot=90; w=H; h=W }
-const a=w/h; if(a>hi) w=Math.round(h*hi); else if(a<lo) h=Math.round(w/lo);
-s.w=w; s.h=h; s.rot=rot; s.u=land?h/390:w/390; s.W=W; s.H=H;
+if(land && H>W*(fill?1.25:1.05)){ rot=90; w=H; h=W }
+const a=w/h; s.wide=!land&&a>hi&&a<=wide; if(a>hi&&!s.wide) w=Math.round(h*hi); else if(a<lo) h=Math.round(w/lo);
+s.w=w; s.h=h; s.rot=rot; s.u=land?Math.min(h/390,fill?w/fill:1e9):s.wide?Math.min(w/390,h/wideH):w/390; s.W=W; s.H=H;
 Object.assign(el.style,{position:'fixed',left:'50%',top:'50%',width:w+'px',height:h+'px',overflow:'hidden',transform:`translate(-50%,-50%) rotate(${rot}deg)`,transformOrigin:'50% 50%',touchAction:'none'});
 el.style.setProperty('--u', s.u+'px'); el.dataset.rot=rot; for(const f of s._cb) f(s);
 }

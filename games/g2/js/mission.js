@@ -4,6 +4,7 @@
 // Mission 은 아래 조각들을 합친 것이다(각 파일이 Mission.prototype 에 함수를 더한다).
 //   core/aiming.js      둘러보기, 조준경, 쏘기, 장전, 거치 화기
 //   core/combat.js      맞음, 폭발, 부서짐, 적의 사격, 수류탄, 참매의 부상
+//   core/chain.js       연쇄 폭발: 기회를 알리고, 한 발로 이어진 폭발을 모아 세고, 느린 화면
 //   core/support.js     박격포·조명탄·연막, 포병 관측, 비행기
 //   core/actions.js     대본의 할 일(do)
 //   core/hudstate.js    화면이 읽는 state
@@ -32,6 +33,7 @@ import {shadowLodAll} from './core/shadowlod.js';
 import {guessPath} from './core/routes.js';
 import {Aiming, HIP_FOV, PP} from './core/aiming.js';
 import {Combat} from './core/combat.js';
+import {Chain} from './core/chain.js';
 import {Support} from './core/support.js';
 import {Actions} from './core/actions.js';
 import {HudState, newState} from './core/hudstate.js';
@@ -43,11 +45,11 @@ const RIM_NIGHT = .062, RIM_DUSK = .055, RIM_DAY = .04;                   // 조
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 
-// 난이도: acc 적이 맞힐 확률, rate 쏘는 빠르기, dmg 피해, assist 조준 도움, dot 예상점 보이기, sway 손떨림
+// 난이도: acc 적이 맞힐 확률, rate 쏘는 빠르기, dmg 피해, assist 조준 도움, dot 예상점 보이기, sway 손떨림, room 지켜야 할 사람을 잇달아 잃지 않는 틈(초)
 const DIFF = {
-  easy: {acc: .45, rate: .75, dmg: .7, assist: 1, dot: true, sway: .75},
-  normal: {acc: .8, rate: 1, dmg: 1, assist: .6, dot: false, sway: 1},
-  hard: {acc: 1.2, rate: 1.2, dmg: 1.25, assist: .15, dot: false, sway: 1.15},
+  easy: {acc: .45, rate: .75, dmg: .7, assist: 1, dot: true, sway: .75, room: 5},
+  normal: {acc: .8, rate: 1, dmg: 1, assist: .6, dot: false, sway: 1, room: 3},
+  hard: {acc: 1.2, rate: 1.2, dmg: 1.25, assist: .15, dot: false, sway: 1.15, room: 0},
 };
 const ALLY = {side: 'ally', ai: 'hold', type: 'rok_rifle'}, CIV = {side: 'civ', ai: 'walk', type: 'civ_man'};
 const DESTR_MAT = {barrel: 'tin', crate: 'wood', shed: 'wood', truckload: 'wood', tree: 'wood', fence: 'wood', tent: 'cloth'};
@@ -86,6 +88,7 @@ class Mission {
     this.state = newState();
   }
   emit(n, d) { this.bus.emit(n, d) }
+  onGone(f) { (this.gones ||= []).push(f) }          // 임무가 끝날 때 할 일(파일 하나가 임무 밖에 둔 것을 놓아준다)
   // 완만함 0~3: 물러난 임무를 다시 할수록 한 단계씩(화면 ui/play.js 가 센다). 적의 발과 사격이 늦어지고, 시간과 지킬 것의 한도가 조금 늘어난다.
   // 쉬움은 한 단계에서 시작하고, 어려움에는 없다. 싸우는 도중에 불러도 된다(목표 수는 objectives.js 가 맞춘다)
   setEase(n) {
@@ -410,9 +413,10 @@ class Mission {
       if (this.dead) return;
       this.raf = requestAnimationFrame(f);
       if (this.manual || this.paused || this.gone || document.hidden) { this.last = 0; return }
-      if (this.settings.fps <= 30 && this.last && now - this.last < 30) return;         // 배터리 아끼기: 30장
+      const P = globalThis.__pace, slow = this.settings.fps <= 30;                      // 1초에 몇 장인지는 shared/pace.js 가 정한다(60장 상한, 뜨겁거나 아낄 때 30장)
+      if (!P && slow && this.last && now - this.last < 30) return;
       const ms = this.last ? now - this.last : 16.7, dt = Math.min(.05, ms / 1000), t0 = performance.now();
-      if (this.last) this.gfx.autoScale(ms, this.settings.fps > 30 ? 16.7 : 33.3);
+      if (this.last) this.gfx.autoScale(ms, P ? 1000 / P.target : slow ? 33.3 : 16.7);
       this.last = now;
       this.advance(dt); this.render(dt);
       this.cpu = lerp(this.cpu || 4, performance.now() - t0, .1); this.fps = lerp(this.fps || 60, 1 / dt, .05);
@@ -436,13 +440,13 @@ class Mission {
   advance(rdt) {
     if (this.phase === 'load') return;
     const cine = this.bc.on ? this.bc.scale() : 1;
-    this.slow = damp(this.slow, this.endSlow || 1, this.endSlow ? 9 : 5, rdt);
+    const lag = this.rt < (this.slowTill || 0); this.slow = damp(this.slow, this.endSlow || (lag ? .3 : 1), this.endSlow ? 9 : lag ? 18 : 5, rdt);
     const dt = rdt * cine * (this.bc.on ? 1 : this.slow);
     this.t += dt; this.rt += rdt;
     this.allies_ = this.actors.filter(a => a.side !== 'enemy' && a.alive && !a.def.untouchable);
     this.foes_ = this.actors.filter(a => a.side === 'enemy' && a.alive && !a.safe && !a.seat);
     if (this.phase === 'intro') this.updateIntro(rdt);
-    else if (this.phase !== 'end') { this.fightT += dt; this.script.update(dt); this.spawnDue(); this.keepSnapshot(dt) }
+    else if (this.phase !== 'end') { this.fightT += dt; if (this.foes_.length) this.lull = (this.lull || 0) + dt; this.script.update(dt); this.spawnDue(); this.updateChance(dt); this.keepSnapshot(dt) }
     if (this.auto.on) this.auto.update(rdt);
     this.runTimers();
     this.updatePlayer(rdt, dt);
@@ -491,7 +495,8 @@ class Mission {
       audio.sfx('mag_in', {vol: .7}); this.emit('reloaded', {mag: P.mag});
     }
     if (this.lowerAt && this.t >= this.lowerAt && !this.wantAim) { this.lowerAt = 0; if (s.want) { s.lower(); this.latched = false; audio.sfx('scope_out', {vol: .4}) } }
-    if (this.wantAim && !s.want && P.cycle <= 0 && P.reload <= 0 && w.kind !== 'auto' && this.canLook()) this.raiseScope();
+    if (this.wantAim && !s.want && P.cycle <= 0 && P.reload <= 0 && w.kind !== 'auto' && this.canLook()) { if (P.wantDuck) this.duck(false); this.raiseScope() }
+    if (this.queued && P.cycle <= 0) { this.queued = false; if (s.ready && !this.wantAim && P.reload <= 0 && this.canLook()) this.fire(); else if (!this.wantAim) this.lowerScope() }   // 노리쇠가 닫히는 순간에 나가는 한 발
     if (w.kind === 'auto') {
       this.autoFire(dt);
       P.heat = Math.max(0, P.heat - w.cool * dt * (P.firing && !P.over ? .25 : 1));
@@ -499,7 +504,7 @@ class Mission {
     }
     // 눈길: 손가락을 뗀 자리에서 멈춘다(관성 없음). 쉬움·보통에서는 겨눈 표적이 걸으면 함께 돈다
     this.follow(dt);
-    const k = 1 - Math.exp(-rdt * (s.k > .5 ? 22 : 26)), y0 = P.yaw, p0 = P.pitch, r = Math.max(rdt, 1e-3), f = s.k > .5 ? 9 : 1;
+    const k = 1 - Math.exp(-rdt * (s.k > .5 ? 42 : 34)), y0 = P.yaw, p0 = P.pitch, r = Math.max(rdt, 1e-3), f = s.k > .5 ? 9 : 1;
     P.yaw += (P.wy - P.yaw) * k; P.pitch += (P.wp - P.pitch) * k;
     P.moving.x = damp(P.moving.x, 0, 10, rdt); P.moving.y = damp(P.moving.y, 0, 10, rdt);
     s.update(rdt, {moving: {x: -(P.yaw - y0) / r * 2.2 / (1 + 4 * s.k) * f, y: (P.pitch - p0) / r * 2.2 * f}, health: P.health / 100});
@@ -685,8 +690,11 @@ class Mission {
     this.dead = true; cancelAnimationFrame(this.raf); this.unguard?.(); this.detach?.(); this.vehicles?.dispose();
     if (this.started) { audio.ambient?.(null); audio.stopMusic?.(.6) }                 // 여는 도중에 떠난 임무가 지도의 음악을 끄지 않게
     for (const a of this.actors) a.leave();
+    for (const f of this.gones || []) try { f() } catch (e) { console.warn('[치우기]', e.message) }
     for (const x of [this.view, this.viewStage, this.fx, this.env, this.bc, this.glints, this.phys, this.pool, this.gfx]) x?.dispose?.();
     this.bus.clear();
+    // 누가 임무를 하나 붙들고 있더라도 무거운 것은 남지 않게 비운다
+    this.snaps = this.gones = null; this.timers.length = 0; for (const k of ['actors', 'allies_', 'foes_', 'covers', 'destr', 'pending']) if (Array.isArray(this[k])) this[k] = [];
   }
 }
-Object.assign(Mission.prototype, Aiming, Combat, Support, Actions, HudState, Checkpoint, Watch);
+Object.assign(Mission.prototype, Aiming, Combat, Chain, Support, Actions, HudState, Checkpoint, Watch);

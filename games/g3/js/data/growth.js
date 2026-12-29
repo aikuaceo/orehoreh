@@ -49,6 +49,10 @@ export const ARTS={
   hoeori:{at:'seoul',txt:'빈 궁궐 마당의 회오리바람'},nunbora:{at:'jangjin',txt:'얼어붙은 호수를 건너며'},godeureum:{at:'hungnam',txt:'부두 처마 끝의 고드름'},sohan:{at:'retreat14',txt:'언 강이 우는 소리'},
   cheondung:{at:'jipyeongri',txt:'밤새 울리던 북과 나팔 사이에서'},mumyeonggeom:{at:null,txt:'이름 없이 쓰러진 이들의 검'},
 };
+/** 무예의 갈래: 네 신과 발. 새로 배운 무예는 같은 갈래의 것과 자리를 바꾸어 바로 손에 들어온다(그래야 배운 것을 다음 장에서 바로 써 본다. 네 신이 늘 하나씩 있어 '사방'도 열린다) */
+export const KIN={choseung:'tiger',taebaek:'tiger',hoeori:'tiger',cheondung:'dragon',byeorak:'dragon',deulbul:'bird',bonghwa:'bird',bulti:'bird',sohan:'turtle',nunbora:'turtle',godeureum:'turtle',bonguk:'foot',gwonbeop:'foot',ttangullim:'foot',bunsin:'foot'};
+/** 묶음 set(다섯 칸)에서 무예 id 가 들어갈 칸: 빈 칸 → 같은 갈래의 칸 → 둘이 겹친 갈래의 뒤엣칸 */
+export function seatOf(set,id){ let j=set.indexOf(null); if(j>=0) return j; const k=KIN[id], n={}; set.forEach(x=>{ n[KIN[x]]=(n[KIN[x]]||0)+1 }); for(j=set.length;j--;) if(KIN[set[j]]===k) return j; for(j=set.length;j--;) if(n[KIN[set[j]]]>1) return j; return -1 }
 export const ART_MAX=10;
 export const artDmg=lv=>1+.14*(lv-1)+(lv>=5?.1:0)+(lv>=10?.2:0), artCd=lv=>1-(lv>=9?.18:lv>=6?.12:lv>=3?.06:0);
 export const artCost=(lv,big)=>({meok:Math.round((big?190:120)*Math.pow(1.62,lv-1)),ssal:lv>=5?Math.round(30*Math.pow(1.5,lv-5)):0});
@@ -211,5 +215,22 @@ export const expect=n=>[Math.round(34+n*24+n*n*.2),Math.round(700+n*575)];
 /** 덜 자란 사람에게는 적도 그만큼 약하다(어느 장도 벽이 되지 않게). 알맞게 자란 사람부터는 그대로다. 같은 장에서 쓰러질 때마다 조금 더 쉬워진다. arts = 지금 쓰는 무예의 단계들 */
 export function ease(n,d,arts=[],falls=0){ const [ea,eh]=expect(n), sk=1+.7*Math.min(1,(n-1)/26), m=arts.length?arts.reduce((s,l)=>s+artDmg(l||1),0)/arts.length:1, k=x=>Math.max(.12,Math.min(1,x/.9))**.8, f=Math.min(4,falls); return {hp:k(d.atk*(.5+.5*m)/(ea*sk))*(1-.08*f),dmg:k(d.hp/eh)*(1-.14*f)} }
 /** 장을 지나면 받는 것 */
+/** 비결: 그 장을 처음 지나면 몸에 배는 싸움의 요령. 값도 단계도 없고, 다음 장부터 바로 손발에 나온다. 하는 일은 core/combat.js·party.js·stage.js·field.js 의 F.knack(id) 에 있다.
+ *  무예가 다 모인 뒤(20장부터)에도 두 장에 한 번은 새로운 것이 있도록 자리를 골랐다 */
+export const KNACK=[
+  {id:'trip',at:'hyeongsan',name:'딴죽',txt:'피하며 스친 적이 발에 걸려 넘어집니다.'},
+  {id:'quake',at:'chosan',name:'산울림',txt:'다섯째 발질이 앞쪽 땅을 길게 가릅니다.'},
+  {id:'high',at:'retreat14',name:'솟구치기',txt:'공중 발질이 한 번 늘고, 내려찍기가 넓어집니다.'},
+  {id:'again',at:'munsan',name:'첫발',txt:'새 무리를 만날 때마다 첫 발이 크게 터집니다.'},
+  {id:'twin',at:'dosolsan',name:'겹되치기',txt:'제때 피한 뒤의 되치기가 두 번 이어집니다.'},
+  {id:'pair',at:'punchbowl',name:'두 동무',txt:'적을 크게 띄우면 부관 둘이 함께 뛰어듭니다.'},
+  {id:'breath',at:'christmas',name:'고른 숨',txt:'제때 피하면 체력이 조금 돌아옵니다.'},
+  {id:'long',at:'baekma',name:'긴 사방',txt:'네 신의 기운이 더 오래 머뭅니다.'},
+  {id:'half',at:'nevada',name:'새벽 기운',txt:'싸움을 기력 절반으로 시작합니다.'},
+  {id:'renew',at:'geumseong',name:'다시 처음부터',txt:'필살기가 끝나면 모든 무예가 돌아옵니다.'},
+];
+/** 지나온 장(P.prog.cleared)에서 얻은 비결의 이름표들. createField({knacks:knacksOf(P.prog.cleared)}) */
+export const knacksOf=cleared=>KNACK.filter(k=>cleared?.[k.at]).map(k=>k.id);
 export const clearGift=(n,first)=>{ const k=first?1:.3; return {meok:Math.round((150+n*70+n*n*7)*k),ssal:Math.round((40+n*9)*k),soe:Math.round((4+n*.9)*k),namu:Math.round((24+n*3)*k),dol:Math.round((20+n*3)*k)} };
 import {KIT} from './kit.js'; import {applyMuinGrowth} from './growth_muin.js'; if(KIT.id==='muin') applyMuinGrowth({TRAIN,STARS,STAR,EFF,ARTS,SLOTS,GEAR,PARTNERS,BUILD,FEATS,TODO}); /* kit */
+if(KIT.id!=='muin') Object.assign(KNACK[1],{txt:'다섯째 베기가 앞쪽 땅을 길게 가릅니다.'}), Object.assign(KNACK[2],{txt:'공중 베기가 한 번 늘고, 내려찍기가 넓어집니다.'}), Object.assign(KNACK[4],{txt:'제때 피한 뒤의 받아 베기가 두 번 이어집니다.'}), Object.assign(KNACK[7],{txt:'네 기운이 더 오래 머뭅니다.'}); /* kit */

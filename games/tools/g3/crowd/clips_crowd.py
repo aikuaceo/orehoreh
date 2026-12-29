@@ -83,3 +83,35 @@ def k_hurry(R):
     s = start(R, 'k_hurry', .56, True); runner(s, 2.7, .42, -.085, [(.20, -.36, .185, 50), (.42, -.17, .235, 52), (.64, .09, .190, 30), (.84, .29, .115, 4)], 38, -.062, .016, 13, (0, 20), 8, width=.078, ct=9., pt=8.); t, w = s.t, s.w1
     for k, g in (('r', 1), ('l', -1)): a = g * np.cos(w * t - .25); b = g * np.cos(w * t - .75); s.hand[k].fk[:] = cat(8 + 24 * a, 17 + 3 * a, 16 + 6 * a, 92 + 12 * b, 10, 4 - 6 * b, 0 * t); s.fingers(k, 'relax*.5+fist*.5')
     s.meta['prop'] = None; return s
+# ------------------------------------------------------------------ more ways to walk and run, so that a line of men does not move like one man
+import clips as _c
+def patrol(s, low=0., lean=0., look=0., turn=1.):
+    """legs and trunk of the patrol walk; low = hips deeper (share of the height), lean = trunk forward, look = where the head points"""
+    t, T, h = s.t, s.dur, s.h; w = 2 * np.pi / T; _c.gait(s, 1.30 * h, .62, -.085 + .06 * low, hs=-20, to=53 - 60 * low, flat=.11, rise=.39, width=.086 + .22 * low, yaw=7 + 40 * low, swing=[(.26, -.255, .210, 60), (.55, .045, .152, 14), (.82, .298, .119, -17)])
+    s.pel[:] = cat(.021 * np.sin(w * t + .15), -.030 - low - .017 * np.cos(2 * w * t - .55), -.35 * low + .006 * np.sin(2 * w * t)) * h; s.pel_r[:] = cat(-5 * turn * np.cos(w * t - .1), 3.5 + lean * .5 + .9 * np.cos(2 * w * t), 3.6 * np.sin(w * t + .35))
+    s.chest[:] = cat(4.2 * turn * np.cos(w * t - .45), 6.5 + lean + 1.1 * np.cos(2 * w * t - .9), -1.7 * np.sin(w * t + .2)); s.head[:] = cat(look + .8 * np.cos(w * t - .6), 3 - .35 * lean - .6 * np.cos(2 * w * t - .9), -.6 * np.sin(w * t + .1)); b = np.cos(2 * w * t - 1.5)
+    for k in S2: s.clav[k][:, 0] += -.7 * b
+    return b
+@clip('k_walk2', 'g3k')
+def k_walk2(R):
+    """advances with the rifle at the port across the chest, looks to his left"""
+    s = start(R, 'k_walk2', 1.08, True); T = s.dur; patrol(s, .012, 3., 13., .7); P = lambda u, a: (u * T, 'chest', (-.150, -.225 - .008 * a, .200 + .004 * a), (62, -44 - 2 * a, -6)); club(s, [P(0, 0), P(.25, 1), P(.5, 0), P(.75, 1), P(1., 0)]); return s
+@clip('k_walk3', 'g3k')
+def k_walk3(R):
+    """stalks forward: knees bent, trunk low, rifle at the hip pointing ahead"""
+    s = start(R, 'k_walk3', 1.08, True); t, T = s.t, s.dur; w = 2 * np.pi / T; b = patrol(s, .095, 13., 9., 1.15); s.chest[:, 0] -= 12
+    carry(s, ((-.185, -.095, .150), (17, 5, 4)), add_p=cat(-.004 * np.sin(w * t), -.007 * b, .004 * np.cos(2 * w * t)), add_r=cat(-1.6 * np.cos(w * t - .9), 1.8 * b, 1.5 * np.sin(w * t - .4))); s.meta['prop'] = 'rifle_bayonet'; return s
+@clip('k_run2', 'g3k')
+def k_run2(R):
+    """runs with the rifle at the trail in his right hand, the left arm pumps"""
+    s = start(R, 'k_run2', .64, True); runner(s, 4.2, .30, -.112, [(.20, -.56, .37, 98), (.42, -.31, .505, 107), (.64, .115, .405, 62), (.84, .425, .235, 5)], 58, -.050, .036, 15, (3, 13), 2, hs=-8, width=.062, arm=1.1); t = s.t; w = s.w1; b = np.cos(s.p2 - 1.)
+    gun_path(s, [(0, 'root', (-.285, .800, .075), (7, -9, 0))], hold=('r',)); s.wp[:, 1] += .030 * b * s.h; s.wp[:, 2] += .085 * np.cos(w * t - .25) * s.h; s.wq = qmul(s.wq, qx(-5 * np.cos(w * t - .6))); s.hold('r')
+    s.hand['r'].free = (((1, 0, 0), -40, 40, 8, 0, 50), ((0, 0, 1), -90, 90, 13, 0, 80)); s.hand['r'].wt = (1., 1.2, .4, 0., 0.); s.hand['r'].pole[:] = (-.60, -.20, -.80); s.meta['prop'] = 'rifle_bayonet'; return s
+@clip('k_run3', 'g3k')
+def k_run3(R):
+    """runs bent low under fire, rifle in front of the knees"""
+    s = start(R, 'k_run3', .60, True); t, T, h = s.t, s.dur, s.h; w = 2 * np.pi / T; D = .36; _c.gait(s, 3.5 * h, D, -.03, hs=-10, to=50, flat=.08, rise=.23, width=.085, yaw=9, tz=-.5, swing=[(.24, -.41, .27, 78), (.50, -.06, .335, 68), (.78, .365, .21, 8)])
+    p = 2 * w * t - 2 * np.pi * D; s.pel[:] = cat(.014 * np.sin(w * t + .1), -.175 - .022 * np.cos(p), -.045 + .010 * np.sin(p)) * h; s.pel_r[:] = cat(-8 * np.cos(w * t - .3), 23 + 1.8 * np.cos(p - .5), 3.5 * np.sin(w * t + .15)); s.chest[:] = cat(6.5 * np.cos(w * t - .7), 34 + 2 * np.cos(p - 1.1), -2.5 * np.sin(w * t)); s.head[:] = cat(1.5 * np.cos(w * t - 1.), 6 - 1.2 * np.cos(p - 1.1), 0 * t); b = np.cos(p - 1.3)
+    carry(s, ((-.160, .060, .240), (44, -20, 6)), add_p=cat(-.010 * np.sin(w * t - .3), -.009 * b, .006 * np.sin(p)), add_r=cat(-4 * np.cos(w * t - 1.), 3 * b, 3 * np.sin(w * t - .7)))
+    for k in S2: s.clav[k][:, 0] += 3 - 1.5 * b; s.hand[k].pole[:] = (.60 * SG[k], -.45, -.30)
+    return s

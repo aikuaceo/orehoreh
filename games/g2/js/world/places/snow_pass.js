@@ -4,6 +4,7 @@ import { ridgeLine, coarseBase, steepGround, dressTrench, mood, hooks, nestAt, i
 import { breakables, house, groundHit } from '../kit/kit_g2env_d.js';
 import { vegF, stars, moon, nestSnow, poleLine } from '../kit/kit_g2env_f.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
+import { skyZoom } from '../kit/kit_g2env_b.js';
 export const defaults = { season: 'winter', time: 'day', weather: 'blizzard', intensity: .6, seed: 3 };
 export async function build(k) { const v = k.v, s = v.site || (v.time !== 'night' && /^snow$|cloud/.test(v.weather || '') ? 'hill' : 'pass'); v.site = s; return s === 'hill' ? hill(k) : pass(k) }
 const NT = v => isNight(v) ? .85 : 1;
@@ -83,7 +84,7 @@ async function pass(k) {
   V.grow(); peaks(k);
   if (nt) { stars(k, { n: 1500, gain: 1.1, seed: 4 }); moon(k, { az: -17, el: 22, size: 1.5, power: 3 }) }
   const bz = /blizzard/.test(v.weather); mistSet(k, [[0, null, -118, 90, 6, .32], [-20, null, -150, 110, 10, .45], [30, null, -176, 120, 12, .5], [0, null, -214, 170, 18, .6], [20, 40, -262, 220, 30, .7], [-10, -6, -70, 40, 7, .24], [-14, -9, -44, 40, 7, .18], ...(bz ? [[0, 9, -128, 130, 16, .30], [10, 16, -160, 170, 26, .42], [0, 28, -214, 240, 40, .62], [0, 50, -330, 420, 90, .85]] : [[0, 56, -400, 420, 60, .55]])], m.mist); if (bz) k.group.traverse(o => { if (o.name === 'mist') o.userData.speed = 1 });
-  await k.flush({ wet: .05, snow: .74 }); X.build(); nestSnow(k, .52); k.settled = settle(k); groundHit(k, [[-80, -290, 90, -100, .22]]);
+  await k.flush({ wet: .05, snow: .74 }); skyZoom(k, { con: 1.4 }); X.build(); nestSnow(k, .52); k.settled = settle(k); groundHit(k, [[-80, -290, 90, -100, .22]]);
   return k.finish({ player: { pos: [0, ey, 0], yaw: .0, pitch: -.015, yawRange: [-.66, .62], pitchRange: [-.42, .34] }, photo: { pos: [-8, ey + 4, 2], look: [6, 10, -120], fov: 48 }, grade: m.grade, ...hooks(k) });
 }
 
@@ -109,6 +110,6 @@ async function hill(k) {
   await k.ground(['snow', 'snowdirt', 'rock', 'gravel'], { eye: [0, 0], puddle: -.02, mudColor: nt ? [.045, .062, .082] : [.20, .235, .27], tints: SNOW.tints });
   const V = await trees(k, { keep: (x, z) => 1, woods: [[-240, -330, -70, 10, 8, (x, z) => .55 * smooth(.42, .6, clamp(.5 + 1.5 * N.fbm(x * .016 + 4, z * .016, 3)))], [70, -330, 240, 10, 8, (x, z) => .55 * smooth(.42, .6, clamp(.5 + 1.5 * N.fbm(x * .016 + 4, z * .016, 3)))], [-330, -560, 330, -290, 13, (x, z) => .5 * smooth(.42, .6, clamp(.5 + 1.5 * N.fbm(x * .011, z * .011, 3)))]], sparse: [[-60, -180, 60, -34, 3.0, .10], [-20, -34, 20, -9, 1.3, .09]] }); V.grow(); peaks(k); if (nt) { stars(k, { n: 1500 }); moon(k, { az: -17, el: 22, size: 1.5 }) }
   mistSet(k, [[0, null, -200, 180, 8, .45], [-40, null, -226, 160, 10, .5], [60, null, -230, 160, 10, .5], [0, 30, -330, 360, 40, .6], [0, null, -56, 90, 2.4, .20], [-20, null, -92, 90, 2.6, .20], [20, null, -128, 100, 3, .24]], m.mist);
-  await k.flush({ wet: .05, snow: .74 }); X.build(); nestSnow(k, .5); k.settled = settle(k); groundHit(k, [[-110, -280, 120, -100, .2]]);
+  await k.flush({ wet: .05, snow: .74 }); skyZoom(k, { con: 1.4 }); X.build(); nestSnow(k, .5); k.settled = settle(k); groundHit(k, [[-110, -280, 120, -100, .2]]);
   return k.finish({ player: { pos: [0, ey, 0], yaw: 0, pitch: -.02, yawRange: [-.66, .62], pitchRange: [-.42, .30] }, photo: { pos: [-6, ey + 5, 6], look: [4, 10, -150], fov: 46 }, grade: m.grade, ...hooks(k) });
 }

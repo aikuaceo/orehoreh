@@ -3,7 +3,7 @@ import {load, store} from '../../shared/save.js';
 import {RIFLES, SKILLS, SUPPORTS, BLOCKS, reward} from './growth.js';
 
 const KEY='g2.profile', fresh=()=>({ v:1, supplies:0, wins:{}, town:{}, rifle:'m1903a4', skills:{}, supports:{smoke:0,flare:0,mortar:0}, saved:0, shots:0, hits:0, longest:0, tutorial:false, seen:{}, last:null, plays:0,
-  settings:{ quality:'auto', difficulty:'normal', sensHip:1, sensScope:1, invert:false, leftHand:false, vibrate:true, textSize:1, colorblind:false, aimMode:'hold', tapAim:true, bulletcam:'always', fps:60, openAll:false } });
+  settings:{ quality:'auto', difficulty:'normal', sensHip:1, sensScope:1, invert:false, leftHand:false, padY:0, vibrate:true, textSize:1, colorblind:false, aimMode:'hold', tapAim:true, bulletcam:'always', fps:60, openAll:false } });
 export const profile=Object.assign(fresh(),load(KEY,{})); profile.settings=Object.assign(fresh().settings,profile.settings||{}); profile.supports=Object.assign(fresh().supports,profile.supports||{});
 const subs=new Set(); export const onProfile=f=>{ subs.add(f); return ()=>subs.delete(f) };
 export function save(){ store(KEY,profile); for(const f of subs) f(profile) }

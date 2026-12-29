@@ -4,7 +4,7 @@ import { clamp, lerp, smooth, smoothPath, alongPath, pathLength } from '../kit/k
 import { settle } from '../kit/kit_g2env_f_spots.js';
 import { loadJSON } from '../kit/tex.js';
 import { nearCut, underfoot, shelled, drab, leanShadow, columns, asDrawn, calm, hearth } from '../kit/kit_g2env_c.js';
-import { terrain, relight } from '../kit/kit_g2env_b.js';
+import { terrain, relight, skyZoom } from '../kit/kit_g2env_b.js';
 import { steepGround } from '../kit/kit_g2env_e.js';
 import { folk } from '../kit/kit_g2env_f_people.js';
 import { iceFloes, leftBehind } from '../kit/kit_g2env_f_village.js';
@@ -81,7 +81,7 @@ export async function build(k) {
   await columns(k, [{ x: -66, y: 5, z: -306, w: 90, h: 120, dark: .85, lean: -.17, glow: .7 }, { x: -130, y: 12, z: -360, w: 100, h: 130, dark: .8, lean: -.17 }, { x: sx, y: 20, z: zs + 3.5, w: 20, h: 26, dark: .45, lean: -.17 }], L.smoke); k.mist([[-30, 1, -240, 150, 12, .5], [60, 0, -260, 220, 9, .5], [200, 0, -330, 420, 16, .6], [-90, 8, -290, 220, 26, .6]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a: a * (storm ? 1.4 : 1) })), { color: L.mist });
   (k.fireSpots ||= []).push({ pos: [-66, 3.6, -300], size: 2 });
   iceFloes(k, [[edge(-20) + 1.5, 26, -92, -6], [30, 74, -150, -20], [60, 170, -260, -60]], { n: [34, 46, 40] });
-  await k.flush({ wet: .15, snow: .72, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 200 }); await underfoot(k, { sheet: G, ids: { low: ['d_low', 'd_mid'], tall: ['d_tall', 'd_mid'] }, raw: [w0, w0 * .96, w0 * .9], no: [2] }); nearCut(k); relight(k); hearth(k, nestSnow(k, .33), { power: night ? .9 : 1.25 }); snowOn(k, 'packs', .30); B.build();
+  await k.flush({ wet: .15, snow: .72, snowColor: L.snow, grime: .7 }); skyZoom(k, { con: 1.4 }); leanShadow(k, { far: 200 }); await underfoot(k, { sheet: G, ids: { low: ['d_low', 'd_mid'], tall: ['d_tall', 'd_mid'] }, raw: [w0, w0 * .96, w0 * .9], no: [2] }); nearCut(k); relight(k); hearth(k, nestSnow(k, .33), { power: night ? .9 : 1.25 }); snowOn(k, 'packs', .30); B.build();
   // ---- 배를 기다리는 피란민 ----
   const P = await folk(k, { tint: night ? [.95, 1, 1.1] : [1, 1, 1] }); if (k.v.crowd !== 0) { const c = k.v.crowd ?? 1, FS = Math.PI / 2, q = (x, z, w, d, n, o = {}) => P.crowd(x, z, { w, d, n: Math.round(n * c), a: sy, yaw: FS, spread: 1.0, leave: [22, 76, 2, -122], ...o }); // 부두의 줄은 76초까지 모두 배에 오른다(그 뒤 빈 부두를 무너뜨린다)
     q(-.6, -101, 9, 9, 26); q(-1.4, -115, 9.5, 14, 52); q(-2.4, -132, 9.5, 17, 62); q(-4.2, -151, 9.5, 19, 58); q(-6.4, -172, 9, 20, 46); q(-9, -199, 9, 26, 38); q(-15.5, -89, 7, 4, 10, { yaw: .6, leave: [10, 24, 2, -122] });

@@ -77,7 +77,7 @@ const canopy = (T, kind) => {
   m.castShadow = true; o.add(m, l); o.userData.lines = l; return o;
 };
 const drop = async M => {
-  if (DROP.M !== M) { DROP.M = M; DROP.list = []; DROP.geo = null }
+  if (DROP.M !== M) { DROP.M = M; DROP.list = []; DROP.geo = null; M.onGone(() => { if (DROP.M !== M) return; for (const x of [...(DROP.geo || []), DROP.lines, DROP.mat, DROP.lm]) x?.dispose(); DROP.M = DROP.geo = DROP.lines = DROP.mat = DROP.lm = null; DROP.list = [] }) }   // 임무가 끝나면 천과 사람을 놓아준다
   const T = DROP.T ||= await import('three');
   if (DROP.M !== M) return;
   // 되감기로 사라진 사람의 낙하산을 걷는다

@@ -1,6 +1,7 @@
 // 화면 그리기: 물리 기반 재질, 시야에 맞춘 그림자, 거리 연무와 높이 안개, 번짐, 톤 매핑과 색 보정, 조준경 광학.
 // 그리는 순서: 세계 -> rtWorld(HDR, 다중 표본) / 무기 -> rtView(알파) / 1/4 축소 -> 번짐 / 마지막 합성 셰이더가 화면에 쓴다.
 import * as THREE from 'three';
+import {tracker} from './leave.js';
 import {clamp} from './util.js';
 import {COMPOSITE_FRAG,LENS} from './scope.js';
 
@@ -8,6 +9,8 @@ import {COMPOSITE_FRAG,LENS} from './scope.js';
 export const fogData=new Float32Array(20);       // [0]먼 색,밀도 [1]해 쪽 색,세기 [2]해 방향,높이 감쇠 [3]기준 높이,최대,시작 거리,낮은 안개 밀도 [4]낮은 안개 색, 두께
 // 사람의 윤곽: 재질에 CHAR_KEY 를 켜 둔 것(병사)에만 듣는다. [0] 가장자리에 얹는 빛 rgb, 가장자리를 어둡게 하는 정도 [1].x 안개를 덜 먹는 정도
 export const keyData=new Float32Array(8);
+// 조준경의 렌즈: [0] 가운데 x·y, 반지름(화소), 열린 정도 [1].x 표적까지의 거리(m). 연기와 먼지가 표적을 가리지 않게 효과 셰이더가 읽는다
+export const lensData=new Float32Array(8);
 let fogPatched=false;
 export function installFog(){ if(fogPatched) return; fogPatched=true; const C=THREE.ShaderChunk;
   C.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogRel;\n#endif';
@@ -45,16 +48,23 @@ uniform vec4 gKey[2];
   for(const k in THREE.ShaderLib){ const u=THREE.ShaderLib[k].uniforms; if(u&&u.fogColor){ u.gFog={value:fogData}; u.gKey={value:keyData} } } THREE.UniformsLib.fog.gFog={value:fogData}; THREE.UniformsLib.fog.gKey={value:keyData} }
 installFog();
 
+// 손가락으로 쓰는 기기(전화기): 화소가 촘촘해 표본 두 겹이면 계단이 보이지 않는다. 그림 기억을 65MB 아낀다
+export const PHONE=typeof matchMedia==='function'&&!!matchMedia('(pointer:coarse)').matches;
+// 전화기에서 한 장에 그리는 화소의 상한. 편 폴드(835x752@3)는 다 그리면 565만 화소라 뜨거워진다: 170만이면 배율 1.65 로 여전히 또렷하다
+const MAXPX={low:.8e6,mid:1.25e6,high:1.7e6};
 export const TIER={ low:{msaa:0,dpr:1.2,shadow:1024,bloom:3,viewMsaa:2,aniso:2}, mid:{msaa:2,dpr:1.7,shadow:1536,bloom:4,viewMsaa:4,aniso:4}, high:{msaa:4,dpr:2,shadow:2048,bloom:5,viewMsaa:4,aniso:8} };
 const FS_VERT='out vec2 vUv; void main(){ vUv=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(vUv*2.-1.,0.,1.); }';
 const fsMat=(frag,uniforms,extra)=>new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,vertexShader:FS_VERT,fragmentShader:'precision highp float; in vec2 vUv; out vec4 outC;\n'+frag,uniforms,depthTest:false,depthWrite:false,toneMapped:false,fog:false,...extra});
+
+// 그림자 그림에 딸린 색 판은 쓰지 않는다: 네 칸(RGBA8) 대신 한 칸(R8)으로 만들어 준다(2048 이면 한 장에 12MB). three 의 WebGLShadowMap 이 만드는 것과 깊이 그림은 같다
+export function shadowTarget(n){ const t=new THREE.WebGLRenderTarget(n,n,{format:THREE.RedFormat,type:THREE.UnsignedByteType,generateMipmaps:false}), d=t.depthTexture=new THREE.DepthTexture(n,n,THREE.UnsignedIntType); d.format=THREE.DepthFormat; d.compareFunction=THREE.LessEqualCompare; d.minFilter=d.magFilter=THREE.LinearFilter; return t }
 
 export const DEFAULT_GRADE={exposure:1,lift:[.0,.004,.008],gamma:[1,1.01,1.03],gain:[1.0,1.0,.985],sat:.82,shadowTint:[-.012,.006,.016],highTint:[.014,.006,-.01],contrast:1.12,pivot:.42,vignette:.34,grain:.05,bloom:.6,threshold:1.15,
   fog:{color:[.42,.47,.5],sun:[.75,.7,.6],sunK:.5,density:.0014,falloff:.012,base:0,max:.94,start:8,low:0,lowColor:null,lowH:3}};
 
 export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale=1,startHalf=false}){
-  const tier={...(TIER[quality]||TIER.high)};
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+  const tier={...(TIER[quality]||TIER.high)}; if(PHONE){ tier.msaa=Math.min(tier.msaa,2); tier.viewMsaa=Math.min(tier.viewMsaa,2) }
+  const kept=tracker(), renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
   renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.NoToneMapping; renderer.autoClear=false; renderer.info.autoReset=false;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.setPixelRatio(1);
   const gl=renderer.getContext(); const hdrOK=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float')); const TYPE=hdrOK?THREE.HalfFloatType:THREE.UnsignedByteType;
@@ -68,7 +78,7 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   const mk=(w,h,o={})=>new THREE.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:TYPE,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false,colorSpace:THREE.NoColorSpace,...o});
   rtAvg=mk(1,1);
   function alloc(){ for(const r of [rtWorld,rtView,rtSmall,...levels.flatMap(l=>[l.a,l.b])]) r?.dispose(); const w=g.w,h=g.h; rtWorld=mk(w,h,{depthBuffer:true,samples:tier.msaa}); rtView=mk(w,h,{depthBuffer:true,samples:tier.viewMsaa}); rtSmall=mk(w/4,h/4); levels=[]; let a=w/8,b=h/8; for(let i=0;i<tier.bloom;i++){ levels.push({a:mk(a,b),b:mk(a,b)}); a/=2; b/=2 } g.rtWorld=rtWorld; g.rtView=rtView }
-  g.resize=(v)=>{ g.cssW=v.w; g.cssH=v.h; const dpr=Math.min(v.dpr||1,tier.dpr); g.dpr=dpr; const s=scaleLock||g.scale; const w=Math.max(2,Math.round(v.w*dpr*s)), h=Math.max(2,Math.round(v.h*dpr*s)); g.u=v.w/390; if(w===g.w&&h===g.h) return; g.w=w; g.h=h; g.vp={...v}; renderer.setSize(w,h,false); canvas.style.width=v.w+'px'; canvas.style.height=v.h+'px'; alloc(); camera.aspect=w/h; g.setView(g._fov||54,g._pp??.45) };
+  g.resize=(v)=>{ g.cssW=v.w; g.cssH=v.h; const P=globalThis.__pace, dpr=P?Math.min(v.dpr||1,P.dpr(v.w,v.h,tier.dpr,PHONE?MAXPX[quality]||MAXPX.high:undefined))*P.k:Math.min(v.dpr||1,tier.dpr); g.dpr=dpr; const s=scaleLock||g.scale; const w=Math.max(2,Math.round(v.w*dpr*s)), h=Math.max(2,Math.round(v.h*dpr*s)); g.u=v.u||v.w/390; g.vp={...v}; canvas.style.width=v.w+'px'; canvas.style.height=v.h+'px'; if(w===g.w&&h===g.h) return; g.w=w; g.h=h; renderer.setSize(w,h,false); alloc(); camera.aspect=w/h; g.setView(g._fov||54,g._pp??.45) };
   // 카메라 시야각. pp = 화면 세로에서 조준점이 놓이는 자리(0 위 ~ 1 아래)
   g.setView=(fov,pp=.45,near=.12)=>{ g._fov=fov; g._pp=pp; const c=camera, t=c.near=near; c.fov=fov; const top=Math.tan(fov*Math.PI/360)*t, H=2*top, shift=(pp-.5)*H; const W=H*c.aspect; c.projectionMatrix.makePerspective(-W/2,W/2,top+shift,-top+shift,t,c.far,c.coordinateSystem); c.projectionMatrixInverse.copy(c.projectionMatrix).invert() };
   const S=()=>({value:null});
@@ -78,15 +88,15 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   const mUp=fsMat('uniform sampler2D a,b; uniform vec2 px; uniform float k; void main(){ vec3 s=texture(b,vUv+vec2(px.x,0.)).rgb+texture(b,vUv-vec2(px.x,0.)).rgb+texture(b,vUv+vec2(0.,px.y)).rgb+texture(b,vUv-vec2(0.,px.y)).rgb; s=s*2.+texture(b,vUv+px).rgb+texture(b,vUv-px).rgb+texture(b,vUv+vec2(px.x,-px.y)).rgb+texture(b,vUv+vec2(-px.x,px.y)).rgb; outC=vec4(texture(a,vUv).rgb+s/12.*k,1.); }',{a:S(),b:S(),px:{value:new THREE.Vector2()},k:{value:.7}});
   // 렌즈 안의 평균 밝기(1x1): 어두운 저녁과 숲에서는 조준경 안을 눈이 익은 만큼 밝힌다
   const mAvg=fsMat(SAN+'uniform sampler2D a; uniform vec4 box; uniform float al; void main(){ float s=0.,w=0.; for(int j=0;j<8;j++) for(int i=0;i<8;i++){ vec2 p=(vec2(float(i),float(j))+.5)*.25-1.; if(dot(p,p)<1.05){ s+=log(.002+dot(ok(texture(a,box.xy+p*box.zw).rgb),vec3(.3,.59,.11))); w+=1.; } } outC=vec4(vec3(exp(s/max(w,1.))),al); }',{a:S(),box:{value:new THREE.Vector4(.5,.5,.4,.2)},al:{value:1}},{transparent:true});
-  const cu={tAvg:S(),uEyeGain:{value:0},tWorld:S(),tView:S(),tSmall:S(),tBloom:S(),uRes:{value:new THREE.Vector2()},uTime:{value:0},uPx:{value:1},uHasView:{value:0},uBloom:{value:.6},uExp:{value:1},uGrain:{value:.05},uVig:{value:.3},uSat:{value:.85},uCon:{value:new THREE.Vector2(1.1,.42)},uToe:{value:.036},uClear:{value:.4},uLift:{value:new THREE.Vector3()},uGam:{value:new THREE.Vector3(1,1,1)},uGain:{value:new THREE.Vector3(1,1,1)},uTintS:{value:new THREE.Vector3()},uTintH:{value:new THREE.Vector3()},
+  const cu={tAvg:S(),uEyeGain:{value:0},tWorld:S(),tView:S(),tSmall:S(),tBloom:S(),uRes:{value:new THREE.Vector2()},uTime:{value:0},uPx:{value:1},uHasView:{value:0},uBloom:{value:.6},uExp:{value:1},uGrain:{value:.05},uVig:{value:.3},uSat:{value:.85},uCon:{value:new THREE.Vector2(1.1,.42)},uToe:{value:.036},uClear:{value:.4},uNear:{value:quality==='low'?0:1},uLift:{value:new THREE.Vector3()},uGam:{value:new THREE.Vector3(1,1,1)},uGain:{value:new THREE.Vector3(1,1,1)},uTintS:{value:new THREE.Vector3()},uTintH:{value:new THREE.Vector3()},
     uHurt:{value:new THREE.Vector4()},uFx:{value:new THREE.Vector4()/*흐림,섬광,어둠,색수차*/},uScope:{value:new THREE.Vector4()},uEye:{value:new THREE.Vector4()},uRet:{value:0},uMil:{value:5},uLens:{value:new THREE.Vector4(1,1,1,0)},uDot:{value:new THREE.Vector4()},uAmb:{value:new THREE.Vector3(.5,.5,.5)},uFlash:{value:new THREE.Vector4()},uCine:{value:new THREE.Vector2()}};
-  const mComp=fsMat(COMPOSITE_FRAG,cu); g.comp=cu;
+  const mComp=fsMat(COMPOSITE_FRAG,cu); g.comp=cu; g.compMat=mComp;
   // ---------- 그림자: 보이는 구간만 감싸는 상자를 해 방향으로 맞춘다. 시야가 상자를 벗어날 때만 다시 맞춰 가장자리가 떨리지 않는다 ----------
   const fit={c:new THREE.Vector3(),hw:0,hh:0,hz:0,key:'',r:new THREE.Matrix4()}; const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), pts=Array.from({length:8},()=>V()), ax=V(),ay=V(),az=V(),dir=V(),tmp=V();
   g.lensR=()=>Math.min(g.cssW*LENS/2,g.cssH*.43);                          // 렌즈 반지름(css px). 가로로 긴 화면에서는 높이에 맞춘다
   g.refitShadow=()=>{ fit.key='' };                                       // 빛의 방향이 바뀌었을 때
-  g.setSun=(light)=>{ g.sun=light; if(!light) return; light.castShadow=true; const s=light.shadow; s.mapSize.set(tier.shadow,tier.shadow); s.bias=-.0004; s.normalBias=.045; s.radius=1.6; s.autoUpdate=false; s.needsUpdate=true; if(!light.target.parent) scene.add(light.target); fit.key='' };
-  g.fitShadow=(near,far,force)=>{ const L=g.sun; if(!L||!L.castShadow) return; light: { az.copy(g.sunDir||tmp.set(0,1,0)).normalize(); camera.updateMatrixWorld(); const e=camera.matrixWorld.elements; dir.set(-e[8],-e[9],-e[10]); ax.copy(dir).addScaledVector(az,-dir.dot(az)); if(ax.lengthSq()<1e-4) ax.set(1,0,0).addScaledVector(az,-az.x); ax.normalize(); ay.crossVectors(az,ax); }
+  g.setSun=(light)=>{ g.sun=light; if(!light) return; light.castShadow=true; const s=light.shadow; s.mapSize.set(tier.shadow,tier.shadow); s.map||=shadowTarget(tier.shadow); s.bias=-.0004; s.normalBias=.045; s.radius=1.6; s.autoUpdate=false; s.needsUpdate=true; if(!light.target.parent) scene.add(light.target); fit.key='' };
+  g.fitShadow=(near,far,force)=>{ g._rng=near>=8?near/.45:0; const L=g.sun; if(!L||!L.castShadow) return; light: { az.copy(g.sunDir||tmp.set(0,1,0)).normalize(); camera.updateMatrixWorld(); const e=camera.matrixWorld.elements; dir.set(-e[8],-e[9],-e[10]); ax.copy(dir).addScaledVector(az,-dir.dot(az)); if(ax.lengthSq()<1e-4) ax.set(1,0,0).addScaledVector(az,-az.x); ax.normalize(); ay.crossVectors(az,ax); }
     const inv=camera.projectionMatrixInverse; let i=0; for(const z of [near,far]) for(const x of [-1,1]) for(const y of [-1,1]){ const p=pts[i++].set(x,y*(g._scopeOn?.55:1),.5).applyMatrix4(inv); p.multiplyScalar(-z/p.z).applyMatrix4(camera.matrixWorld); const gy=g.groundY??-60; if(p.y<gy-6){ const o=tmp.setFromMatrixPosition(camera.matrixWorld), k=(gy-6-o.y)/(p.y-o.y); if(k>0&&k<1) p.lerpVectors(o.clone(),p,k) } }
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9; for(const p of pts){ const a=p.dot(ax),b=p.dot(ay),c=p.dot(az); x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b);z0=Math.min(z0,c);z1=Math.max(z1,c) }
     // 이전 상자 안에 모두 들어 있고 너무 헐겁지 않으면 그대로 쓴다
@@ -96,7 +106,7 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   // ---------- 장면 색 ----------
   const fine=v=>v!==undefined&&!(typeof v==='number'&&!Number.isFinite(v))&&!(Array.isArray(v)&&v.some(x=>typeof x==='number'&&!Number.isFinite(x))), only=o=>Object.fromEntries(Object.entries(o||{}).filter(([,v])=>fine(v)));
   g.setGrade=(gr={})=>{ const d=DEFAULT_GRADE; const o=g.grade={...d,...only(gr),fog:{...d.fog,...only((gr||{}).fog)}}; g.applyGrade(); return o };
-  g.applyGrade=()=>{ const o=g.grade,f=o.fog,F=fogData,fk=g.fogK??1; F.set([...f.color,f.density*fk],0); F.set([...f.sun,f.sunK??.5],4); const s=g.sunDir||{x:0,y:1,z:0}; F.set([s.x,s.y,s.z,f.falloff],8); F.set([f.base,f.max,f.start??0,(f.low||0)*fk],12); F.set([...(f.lowColor||f.color),f.lowH||3],16); cu.uLift.value.fromArray(o.lift); cu.uGam.value.fromArray(o.gamma); cu.uGain.value.fromArray(o.gain); cu.uTintS.value.fromArray(o.shadowTint); cu.uTintH.value.fromArray(o.highTint); cu.uSat.value=o.sat; cu.uCon.value.set(o.contrast,o.pivot); cu.uVig.value=o.vignette; cu.uGrain.value=o.grain; cu.uBloom.value=o.bloom; cu.uExp.value=o.exposure; cu.uToe.value=o.toe??.036;
+  g.applyGrade=()=>{ const o=g.grade,f=o.fog,F=fogData,fk=g.fogK??1; F.set([...f.color,f.density*fk],0); F.set([...f.sun,f.sunK??.5],4); const s=g.sunDir||{x:0,y:1,z:0}; F.set([s.x,s.y,s.z,f.falloff],8); F.set([f.base,f.max,f.start??0,(f.low||0)*fk],12); F.set([...(f.lowColor||f.color),f.lowH||3],16); cu.uLift.value.fromArray(o.lift); cu.uGam.value.fromArray(o.gamma); cu.uGain.value.fromArray(o.gain); const day=o.pivot>.33?1:0; cu.uTintS.value.fromArray(o.shadowTint); if(day){ cu.uTintS.value.x-=.010; cu.uTintS.value.z+=.007 } cu.uTintH.value.fromArray(o.highTint); cu.uSat.value=o.sat; cu.uCon.value.set(o.contrast+.14*day,o.pivot+.03*day); cu.uVig.value=o.vignette; cu.uGrain.value=o.grain; cu.uBloom.value=o.bloom; cu.uExp.value=o.exposure; cu.uToe.value=o.toe??.036;
     scene.fog.color.setRGB(...f.color); const c=f.color; cu.uAmb.value.set(...c) };
   // 조준경 안에서는 연무를 조금 걷어 표적이 또렷하게 보이게 한다
   g.setFogK=(k)=>{ if(Math.abs(k-(g.fogK??1))<.004) return; g.fogK=k; const f=g.grade.fog; fogData[3]=f.density*k; fogData[15]=(f.low||0)*k };
@@ -112,14 +122,17 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   let frame=0; g.shadowEvery=3;                                           // 그림자 지도는 맨눈에서 석 장, 조준경에서 두 장에 한 번 새로 그린다(상자가 옮겨진 장에서는 반드시)
   g.render=({view=null,scope=null,fx=null,time=0,dt=0}={})=>{ frame++; renderer.info.reset(); const s=scope; g._scopeOn=!!(s&&s.k>.5);
     // 조준경에서는 렌즈 바깥이 보이지 않으므로 렌즈를 감싸는 부분만 그린다
-    if(s&&s.k>.985){ const r=s.r*1.03, y0=clamp(1-(s.cy+r)/g.cssH), y1=clamp(1-(s.cy-r)/g.cssH), sy=Math.floor(y0*g.h), sh=Math.ceil((y1-y0)*g.h); rtWorld.scissor.set(0,sy,g.w,sh); rtWorld.scissorTest=true } else { rtWorld.scissorTest=false; rtWorld.scissor.set(0,0,g.w,g.h) }
-    renderer.setRenderTarget(rtWorld); renderer.setClearColor(scene.fog.color,1); renderer.clear(true,true,false); if(g.sun&&dt<.06&&frame%(g._scopeOn?2:g.shadowEvery)&&g.sun.shadow.map&&!fit.moved) g.sun.shadow.needsUpdate=false; const ws=!!(g.sun&&(g.sun.shadow.needsUpdate||g.sun.shadow.autoUpdate)); renderer.render(scene,camera);
+    if(s&&s.k>.985){ const r=s.r*1.03, y0=clamp(1-(s.cy+r)/g.cssH), y1=clamp(1-(s.cy-r)/g.cssH), sy=Math.floor(y0*g.h), sh=Math.ceil((y1-y0)*g.h), x0=clamp((s.cx-r)/g.cssW), x1=clamp((s.cx+r)/g.cssW), sx=Math.floor(x0*g.w); rtWorld.scissor.set(sx,sy,Math.ceil((x1-x0)*g.w),sh); rtWorld.scissorTest=true } else { rtWorld.scissorTest=false; rtWorld.scissor.set(0,0,g.w,g.h) }
+    // 조준경의 공기: 표적까지는 맑고, 표적 뒤부터 엷은 안개가 낀다. 먼 배경이 한 겹 물러나 사람이 도드라진다
+    const f3=fogData[3],f14=fogData[14],hz=g._scopeOn&&g._rng?clamp((s.k-.7)/.25):0; if(hz){ g._rs=g._rs?g._rs+(g._rng-g._rs)*(1-Math.exp(-Math.min(dt,.1)*5)):g._rng; fogData[14]=f14+(g._rs*1.03+3-f14)*hz; fogData[3]=f3+(Math.max(f3*1.6,g.scopeHaze??.0019)-f3)*hz } else g._rs=0;
+    if(hz){ const m=g.w/g.cssW; lensData[0]=s.cx*m; lensData[1]=g.h-s.cy*m; lensData[2]=Math.max(1,s.r*m); lensData[3]=hz; lensData[4]=g._rs } else lensData[3]=0;
+    renderer.setRenderTarget(rtWorld); renderer.setClearColor(scene.fog.color,1); renderer.clear(true,true,false); if(g.sun&&dt<.06&&frame%((g._scopeOn?2:g.shadowEvery)+(globalThis.__pace?.heat?2:0))&&g.sun.shadow.map&&!fit.moved) g.sun.shadow.needsUpdate=false; const ws=!!(g.sun&&(g.sun.shadow.needsUpdate||g.sun.shadow.autoUpdate)); renderer.render(scene,camera); fogData[3]=f3; fogData[14]=f14;
     const hv=!!(view&&(!s||s.k<.985)); if(hv){ renderer.setRenderTarget(rtView); renderer.setClearColor(0,0); renderer.clear(true,true,false); view.rest=ws; view.render(renderer,camera) }
     const p=1/g.w, q=1/g.h; mSmall.uniforms.a.value=rtWorld.texture; mSmall.uniforms.b.value=rtView.texture; mSmall.uniforms.hv.value=hv&&!(fx&&fx.dof>0)?1:0; mSmall.uniforms.px.value.set(p,q); pass(mSmall,rtSmall);
     const gr=g.grade; mBright.uniforms.a.value=rtSmall.texture; mBright.uniforms.px.value.set(4*p*.75,4*q*.75); mBright.uniforms.th.value=gr.threshold; mBright.uniforms.ex.value=gr.exposure; pass(mBright,levels[0].a);
     for(let i=1;i<levels.length;i++){ const L=levels[i-1].a; mDown.uniforms.a.value=L.texture; mDown.uniforms.px.value.set(1/L.width,1/L.height); pass(mDown,levels[i].a) }
     let up=levels[levels.length-1].a; for(let i=levels.length-2;i>=0;i--){ mUp.uniforms.a.value=levels[i].a.texture; mUp.uniforms.b.value=up.texture; mUp.uniforms.px.value.set(1/up.width,1/up.height); pass(mUp,levels[i].b); up=levels[i].b }
-    cu.tWorld.value=rtWorld.texture; cu.tView.value=rtView.texture; cu.tSmall.value=rtSmall.texture; cu.tBloom.value=up.texture; cu.uRes.value.set(g.w,g.h); cu.uPx.value=g.w/390; cu.uTime.value=time%100; cu.uHasView.value=hv?1:0;
+    cu.tWorld.value=rtWorld.texture; cu.tView.value=rtView.texture; cu.tSmall.value=rtSmall.texture; cu.tBloom.value=up.texture; cu.uRes.value.set(g.w,g.h); cu.uPx.value=g.u*g.w/g.cssW; cu.uTime.value=time%100; cu.uHasView.value=hv?1:0;
     const X=fx||{}; cu.uFx.value.set(X.blur||0,X.flash||0,X.dark||0,X.ca||0); cu.uHurt.value.set(X.hurt||0,X.hx||0,X.hy||0,X.gray||0); cu.uExp.value=gr.exposure*(X.exposure||1); cu.uFlash.value.set(...(X.flashColor||[1,.95,.85]),0); cu.uCine.value.set(X.zoom||0,X.dof||0);
     if(s){ const m=g.w/g.cssW; cu.uScope.value.set(s.cx*m,g.h-s.cy*m,s.r*m,s.k); cu.uEye.value.set(s.ex||0,s.ey||0,s.roll||0,s.breath||0); cu.uRet.value=s.reticle|0; cu.uMil.value=s.pxMil*m; cu.uLens.value.set(...(s.tint||[1,1,1]),s.glare||0); if(s.dot) cu.uDot.value.set(s.dot[0]*m,s.dot[1]*m,s.dot[2]||1,0); else cu.uDot.value.set(0,0,0,0) } else cu.uScope.value.set(0,0,1,0);
     // 조준경을 막 올렸을 때는 바로 맞추고, 그 뒤로는 천천히 따라간다
@@ -128,12 +141,15 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   // ---------- 해상도 자동 조절 ----------
   // goal = 한 장에 쓸 시간(초당 60장이면 16.7, 30장이면 33.3). 한 번 버거웠던 크기(cap) 위로는 한동안 다시 올리지 않는다: 올렸다 내렸다 하며 화면이 출렁이지 않게.
   // 절전 상태의 전화기는 화면이 1초에 30번으로 묶인다. 두 번 줄여도 간격이 33.3ms 그대로면 느린 것이 아니므로 해상도를 되돌리고 30장을 목표로 삼는다(half)
-  let acc=0,n=0,good=0,cap=1,calm=0,tries=0,from=1; g.half=!!startHalf; g.autoScale=(ms,goal=16.7)=>{ if(scaleLock||ms>250) return; acc+=ms; if(++n<45) return; const m=acc/n; acc=0; n=0;
+  let acc=0,n=0,good=0,cap=1,calm=0,tries=0,from=1; g.half=!!startHalf; g.autoScale=(ms,goal=16.7)=>{ if(scaleLock||ms>250) return; const P=globalThis.__pace; if(P) goal=Math.max(goal,1000/P.target); // 30장으로 묶어 둔 때를 느린 것으로 알고 해상도를 깎지 않게
+    acc+=ms; if(++n<45) return; const m=acc/n; acc=0; n=0;
     if(g.half&&m<26) g.half=false; if(g.half) goal=33.3; const a=m/goal;
     if(a>1.26){ calm=good=0; if(goal<20&&Math.abs(m-33.3)<1.3){ if(!tries) from=g.scale; if(++tries>2){ tries=0; g.half=true; cap=1; g.scale=from; g.resize(g.vp); return } } else tries=0;
       if(g.scale>.55){ cap=Math.max(.6,g.scale*.96); g.scale=Math.max(.55,g.scale*(a>1.9?.78:.88)); g.resize(g.vp) } return }
     tries=0; if(++calm>130){ calm=0; cap=Math.min(1,cap*1.1) }
     if(a<1.055&&g.scale<cap&&++good>5){ g.scale=Math.min(cap,g.scale*1.1); good=0; g.resize(g.vp) } };
+  // 전화기가 뜨거워지거나 식으면(pace.k) 해상도를 다시 맞춘다
+  const offPace=globalThis.__pace?.on(()=>{ if(g.vp) g.resize(g.vp) });
   g.stats=()=>({drawCalls:renderer.info.render.calls,tris:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,programs:renderer.info.programs?.length||0,res:g.w+'x'+g.h,scale:+(scaleLock||g.scale).toFixed(2)});
-  g.dispose=()=>{ rtAvg.dispose(); mAvg.dispose(); for(const r of [rtWorld,rtView,rtSmall,...levels.flatMap(l=>[l.a,l.b])]) r?.dispose(); g.envRT?.dispose(); pm?.dispose(); for(const m of [mSmall,mBright,mDown,mUp,mComp]) m.dispose(); tri.dispose(); renderer.dispose() };
+  g.dispose=()=>{ offPace?.(); g.sun?.shadow.map?.dispose(); rtAvg.dispose(); mAvg.dispose(); for(const r of [rtWorld,rtView,rtSmall,...levels.flatMap(l=>[l.a,l.b])]) r?.dispose(); g.envRT?.dispose(); pm?.dispose(); for(const m of [mSmall,mBright,mDown,mUp,mComp]) m.dispose(); tri.dispose(); kept.end(); renderer.dispose() };
   g.resize(viewport); g.setGrade(); return g }

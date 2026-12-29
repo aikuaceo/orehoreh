@@ -5,7 +5,7 @@
 //    장을 치우기 바로 앞에 hold() 를 부르면, 그림을 떼어 낸 재질 하나(재질의 갈래마다 하나)가 지금 쓰는 셰이더를 모두 함께 쥔다. 다음 장의 같은 재질은 지어 둔 것을 그대로 쓴다.
 //    빛의 수, 안개, 그리는 곳의 빛깔 자리, 모양의 갈래까지 같아야 같은 셰이더로 친다.
 import * as THREE from 'three';
-const MAX=360, NONE={}, drawn=o=>o.isMesh||o.isPoints||o.isLine||o.isSprite;
+const MAX=360, NONE={}, NOP=()=>{}, KEY=()=>'', /* 빈 함수도 hold() 안에서 만들면 그 안의 목록(치운 장면의 모든 물건)을 함께 붙든다 */ drawn=o=>o.isMesh||o.isPoints||o.isLine||o.isSprite;
 export function createKeeper(renderer){
   const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType}), lit=THREE.UniformsUtils.clone(THREE.UniformsLib.lights), stats={held:0,miss:0,ms:0}, raw=renderer.compile?.bind(renderer); let hands=new Map();
   if(raw) renderer.compile=(scene,camera,target=null)=>{ const old=renderer.getRenderTarget(); if(!old) renderer.setRenderTarget(rt); try{ return raw(scene,camera,target) } finally { if(!old) renderer.setRenderTarget(null) } }; // compileAsync 도 안에서 이것을 부른다
@@ -18,7 +18,7 @@ export function createKeeper(renderer){
       const add=(to,o,m)=>{ if(!m||!Q.has(m)) return; const own=Q.get(m).programs, k=m.uuid+(o.isInstancedMesh?'i':'')+(o.isBatchedMesh?'b':'')+(o.isSkinnedMesh?'s':''); if(own?.size&&!seen.has(k)){ seen.add(k); to.push([o,m,own]) } };
       scene.traverse(o=>{ if(!drawn(o)) return; for(const m of [].concat(o.material||[])) add(L,o,m); add(D,o,o.customDepthMaterial) });
       const old=renderer.getRenderTarget(); renderer.setRenderTarget(target); try{ take(L,scene,camera); if(D.length) take(D,Object.create(scene,{fog:{value:null}}),camera) /* 그림자는 안개 없이 그려진다 */ }catch(e){ console.warn('셰이더를 쥐지 못했습니다',e?.message||e) } renderer.setRenderTarget(old);
-      for(const h of hands.values()){ for(const k in h) if(h[k]?.isTexture) h[k]=null; h.onBeforeCompile=()=>{} } stats.miss+=P.length-n0; stats.held=0; for(const h of hands.values()) stats.held+=Q.get(h).programs?.size||0; stats.ms=Math.round(performance.now()-t0) },
+      for(const h of hands.values()){ for(const k in h) if(h[k]?.isTexture) h[k]=null; h.onBeforeCompile=NOP; h.customProgramCacheKey=KEY } stats.miss+=P.length-n0; stats.held=0; for(const h of hands.values()) stats.held+=Q.get(h).programs?.size||0; stats.ms=Math.round(performance.now()-t0) },
     /** 쥔 것을 모두 놓는다 */ drop(){ for(const h of hands.values()) h.dispose(); hands=new Map() },
     /** 전화기가 그림 기억을 거두어 갔을 때: 쥐고 있던 것도 함께 사라졌으니 잊는다 */ forget(){ hands=new Map() },
     dispose(){ K.drop(); rt.dispose(); if(raw) renderer.compile=raw } };

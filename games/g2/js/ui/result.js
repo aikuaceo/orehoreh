@@ -12,12 +12,12 @@ export default async function result(ctx,{id,r,gain,demo}){
   const T0=r.savedText!=null?String(r.savedText):(r.saved>0?r.saved+'명':''), cnt=/^([\d,]+)\s*명$/.exec(T0), nPeople=cnt?+cnt[1].replace(/,/g,''):0, bigLabel=r.savedLabel||(r.win?'지켜 낸 사람':'무사히 물러난 사람');
   const people=h('div.rp',Array.from({length:Math.min(28,Math.max(nPeople,r.win?9:0))},(_,i)=>h('i',{style:{'--i':i,'--s':(.82+((i*37)%23)/60).toFixed(2)},html:PERSON[(i*5+(i>>2))%PERSON.length]}))), nSaved=h('b.num','0');
   const star=h('div.rstars',[1,2,3].map(i=>h('span',{html:icon('star')}))), rows=m.noFire?[['쏜 탄','0','발',r.win?'약속을 지킴':''],['지켜본 시간',mmss(r.time||0),'','']]:[['명중',r.shots?`${r.hits}<em>/</em>${r.shots}`:'0','발',r.shots?Math.round(r.hits/r.shots*100)+'%':''],['가장 먼 명중',Math.round(r.longest||0),'m',gain?.newLong?'새 기록':''],['걸린 시간',mmss(r.time||0),'','']];
-  const el=h('div.screen.result'+(r.win?'.win':'.lose'),photoEl('div.rbg',m,b,{asp:390/844,km:60}),h('div.rtop',h('span.label',b.date.label),h('h1',last?'총성이 멈췄습니다':r.win?'지켜 냈습니다':'물러났습니다'),h('p',m.name||b.short), r.ending&&h('p.rend',r.ending)), h('i.sp'),
+  const el=h('div.screen.result'+(r.win?'.win':'.lose'),photoEl('div.rbg',m,b,{asp:390/844,km:60}),h('div.rbody.scroll',h('div.rtop',h('span.label',b.date.label),h('h1',last?'총성이 멈췄습니다':r.win?'지켜 냈습니다':'물러났습니다'),h('p',m.name||b.short), r.ending&&h('p.rend',r.ending)), h('i.sp'),
     last?h('div.rsaved',people,h('p','쏘지 않고 지킨 밤')):nPeople?h('div.rsaved',people,h('p',bigLabel,h('span',nSaved,'명'))):T0?h('div.rsaved',people,h('p',bigLabel,h('span.tx',T0))):h('div.rsaved.none',h('p.q',line)),
     h('i.sp'), r.win?star:null, h('div.rtable',rows.map(([k,v,u2,x])=>h('div',h('span',k),h('b.num',{html:v}),h('i',u2),x&&h('em',x)))),
     r.bonus?.length?h('div.rbon',r.bonus.slice(0,3).map(o=>h('span'+(o.done?'.on':''),h('i',{html:icon(o.done?'check':'dot')||''}),String(o.text||'').replace(/\s*\{n\}\s*(\/\s*\{of\})?\s*(명|대|척|번|초)?/g,'').trim()))):null,
     again?h('div.rsup',h('i',{html:icon('supply')}),h('span','보급품'),h('b.num','+0')):null,
-    h('i.sp'), h('div.rfact',h('small','기록에는'),h('p',b.resultText)), r.win?h('p.rline',h('b','노을 하사'),line):null, h('i.sp.b'),
+    h('i.sp'), h('div.rfact',h('small','기록에는'),h('p',b.resultText)), r.win?h('p.rline',h('b','노을 하사'),line):null, h('i.sp.b')),
     h('div.rgo',!r.win&&button('.btn.wide',{},()=>ctx.go('mission',{id:m.id}),{},'다시 하기'),button('.btn.pri.big.wide',{},()=>next(),{sfx:'ui_confirm'},again?'작전 지도로':'이 전투의 사람들'),again&&button('.btn.ghost.wide',{},()=>next(true),{},'기록관에서 다시 보기')));
   let done=false; async function next(door){ if(done) return; done=true; el.classList.add('lift');
     if(!again||door===true) try{ const R=await import('../../shared/record.js'), o={battleId:b.id,theme:'dark',stage:ctx.stage,root:ctx.over,game:'g2'}, rec=(profile.seen={...profile.seen,['rec_'+b.id]:1},save(),await R.showRecord({...o,won:!!r.win,savedCount:r.win&&!last?nPeople:0,savedLabel:whoSaved(m)}));

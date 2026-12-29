@@ -4,7 +4,7 @@ import {icon, chevronSVG, keepSVG} from './icons.js';
 const STEPS=[
   { t:'빨간 화살표만 쏜다', legend:1, p:'화면을 끌어 둘러봐라.', at:'mid', check:(s,h0,c)=>c.look>60&&c.age>2.6||s.phase==='scope' },
   { t:'조준판을 누르고 있기', p:'누르고 있는 동안 조준경을 들여다본다. 그대로 끌어서 겨눈다.', at:'pad', check:s=>s.phase==='scope' },
-  { t:'손을 떼면 발사', p:'붉은 네모 안에 가운데 점을 넣는다. ‘지금 쏘기’가 뜨면 손을 뗀다. 쏘지 않으려면 X 위에서 떼면 된다.', at:'low', check:(s,h0,c)=>c.shot },
+  { t:'손을 떼면 발사', p:'붉은 네모 안에 가운데 점을 넣는다. ‘지금 쏘기’가 뜨면 손을 뗀다. 쏘지 않으려면 X 위에서 떼면 된다.', at:'top', check:(s,h0,c)=>c.shot },
   { t:'위험하면 숙이기', p:'적이 우리를 보면 숙여라. 숙이고 있는 동안 장전도 할 수 있다.', at:'duck', check:s=>s.cover===true||s.cover>.5||s.ducked },
 ];
 /** 표시 두 가지의 뜻. 안내와 브리핑이 함께 쓴다 */
@@ -13,16 +13,17 @@ export function createTutorial({hud, stage, mission, done}){
   const box=hud.q.tut, c={look:0,shot:false,age:0}; let i=-1, wait=0, alive=true; const off=[]; for(const n of ['hit','miss']){ const f=mission.on(n,()=>c.shot=true); if(typeof f==='function') off.push(f) }
   const lk=mission.look; mission.look=(x,y)=>{ c.look+=Math.abs(x)+Math.abs(y); return lk.call(mission,x,y) };
   function show(){ const s=STEPS[i], u=stage.u, W=stage.w, H=stage.h; box.hidden=false; const rect=el=>{ const r=el.getBoundingClientRect(), a=stage.toLocal(r.left,r.top); return {x:a.x+r.width/2,y:a.y+r.height/2,r:r.width/2+10*u} };
-    let hole=null, y; if(s.at==='pad'||s.at==='low'){ hole=s.at==='pad'?rect(hud.q.pad):null; y=s.at==='pad'?H-330*u:H*.13 } else if(s.at==='duck'){ hole=rect(hud.q.duck); y=H-330*u } else y=H*.60;
+    let hole=null, y; hud.guide(s.at); hud.hush(s.at==='top'); /* 조준경을 들여다보는 걸음의 쪽지는 무전 카드 자리(맨 위)에: 렌즈를 가리지 않는다 */ if(s.at==='top') y=null; else if(s.at==='pad'){ hole=rect(hud.q.pad); y=H-330*u } else if(s.at==='duck'){ hole=rect(hud.q.duck); y=H-330*u } else y=H*.60;
     box.innerHTML=''; if(hole) box.append(h('div.ring',{style:{left:hole.x+'px',top:hole.y+'px',width:hole.r*2+'px',height:hole.r*2+'px'}})); if(s.at==='mid') box.append(h('div.finger.drag',{style:{left:W*.64+'px',top:H*.53+'px'},html:icon('tap')}));
-    box.append(h('div.say.paper'+(s.at==='mid'?'.side':''),{style:{top:y+'px'}},h('small','노을 하사'),h('b',s.t),s.legend?legend():null,h('p',s.p),h('div.dots',STEPS.map((_,k)=>h('i'+(k<=i?'.on':'')))))) }
-  function hide(){ box.hidden=true; box.innerHTML='' }
+    box.append(h('div.say.paper'+(s.at==='mid'?'.side':s.at==='top'?'.high':''),y==null?{}:{style:{top:y+'px'}},h('small','노을 하사'),h('b',s.t),s.legend?legend():null,h('p',s.p),h('div.dots',STEPS.map((_,k)=>h('i'+(k<=i?'.on':'')))))) }
+  function hide(){ hud.hush(false); hud.guide(); box.hidden=true; box.innerHTML='' }
+  off.push(stage.onResize(()=>requestAnimationFrame(()=>{ if(alive&&i>=0&&i<STEPS.length&&!box.hidden) show() })));   // 전화기를 돌리면 쪽지와 고리도 다시 놓는다
   function next(){ i++; while(i<2&&mission.state?.phase==='scope'||i===2&&c.shot) i++; /* 이미 해 본 걸음은 건너뛴다 */ if(STEPS[i]?.at==='duck'&&mission.state?.phase==='scope'){ c.hid=true; return } if(i>=STEPS.length){ hide(); alive=false; mission.look=lk; off.forEach(f=>f()); done(); return } show() }
   return { update(dt){ if(!alive) return; const s=mission.state||{}; if(s.phase==='intro') return; if(s.phase==='end'){ hide(); alive=false; done(); return } if(i<0){ wait+=dt; if(wait>.8){ wait=0; next() } return } if(wait>0){ wait-=dt; if(wait<=0) next(); return } c.age+=dt;
     // 숙이기 안내: 조준경을 들여다보는 동안에는 숙이기 단추가 없으니 감추고, 모두 9초가 지나면 스스로 접는다
     if(STEPS[i].at==='duck'){ const inS=s.phase==='scope'||s.phase==='bulletcam'; if(inS!==!!c.hid){ c.hid=inS; if(inS) hide(); else show() } if(inS) return; if((c.dt=(c.dt||0)+dt)>9){ next(); return } }
     if(STEPS[i].check(s,hud,c)){ hide(); wait=.55 } },
-    get step(){ return i }, skip(){ i=STEPS.length-1; next() }, destroy(){ alive=false; off.forEach(f=>f()); mission.look=lk } };
+    get step(){ return i }, skip(){ i=STEPS.length-1; next() }, destroy(){ alive=false; hud.hush(false); hud.guide(); off.forEach(f=>f()); mission.look=lk } };
 }
 
 // 소총이 아닌 임무에서 처음 한 번만 보여 주는 짧은 귀띔. 한 번 써 보거나 잠시 지나면 사라진다.
@@ -38,7 +39,8 @@ const HINTS={
 HINTS.m2hb=HINTS.m16quad=HINTS.m1919;
 export function createHint(id, {hud, stage, mission, done}){
   const s=HINTS[id], box=hud.q.tut; let t=0, on=false, alive=!!s; const off=[]; if(!s){ done(); return {update(){},destroy(){}} } let used=false; for(const n of ['shot','hit','miss','obs']){ const f=mission.on(n,()=>used=true); if(typeof f==='function') off.push(f) }
-  const show=()=>{ on=true; const u=stage.u, r=hud.q.pad.getBoundingClientRect(), a=stage.toLocal(r.left,r.top), R=r.width/2+10*u; box.hidden=false; box.innerHTML=''; box.append(h('div.ring',{style:{left:a.x+r.width/2+'px',top:a.y+r.height/2+'px',width:R*2+'px',height:R*2+'px'}}), h('div.say.paper',{style:{top:Math.max(stage.h*.30,stage.h-352*u)+'px'}},h('small','노을 하사'),h('b',s.t),h('p',s.p))) };
-  const end=()=>{ if(!alive) return; alive=false; box.hidden=true; box.innerHTML=''; off.forEach(f=>f()); done() };
-  return { update(dt){ if(!alive) return; const st=mission.state||{}; if(st.phase==='intro'||st.phase==='load'||st.phase==='ready') return; if(st.phase==='end') return end(); t+=dt; if(!on){ if(t>.9) show(); return } if((used&&t>2.4)||t>11||(st.phase==='scope'&&t>5)) end() }, get step(){ return on?0:-1 }, destroy(){ alive=false; off.forEach(f=>f()); box.hidden=true; box.innerHTML='' } };
+  const show=()=>{ on=true; const u=stage.u, r=hud.q.pad.getBoundingClientRect(), a=stage.toLocal(r.left,r.top), R=r.width/2+10*u; hud.guide('pad'); box.hidden=false; box.innerHTML=''; box.append(h('div.ring',{style:{left:a.x+r.width/2+'px',top:a.y+r.height/2+'px',width:R*2+'px',height:R*2+'px'}}), h('div.say.paper',{style:{top:Math.max(stage.h*.30,stage.h-352*u)+'px'}},h('small','노을 하사'),h('b',s.t),h('p',s.p))) };
+  off.push(stage.onResize(()=>requestAnimationFrame(()=>{ if(alive&&on) show() })));
+  const end=()=>{ if(!alive) return; alive=false; hud.guide(); box.hidden=true; box.innerHTML=''; off.forEach(f=>f()); done() };
+  return { update(dt){ if(!alive) return; const st=mission.state||{}; if(st.phase==='intro'||st.phase==='load'||st.phase==='ready') return; if(st.phase==='end') return end(); t+=dt; if(!on){ if(t>.9) show(); return } if((used&&t>2.4)||t>11||(st.phase==='scope'&&t>5)) end() }, get step(){ return on?0:-1 }, destroy(){ alive=false; hud.guide(); off.forEach(f=>f()); box.hidden=true; box.innerHTML='' } };
 }

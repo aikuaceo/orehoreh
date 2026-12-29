@@ -6,7 +6,7 @@ import {presetPos} from '../data/presets.js';
 import {GUESTS, guestArmy} from '../data/guests.js';
 const KEY = 'g1.v1';
 const fresh = () => {
-  const d = {v: 1, prog: {}, res: {supply: 150, train: 40}, sol: {}, squads: START_ROSTER.map(p => p.map(s => s.uid)), pos: {}, preset: 'hold', lead: {}, aides: ['maru', 'nuri', 'garam'], eq: SQUADS.map(() => [1, 1, 1, 1, 1]), idleAt: Date.now(), give: 0, seen: {}, set: {speed: 1, autoMove: false, autoSkill: false, quality: 'auto', depth: true, shake: 1, text: 1, mark: false, hpNum: false, skipSeen: true, diff: 'normal'}, endless: 0, last: null, total: {saved: 0, wins: 0, evac: 0, sec: 0}};
+  const d = {v: 1, prog: {}, res: {supply: 150, train: 40}, sol: {}, squads: START_ROSTER.map(p => p.map(s => s.uid)), pos: {}, preset: 'hold', lead: {}, aides: ['maru', 'nuri', 'garam'], eq: SQUADS.map(() => [1, 1, 1, 1, 1]), idleAt: Date.now(), give: 0, seen: {}, set: {saver: false, speed: 1, autoMove: false, autoSkill: false, quality: 'auto', depth: true, shake: 1, text: 1, mark: false, hpNum: false, skipSeen: true, diff: 'normal'}, endless: 0, last: null, total: {saved: 0, wins: 0, evac: 0, sec: 0}};
   for (const p of START_ROSTER) for (const s of p) d.sol[s.uid] = {lv: 1, xp: 0, svc: 0, ev: 0};
   for (const l of LEADERS) if (!l.join) d.lead[l.id] = {lv: 1, xp: 0, k: 0};
   return d;

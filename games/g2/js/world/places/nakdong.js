@@ -2,7 +2,7 @@
 import { clamp, lerp, smooth, alongPath, pathLength, smoothPath } from '../kit/kit.js';
 import { mood, hooks, flora, put, poles, nameMg, mistSet, wreckTruck, bagWall, offPath, nestAt } from '../kit/kit_g2env_e.js';
 import { breakables, cullAlong, groundHit } from '../kit/kit_g2env_d.js';
-import { plumes } from '../kit/kit_g2env_b.js';
+import { plumes, skyZoom } from '../kit/kit_g2env_b.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
 export const defaults = { season: 'summer', time: 'dawn', weather: 'mist', seed: 4 };
 const SP = 63.6, DY = 9.6, A = [39, -26], AN = -.295, U = [Math.sin(AN), -Math.cos(AN)], YAW = -AN; // 철교: 오른쪽 앞 → 왼쪽 먼 곳, 네 경간. 둘째 경간이 떨어졌다
@@ -86,6 +86,6 @@ export async function build(k) {
   await plumes(k, [{ x: -20, y: 5, z: -286, w: 8, W: 34, h: 90, lean: .42, dark: .85, glow: 1 }, { x: 170, y: 12, z: -520, w: 26, W: 100, h: 230, lean: .38, dark: .9, glow: .6 }, { x: -210, y: 14, z: -600, w: 22, W: 90, h: 200, lean: .42, dark: .8 }]);
   mistSet(k, [[-60, .2, -214, 130, 7, .60], [50, .2, -210, 130, 6.5, .55], [0, .2, -168, 150, 4.6, .42], [-60, .2, -132, 90, 3.6, .30], [70, .2, -128, 90, 3.6, .30], [10, .2, -62, 90, 2.6, .18], [-120, 3, -290, 170, 13, .60], [90, 3, -300, 190, 14, .60], [0, 6, -380, 320, 24, .65], [0, 16, -560, 560, 60, .55]].map(q => (q[5] *= L.mistA, q)), m.mist);
   (k.fireSpots ||= []).push({ pos: [-20, k.y(-20, -285) + 1.1, -285], size: 2 }, { pos: [78, k.y(78, -284) + 1.1, -284], size: 1.4 });
-  cullAlong(k, [[0, ey, 0], [-20, 14, 8], [-7, ey + 5, 7], [6, ey + 2, 2]], { keep: 32, thin: .00036 }); await k.flush({ wet: L.wet ?? .2 }); X.build(); settle(k); groundHit(k, [[-110, -300, 130, -200, .25]]); const H = hooks(k);
+  cullAlong(k, [[0, ey, 0], [-20, 14, 8], [-7, ey + 5, 7], [6, ey + 2, 2]], { keep: 32, thin: .00036 }); await k.flush({ wet: L.wet ?? .2 }); skyZoom(k, { con: 1.4 }); X.build(); settle(k); groundHit(k, [[-110, -300, 130, -200, .25]]); const H = hooks(k);
   return k.finish({ player: { pos: [0, ey, 0], yaw: .06, pitch: -.12, yawRange: [-.66, .62], pitchRange: [-.42, .22] }, photo: { pos: [-7, ey + 5, 7], look: [4, 3, -100], fov: 46 }, grade: m.grade, ...H });
 }

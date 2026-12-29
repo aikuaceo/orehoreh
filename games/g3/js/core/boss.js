@@ -8,7 +8,7 @@ const PI=Math.PI, wrap=a=>{ a%=PI*2; return a>PI?a-PI*2:a<-PI?a+PI*2:a }, clamp=
 export async function preloadBoss(F,o){ const id=typeof o==='string'?o:o.id, D=BOSSES[id]; F.bossKit??={}; if(!D||F.bossKit[id]) return; const need={t34:['t34'],su76:['su76'],battery:['zis3','zis3','zis3'],train:['loco','wagon','wagon'],bunker:['bunker'],captain:[],nest:['mgnest','mgnest','mgnest']}[id]||[]; const m=[]; for(const n of need) m.push(await loadVehicle(n)); F.bossKit[id]=m }
 
 class Boss{
-  constructor(F,id,D,zone,o){ Object.assign(this,{F,id,D,name:D.name,x:0,z:0,y:0,yaw:0,phase:1,dead:false,done:false,alone:false,t:0,stun:0,open:true,atk:null,cool:2.4,parts:{},parr:[],score:60,off:0,hitT:0,o}); this.unit=F.parAtk||112; this.maxHp=this.hp=D.hpU*this.unit*(o.hp||1); this.group=new THREE.Group(); F.scene.add(this.group); this.dmg=F.dmgBoss||1 }
+  constructor(F,id,D,zone,o){ Object.assign(this,{F,id,D,name:D.name,x:0,z:0,y:0,yaw:0,phase:1,dead:false,done:false,alone:false,t:0,stun:0,open:true,atk:null,cool:2.4,parts:{},parr:[],score:60,off:0,hitT:0,o}); this.unit=F.parAtk||112; this.maxHp=this.hp=D.hpU*this.unit*(o.hp||1); this.group=new THREE.Group(); F.scene.add(this.group); this.dmg=(F.dmgBoss||1)*(o.dmg||1) }
   // 나올 자리: 주인공과 넉넉히 떨어진 곳(등장 장면에서 주인공과 겹치지 않게)
   spot(zone,back=14,far=12.5,m=5){ const F=this.F,b=F.world.bounds,H=F.hero, fit=(x,z)=>{ x=clamp(x,b.x0+m,b.x1-m); z=clamp(z,b.z0+m,b.z1-m); return {x,z,d:Math.hypot(x-H.x,z-H.z)} }; const L=[fit(zone.x,zone.z-back),fit(H.x,H.z-back),fit(H.x+14,H.z-7),fit(H.x-14,H.z-7),fit(H.x+15,H.z),fit(H.x-15,H.z)]; let q=L.find(q=>q.d>=far); if(!q) q=L.sort((a,b)=>b.d-a.d)[0]; this.x=q.x; this.z=q.z }
   // 부위: 몸 기준 자리(lx,lz)와 반지름. obj 는 떨어져 나갈 모형

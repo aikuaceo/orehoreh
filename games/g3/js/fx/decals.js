@@ -1,7 +1,7 @@
 // 땅 자국: 빛무리, 붓 고리, 용암 금, 먹 얼룩, 서리, 충격파, 위험 표시, 무늬(북·연꽃·구름·낙관), 그을음, 곧은 획. 모두 한 재질(종류 번호로 갈라짐)
 import { Pool, ROW, gridGeo } from './core.js';
 export const KIND = { glow: 0, ring: 1, crack: 2, splat: 3, frost: 4, warnCircle: 5, warnLine: 6, shock: 7, warnArc: 8, mark: 9, scorch: 10, streak: 11 };
-export const MARK = { drum: 0, lotus: 1, cloud: 2, seal: 3, flame: 4, moon: 5, dipper: 6 };
+export const MARK = { drum: 0, taegeuk: 0 /* 북에 그린 삼태극 */, lotus: 1, cloud: 2, seal: 3, flame: 4, moon: 5, dipper: 6 };
 const VS = /* glsl */`
 attribute vec4 a0,a1,a2,a3; varying vec2 vP; flat varying vec4 vA,vB,vC;
 void main(){
@@ -24,11 +24,11 @@ void main(){
     float s=stroke(fract(seed*7.)>.45?2.:3.,vec2(f*.97+.01,x)); float th=mix(.20,1.,smoothstep(1.-vC.w,1.,u)*.9+smoothstep(.35,1.,u)*.12); a=st(th,s); float hot=st(.60,s+(.5-abs(x-.5))*.35-u*.35); c=mix(ramp(.86,row),ramp(.42,row),hot); c=mix(c,ramp(.12,row),st(.93,s+.12-u*.7)*step(.5,1.-u)); a*=smoothstep(t*1.06,t*1.06-.02,f); }
   else if(kind<2.5){                                           // 용암 금: 가운데서 바깥으로 갈라지고, 빛나다 식어 검게 굳는다
     vec3 s=texture2D(uCrack,vP*.5+.5).rgb; float n=nz(vP*.55+vec2(uTime*.04,seed)).r,n2=nz(vP*1.3-vec2(uTime*.07,-uTime*.05)).r,n3=nz(vP*.95+seed*1.7).r; float g=clamp(age/max(vC.z,.01),0.,1.),rch=smoothstep(g*1.15,g*1.15-.07,s.g); float cool=smoothstep(.34,1.,u);
-    float pool=smoothstep(.50,.74,n3+.10*n2)*smoothstep(1.,.35,d); float h=s.r+(n2-.5)*.10*step(.5,s.r)+pool*.42*smoothstep(.30,.72,s.r)-cool*(.22+.30*n); h*=rch;
+    float pool=smoothstep(.50,.74,n3+.10*n2)*smoothstep(1.,.35,d); float h=s.r+(n2-.5)*.10*step(.5,s.r)+pool*.16*smoothstep(.30,.72,s.r)-cool*(.22+.30*n); h*=rch;
     float core=st(.79,h); float halo=clamp((h-.16)/.63,0.,1.); vec3 lava=mix(ramp(.74,row),ramp(.50,row),st(.825,h)); lava=mix(lava,ramp(.30,row),st(.885,h)); lava=mix(lava,ramp(.10,row),st(.975,h)); float ed=smoothstep(.98,.52,d+(n-.5)*.42+(n3-.5)*.25),ed2=smoothstep(1.,.55,d+(n-.5)*.4); float dark=rch*max(ed*(.80+.14*step(.5,1.-s.b)),ed2*.5)*(1.-smoothstep(.72,1.,u)); float lit=(s.b-.5)*2.;
     if(row>${ROW.stone}.-.5&&row<${ROW.stone}.+.5){ // 빛나지 않는 금: 흙이 갈라진 어두운 골과 그 옆의 밝은 턱
-      float gr=st(.60,h); c=mix(uSoil*(1.5+.9*max(lit,0.)),uSoil*.55,gr); c=mix(c,uSoil*4.2+vec3(.02),st(.46,h)*(1.-gr)*.5); a=max(dark*.26,gr*rch*out_*.80)*vC.y; put(c*uBright,a,solid); return; }
-    c=uSoil*.9+max(lit,0.)*vec3(.20,.060,.045)*(1.-cool*.6)+ramp(.70,row)*halo*halo*.42*(1.-cool); c=mix(c,lava*br,core); a=max(dark*.52,core*rch*out_); }
+      float gr=st(.70,h)*smoothstep(1.,.62,d+(n-.5)*.3); c=mix(uSoil*(1.7+1.1*max(lit,0.)),uSoil*.70,gr); c=mix(c,uSoil*4.2+vec3(.02),st(.56,h)*(1.-gr)*.5); a=max(dark*.30,gr*rch*out_*.62)*vC.y; put(c*uBright,a,solid); return; }
+    c=uSoil*.9+max(lit,0.)*vec3(.20,.060,.045)*(1.-cool*.6)+ramp(.70,row)*halo*halo*.42*(1.-cool); c=mix(c,lava*br,core); a=max(dark*.34,core*rch*out_)*vC.y; }
   else if(kind<3.5){                                           // 땅에 밴 먹: 물처럼 번지다 옅어진다
     vec3 s=flip(uInk,vP*.5+.5,mix(5.,13.5,pow(u,.7)),0.,0.); float e=s.r,th=.24+.30*u; float in2=st(th+.20,e); a=st(th,e)*mix(.42,1.,in2)*vC.y*(1.-smoothstep(.45,1.,u)); c=row>${ROW.ink}.-.5&&row<${ROW.ink}.+.5?uSoil*mix(1.3,.62,in2):ramp(mix(.75,.15,in2)+.25*u,row); }
   else if(kind<4.5){                                           // 서리: 눈꽃이 자라나고 그 아래 얼음판이 깔린다
@@ -43,12 +43,13 @@ void main(){
   else if(kind<8.5){                                           // 위험 부채꼴
     float half_=vC.x*.5,e=abs(an); float inA=st(e,half_)*st(d,.97); float f=e/half_; float bd=max(st(.90,d),st(1.-.045/max(d,.12),f)); float n=stroke(11.,vec2(fract(d+seed),.5+.3*sin(an*3.))); float fill=st(d,u); a=inA*max(bd*.9,.12+.24*fill+.10*fill*step(.5,fract(d*5.-age*1.5))); c=mix(ramp(.62,row),ramp(.28,row),bd); float hd=st(d,u)*st(u-.03,d)*inA; c=mix(c,ramp(.05,row),hd); a=max(a,hd*.8); a*=smoothstep(0.,.06,age); }
   else if(kind<9.5){                                           // 무늬: vC.x 번호, vC.y 도는 빠르기, vC.z 그려지는 시간
-    float t=clamp(age/max(vC.z,.01),0.,1.); vec2 q=rot2(seed+age*vC.y)*vP; vec3 m=markT(vC.x,q); float n=nz(q*.8+seed).r; float rv=vC.x<2.5?st(d,t*1.1-(n-.5)*.1):1.; float dis=smoothstep(1.-vC.w,1.,u); float wear=st(dis*1.1,n+.12);
-    float ln=st(.5,m.r); c=ramp(.80-.62*m.g,row); a=step(.03,m.g)*.55; if(vC.x<.5){ float bt=.75+.45*smoothstep(.55,.95,nz(vec2(age*1.9,.3)).r); c=m.g>.8?ramp(.48,row)*.95*bt:m.g>.5?ramp(.80,row)*.80:m.g>.25?ramp(.93,row)*.75:vec3(.030,.018,.070); a=m.g>.25?.88:step(d,.985)*.78; } vec3 lc=vC.x<.5?ramp(.36,row)*.95:ramp(.0,row); c=mix(c,lc,ln); a=max(a,ln*.95); if(vC.x>2.5){ a=st(.5,m.r); c=ramp(.32,row); if(vC.x<3.5) a*=smoothstep(0.,.10,t); } a*=rv*wear; }
+    float t=clamp(age/max(vC.z,.01),0.,1.); vec2 q=rot2(seed+age*vC.y)*vP; float mi=floor(vC.x+.01); vec3 m=markT(mi,q); float n=nz(q*.8+seed).r; float rv=vC.x<2.5?st(d,t*1.1-(n-.5)*.1):1.; float dis=smoothstep(1.-vC.w,1.,u); float wear=st(dis*1.1,n+.12);
+    float ln=st(.5,m.r); c=ramp(.80-.62*m.g,row); a=step(.03,m.g)*mix(.40,.13,smoothstep(.05,.95,d)); if(vC.x<.5){ float bt=.75+.45*smoothstep(.55,.95,nz(vec2(age*1.9,.3)).r); c=m.g>.8?ramp(.48,row)*.95*bt:m.g>.5?ramp(.80,row)*.80:m.g>.25?ramp(.93,row)*.75:vec3(.030,.018,.070); a=m.g>.25?.88:step(d,.985)*.78; } vec3 lc=vC.x<.5?ramp(.36,row)*.95:ramp(.0,row); c=mix(c,lc,ln); a=max(a,ln*.95); if(vC.x>2.5){ a=st(.5,m.r); c=ramp(.32,row); if(vC.x<3.5) a*=smoothstep(0.,.10,t); } a*=rv*wear*(1.-2.*max(0.,vC.x-mi)); }
   else if(kind<10.5){                                          // 그을음: 붓으로 바깥을 향해 쓸어 낸 검댕(네모 가장자리에 닿기 전에 반드시 사라진다). 처음엔 가장자리가 벌겋게 탄다
     float n=nz(vP*.5+seed).r,n2=nz(vP*1.7+seed).r; vec3 k=flip(uInk,rot2(seed*2.)*vP*.5+.5,mix(3.2,5.5,fract(seed*5.)),0.,0.); float e=max(d*.92+(n-.5)*.42+(n2-.5)*.20,(d-.72)*3.6),rays=st(.34,k.r)*st(d,.93); float pit=st(e,.40),wash=st(e,.66); a=max(max(pit*.60,wash*.34),rays*.34)*out_*vC.y; c=uSoil*mix(.95,.55,pit); float b=st(.55,e)*st(e,.66)*st(.42,n2)*(1.-smoothstep(.0,.45,u)); c=mix(c,ramp(.42,row)*br,b); a=max(a,b*.9*vC.y); }
   else {                                                       // 곧은 획: vC.x 획 번호, vC.y 반 폭, vC.z 긋는 시간. 양 끝은 붓끝처럼 가늘다
     float q=vP.y*.5+.5,t=clamp(age/max(vC.z,.01),0.,1.); float tp=.10+.90*smoothstep(0.,1.,min(1.,min(q*7.,(1.-q)*4.))),xx=vP.x/tp; float s=abs(xx)<1.?stroke(vC.x,vec2(q,xx*.5+.5)):0.; s-=.22*smoothstep(.45,1.,q)*nz(vec2(xx*1.6,q*1.2)).g; float th=mix(.20,1.02,smoothstep(1.-vC.w,1.,u)); a=st(th,s)*step(q,t*1.02); float hot=st(.70,s+.1-u*.6); c=mix(ramp(.80,row),ramp(.36,row),hot); if(row>${ROW.ink}.-.5&&row<${ROW.ink}.+.5){ c=uSoil*mix(1.25,.60,s); c=mix(c,uSoil*4.4+vec3(.02),smoothstep(.30,.95,xx)*.55); a*=.74; } c=mix(c,ramp(.04,row),st(t*1.02-.05,q)*step(t,.999)); }
+  if(row>${ROW.dust}.-.5&&row<${ROW.dust}.+.5){ c*=uStage; a*=.72; }   // 흙빛 고리는 무대의 빛을 따른다(밤에는 남빛)
   put(c*(kind>1.5&&kind<2.5?1.:br)*uBright,a,solid);
 }`;
 export function createDecals(core) {
@@ -59,7 +60,7 @@ export function createDecals(core) {
     A[i] = o.x; A[i + 1] = o.top ? .02 : 0; A[i + 2] = o.z; A[i + 3] = t0; A[i + 4] = o.r ?? 1; A[i + 5] = o.rot || 0; A[i + 6] = KIND[kind]; A[i + 7] = life; A[i + 8] = ROW[o.ramp || 'fire']; A[i + 9] = o.bright ?? 1; A[i + 10] = o.solid ?? .8; A[i + 11] = o.seed ?? core.rnd() * 3;
     A[i + 12] = p[0] ?? 0; A[i + 13] = p[1] ?? 1; A[i + 14] = p[2] ?? .2; A[i + 15] = p[3] ?? .4; return i;
   }
-  const mark = (id, o) => add('mark', { solid: 1, seed: 0, ...o, p: [typeof id === 'string' ? MARK[id] : id, o.spin ?? 0, o.draw ?? .2, o.out ?? .4] });
+  const mark = (id, o) => add('mark', { solid: 1, seed: 0, ...o, p: [(typeof id === 'string' ? MARK[id] ?? 0 /* 없는 이름이면 셈이 깨져(NaN) 땅에 흰 판이 뜬다 */ : id) + (1 - Math.min(1, Math.max(.05, o.a ?? 1))) * .5, o.spin ?? 0, o.draw ?? .2, o.out ?? .4] });
   return {
     add, low, top, mark,
     glow: (o) => add('glow', { solid: 0, top: true, ...o, p: [o.rise ?? .05, o.a ?? .8, o.at ?? .45, o.out ?? .6] }),

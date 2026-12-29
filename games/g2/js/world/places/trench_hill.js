@@ -3,6 +3,8 @@
 import { clamp, lerp, smooth, smax, alongPath, pathLength } from '../kit/kit.js';
 import { ridgeLine, coarseBase, steepGround, steepTol, dressTrench, bagWall, digIn, breakable, finishBreakables, mood, hooks, nestAt, isNight, flora, put, nameMg, gunNest, snipeSpot, offPath, mistSet, smokeSet, farHills3 } from '../kit/kit_g2env_e.js';
 import { groundHit } from '../kit/kit_g2env_d.js';
+import { rooted } from '../kit/kit_g2env_c.js';
+import { skyZoom } from '../kit/kit_g2env_b.js';
 import { stars, moon, nestSnow } from '../kit/kit_g2env_f.js';
 import { dawnTime } from '../kit/timeline.js';
 import { shellField, wireBelt, duckboards, bunkerNest, trenchMouth, logBunker, litter } from '../kit/war.js';
@@ -37,12 +39,12 @@ async function dress(k, { ey, bare, lines, od, valley = null, moonAt = null, mis
   P.woods([-420, -640, 420, 60], 10.5, (x, z, y) => { const b = bare(x, z); if (b < .5 || od(x, z) < 6) return 0; return clamp(.20 + N.fbm(x * .015 + 3, z * .015, 3) * 1.9) * smooth(.5, 1.6, b) * wood }, { pine: .5, s: [.5, .95], ny: .52, extra: [.40, snags] });
   P.bushes([-130, -270, 130, -20], 5.4, (x, z) => od(x, z) < 2.6 ? 0 : .03 + .22 * smooth(.3, 1.2, bare(x, z)), { s: [.32, .75] });
   P.turf([-84, -210, 84, -44], 2.3, (x, z, y, l) => od(x, z) < 1.4 ? 0 : l === 3 ? .72 : l === 0 ? .13 : .07, { s: [.5, 1.05] }); P.turf([-40, -46, 40, -7], 1.35, (x, z, y, l) => od(x, z) < 1.2 ? 0 : l === 3 ? .55 : .10, { s: [.40, .85] }); P.turf([-10, -10, 10, 3], .8, (x, z) => nr(x, z) < 2.4 || od(x, z) < .9 ? 0 : .16, { s: [.35, .7] });
-  if (nearVeg && v.nest !== 'bunker') P.nearBy([['gn_dry', -1.36, -1.10, -2.2, { s: 1.0 }], ['gn_dry', 1.52, -1.14, -2.5, { s: .95 }]]); P.grow();
+  if (nearVeg && v.nest !== 'bunker') P.nearBy([['gn_dry', -1.36, -1.10, -2.2, { s: 1.0 }], ['gn_dry', 1.52, -1.14, -2.5, { s: .95 }]]); rooted(k, P); P.grow();
   // ---- 먼 산·안개·연기·달 ----
   if (far) k.far(...far); else farHills3(k, { base: -24, h: [170, 330, 560] }); mistSet(k, mists); if (smokes?.length) smokeSet(k, smokes);
   let mo = null, st = null; if (nt && L0 !== LOOK.dark && L0 !== LOOK.nightrain && L0 !== LOOK.nightmist) { st = stars(k, { gain: .8, minEl: 3 }); mo = moon(k, { az: moonAt?.[0] ?? -7.5, el: moonAt?.[1] ?? 16.5, size: v.moon === 'full' || v.moon === undefined ? 3.1 : 2.4, phase: v.moon === 'half' ? .5 : 1, power: 2.4, halo: .55, haloSize: 13 }) }
   if (nt) { const d = [-.52, .36]; k.fireSpots ||= []; }
-  await k.flush({ wet: m.wet, snow: snow ? .62 : 0 }); finishBreakables(k); if (k._lb) { k._lb.build?.(); for (const d of k.destructibles) if (k._lbs?.[d.id]) d.sink = k._lbs[d.id] } if (snow) nestSnow(k, .35); groundHit(k, [[-120, -330, 120, 20, .10]]);
+  await k.flush({ wet: m.wet, snow: snow ? .62 : 0 }); skyZoom(k, { con: nt ? 1.3 : 1.6 }); finishBreakables(k); if (k._lb) { k._lb.build?.(); for (const d of k.destructibles) if (k._lbs?.[d.id]) d.sink = k._lbs[d.id] } if (snow) nestSnow(k, .35); groundHit(k, [[-120, -330, 120, 20, .10]]);
   const setTime = nt ? dawnTime(k, { grade: m.grade, moon: mo, stars: st }) : null;
   return k.finish({ player: { pos: [0, ey, 0], yaw: 0, pitch: .0, yawRange: [-.75, .85], pitchRange: [-.44, .34], ...player }, photo, grade: m.grade, ...hooks(k), ...(setTime ? { setTime } : {}) });
 }

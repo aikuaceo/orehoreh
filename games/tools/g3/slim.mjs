@@ -7,8 +7,8 @@ import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:z
 import crypto from 'node:crypto'; import {spawnSync} from 'node:child_process'; import {slimJS, same, crush} from '../slimjs.mjs';
 const G = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), rd = f => fs.readFileSync(path.join(G, f), 'utf8'), say = new Set();
 export const notes = () => [...say];
-/** 담지 않는 것: 굽는 중에 잠깐 생기는 파일, webp 짝이 있는 효과 그림의 png 원본(그리는 도구들이 원본을 읽는다) */
-export const skip = as => /\.tmp$/.test(as) || /^assets\/fx\/\w+\.png$/.test(as) && fs.existsSync(path.join(G, 'g3', as.replace(/png$/, 'webp'))) || /^assets\/fx\/\w+\.webp$/.test(as) && fs.existsSync(path.join(G, 'g3', as.replace(/webp$/, 'g.webp')));
+/** 담지 않는 것: 굽는 중에 잠깐 생기는 파일, webp 짝이 있는 효과 그림의 png 원본(그리는 도구들이 원본을 읽는다), 먹선을 입힌 짝이 있는 상반신의 원본(ui/art.js 가 짝을 쓴다) */
+export const skip = as => /^assets\/chars\/ally\/art\/\w+\.webp$/.test(as) && fs.existsSync(path.join(G, 'g3/assets/ui/bust', path.basename(as))) || /\.tmp$/.test(as) || /^assets\/fx\/\w+\.png$/.test(as) && fs.existsSync(path.join(G, 'g3', as.replace(/png$/, 'webp'))) || /^assets\/fx\/\w+\.webp$/.test(as) && fs.existsSync(path.join(G, 'g3', as.replace(/webp$/, 'g.webp')));
 
 // 자료 자리 → 그것을 읽는 코드. 코드가 모두 unz 를 불러야 줄여 담는다
 const READ = [

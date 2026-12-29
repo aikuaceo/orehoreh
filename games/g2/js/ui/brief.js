@@ -16,8 +16,8 @@ export default async function brief(ctx,{id}){
     h('div.scroll.bbody',
       h('figure.bphoto',photoEl('div.ph',m,b,{asp:390/246,km:90}),h('figcaption',h('div.bk',h('i',{html:icon(kind.icon)}),kind.name,won&&h('span.stars',{html:[1,2,3].map(i=>icon('star',i<=won.stars?'on':'')).join('')})),h('h1',m.name||b.short),h('p',h('span',b.place)))),
       h('div.bsay',h('div.pt',{style:{backgroundImage:portrait('noeul')}}),h('div.bx',h('div.nm',h('b','노을 하사'),h('span','관측수')),say)),
-      h('section.rcard.paper',h('div.rhead',h('b','사거리 카드'),h('span.typed',b.weather.length>24?b.weather.split(/[,.]/)[0]:b.weather)),h('div.rgrid',rangeCard({mission:m,battle:b,info}),h('div.rside',h('h4','목표'),h('p.goal',goal),m.noFire?null:legend(),h('h4','메모'),h('ul.hand',notes.map(n=>h('li',n)))))),
-      loadRow(ctx,m,special), allyCodes.length?allyRow(ctx,b,allyCodes):null, h('div.bpad')),
+      h('section.rcard.paper',h('div.rhead',h('b','사거리 카드'),h('span.typed',b.weather.length>24?b.weather.split(/[,.]/)[0]:b.weather)),h('div.rgrid',rangeCard({mission:m,battle:b,info}),h('div.rside',h('h4','목표'),h('p.goal',goal),notes.length?[h('h4.rmemo','메모'),h('ul.hand.rmemo',notes.map(n=>h('li',n)))]:null)),m.noFire?null:legend()),
+      loadRow(ctx,m,special), notes.length?h('div.bmemo.paper',h('h4','메모'),h('ul.hand',notes.map(n=>h('li',n)))):null, allyCodes.length?allyRow(ctx,b,allyCodes):null, h('div.bpad')),
     h('div.bgo',button('.btn.pri.big.wide',{},()=>{ ctx.audio.sfx('ui_confirm'); ctx.audio.sfx('radio_on',{delay:.12,vol:.6}); ctx.go('mission',{id:m.id}) },{sfx:null},h('i',{html:icon('target')}),'위치로')));
   dragScroll(el.querySelector('.scroll')); let ty; return { el, enter(){ ty=typeOut(say,markText(starText(t.say),starMarks(t.say)),{cps:42}); el.querySelector('.bsay').addEventListener('pointerdown',()=>ty.finish()) }, state:()=>({mission:m.id,battle:b.id}) };
 }
@@ -29,7 +29,7 @@ function supRow(m){ const L=supportsFor(m.supports||loadout().support,profile.su
 function loadRow(ctx,m,sp){
   const row=h('section.bload'); const free=!!m.weaponFree||!m.weapon; const draw=()=>{ const r=rifleById(!free?m.weapon:rifleOpen(profile.rifle)?profile.rifle:'m1903a4'), n=free?RIFLES.filter(x=>rifleOpen(x.id)).length:1; row.innerHTML='';
     row.append(sp?h('div.bw.sp',h('div.wi',{html:icon(m.noFire||m.weapon==='binocular'||m.weapon==='none'?'binocular':m.weapon==='navalgun'?'mortar':'belt')}),h('div',h('b',sp.name),h('small',sp.note)))
-      :press(h('button.bw',{type:'button'},h('div.wimg',{style:{backgroundImage:rifleImg(r.id)}}),h('div',h('b',r.name),h('small',`${r.scope} · ${r.mag}발`)),n>1&&h('i.sw',{html:icon('next')})),()=>{ if(!free){ ctx.toast(`이 임무에서는 ${r.name}만 씁니다`); return } const l=RIFLES.filter(x=>rifleOpen(x.id)), i=l.findIndex(x=>x.id===r.id); if(l.length<2){ ctx.toast('다른 소총은 전쟁이 이어지면서 받게 됩니다'); return } profile.rifle=l[(i+1)%l.length].id; save(); ctx.audio.sfx('bolt_close'); draw() }),
+      :press(h('button.bw',{type:'button'},h('div.wimg',{style:{backgroundImage:rifleImg(r.id)}}),h('div',h('b',r.name),h('small',`${r.scope} · ${r.mag}발`)),n>1&&h('i.nx2',{html:icon('next')})),()=>{ if(!free){ ctx.toast(`이 임무에서는 ${r.name}만 씁니다`); return } const l=RIFLES.filter(x=>rifleOpen(x.id)), i=l.findIndex(x=>x.id===r.id); if(l.length<2){ ctx.toast('다른 소총은 전쟁이 이어지면서 받게 됩니다'); return } profile.rifle=l[(i+1)%l.length].id; save(); ctx.audio.sfx('bolt_close'); draw() }),
       supRow(m)) }; draw(); return row;
 }
 function allyRow(ctx,b,codes){ const names=codes.map(c=>{ const n=ctx.war.nation(c); return {c,name:n?.name||n?.ko||NAT[c]||c,flag:n?.flag||null} }); const units=(b.ours||[]).filter(x=>!/^국군|^제|^해군|경찰|시민/.test(x)).slice(0,2);

@@ -113,7 +113,7 @@ export function createCore(THREE, { quality = 'high' } = {}) {
   });
 
   // 오려낸 재질(불길): 깊이를 적어 병사와 앞뒤가 맞고, 여러 겹이어도 덧칠이 적다. 셰이더에서 cut(색, 알파) 로 끝낸다
-  core.cutout = (vert, frag, o = {}) => core.mat(vert, `void cut(vec3 c,float a){ if(a<.5) discard; gl_FragColor=vec4(c,1.);
+  core.cutout = (vert, frag, o = {}) => core.mat(vert, `void cut(vec3 c,float a){ if(a<.5) discard; float g=heroGap(); if(g<.97&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>g) discard; /* 불길도 주인공 앞에서는 점점이 비친다 */ gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }

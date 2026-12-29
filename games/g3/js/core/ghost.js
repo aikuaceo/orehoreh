@@ -8,7 +8,7 @@ varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec3 objectNorm
 #include <begin_vertex>
 #include <skinning_vertex>
 #include <project_vertex>
-vN=normalize(normalMatrix*objectNormal); vV=normalize(-mvPosition.xyz); vY=(modelMatrix*vec4(transformed,1.)).y; }`;
+{ vec4 bk=projectionMatrix*(mvPosition+vec4(0.,0.,-.75,0.)); gl_Position.z=bk.z/bk.w*gl_Position.w; } /* 지금의 몸 위에 겹치지 않고 언제나 뒤에 남는다 */ vN=normalize(normalMatrix*objectNormal); vV=normalize(-mvPosition.xyz); vY=(modelMatrix*vec4(transformed,1.)).y; }`;
 // 밝은 쪽을 고르는 섞기(MAX): 겹친 팔다리가 얼룩지지 않고, 0 으로 어두워지면 깨끗이 사라진다. 알파는 건드리지 않는다(화면 효과의 표시)
 const FS=`uniform vec3 uA,uB; uniform float uK; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float f=1.-abs(dot(normalize(vN),normalize(vV))); vec3 c=mix(uA,uB,smoothstep(.25,.95,f)); gl_FragColor=vec4(c*uK,1.); }`;
 export function createGhosts(F,actor,{n=4}={}){ const src=[], pool=[]; let at=0;

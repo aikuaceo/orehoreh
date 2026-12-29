@@ -1,5 +1,6 @@
 // 전장 불러오기: const env = await buildEnv({THREE, id, variant:{season,time,weather,seed}, quality, renderer})
 import { Kit } from './kit/kit.js';
+import { opening, sweep } from './kit/tex.js';
 // 장소 파일 목록. 파일이 아직 없는 곳은 비슷한 곳으로 대신한다(콘솔에 알림).
 const PLACES = {
   _show: () => import('./places/_show.js'), // 도구함 진열장(개발용): env.html?id=_show&pack=mil
@@ -30,7 +31,8 @@ const STAND_IN = { default: 'soyang_river' };
 export const READY = () => Object.keys(PLACES).filter(k => k[0] !== '_');
 export async function buildEnv({ THREE, id = 'soyang_river', variant = {}, quality = 'high', renderer = null, see = null } = {}) {
   let real = id; if (!PLACES[real]) { real = STAND_IN[id] || STAND_IN.default; console.info(`[env] ${id} 는 아직 준비 중이라 ${real} 로 대신합니다.`) }
-  const mod = await PLACES[real](), make = () => Object.assign(new Kit({ THREE, id: real, variant: { ...(mod.defaults || {}), ...variant }, quality, renderer }), { see }), t0 = performance.now();
+  const mod = await PLACES[real](), make = () => Object.assign(new Kit({ THREE, id: real, variant: { ...(mod.defaults || {}), ...variant }, quality, renderer }), { see }), t0 = performance.now(), pics = opening();
   let env; try { env = await mod.build(make()) } catch (e) { if (!e?.model) throw e; console.warn('[env] ' + real + ': ' + e.message + '. 묶음을 모두 받아 다시 짓습니다(tools/g2/env/kit_usage.mjs 로 다시 재 주세요)'); const k = make(); k.all = true; env = await mod.build(k) }
+  sweep(); { const d = env.dispose; env.dispose = function () { d.call(env); env.light?.sun?.shadow?.map?.dispose(); for (const im of pics) im.close?.(); pics.length = 0 } } // 풀어 둔 그림은 쓰레기 모으기를 기다리지 않고 바로 놓는다
   env.requested = id; env.buildMs = Math.round(performance.now() - t0); return env;
 }

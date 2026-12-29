@@ -29,15 +29,17 @@ export class Normals {
     return G;
   }
   up(gl, i, d) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, PAGE, PAGE, 1, gl.RG, gl.UNSIGNED_BYTE, d); }
+  // 창고를 비울 때: 그림 칸을 돌려주고 읽던 것도 멈춘다
+  drop() { const G = this.G; if (G && !G.gl.isContextLost()) for (const t of [G.tex, G.lut]) G.gl.deleteTexture(t); this.G = null; this.pages = []; this.ver = []; this.off = true; }
   // 새로 잘라 담은 색 그림이 있으면 그 법선 장을 하나씩 읽어 온다. 목록(normals.json)에 없는 장은 찾지 않는다
   pump() {
-    if (this.busy) return; if (!this.names) { this.busy = true; this.getJSON('normals.json').then(j => { this.names = new Set(j || []); this.busy = false; }); return; }
+    if (this.busy || this.off) return; if (!this.names) { this.busy = true; this.getJSON('normals.json').then(j => { this.names = new Set(j || []); this.busy = false; }); return; }
     for (const [path, L] of this.A.cuts) if (L.done < L.length) { if (!this.names.has(path)) { L.done = L.length; continue; } this.busy = true; this.load(path, L).catch(() => { L.done = L.length; }).then(() => { this.busy = false; }); return; }
   }
   async ready() { for (let i = 0; i < 4000; i++) { this.pump(); if (!this.busy) return this.maps; await new Promise(r => setTimeout(r, 5)); } return this.maps; }      // 시험용: 모두 읽을 때까지
   async load(path, L) {
     const n = L.length, m = await this.getImage(path.replace(/\.png$/, '_n.webp')); if (!m) { L.done = n; return; } const {d, w} = m, H = d.length / w, face = path.startsWith('units/') ? .35 : 1; let area = 0;      // 얼굴은 거의 앞을 보게 눕힌다: 볕을 등진 얼굴이 잿빛으로 얼룩지지 않는다
-    for (let i = L.done; i < n; i += 7) {
+    for (let i = L.done; i < n && !this.off; i += 7) {
       const sx = L[i], sy = L[i + 1], cw = L[i + 2], ch = L[i + 3], pg = L[i + 4], px = L[i + 5], py = L[i + 6], P = this.pages[pg] ||= new Uint8Array(PAGE * PAGE * 2);
       for (let y = 0; y < ch; y++) {                                       // 절반 크기 장을 같은 재료끼리만 이어 가며 제 크기로 편다: 밝고 어두운 경계가 도트 하나 단위로 매끈해진다
         const Y = sy + y, r = (Y >> 1) * w, q = Y & 1 ? (Y >> 1) + 1 < H ? r + w : r : Y > 1 ? r - w : r; let o = ((py + y) * PAGE + px) * 2;

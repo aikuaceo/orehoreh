@@ -66,11 +66,11 @@ export const Checkpoint = {
     this.blasts = copy(s.blasts);
     S.ended = null; S.reached = {...s.reached}; S.obj.forEach((o, k) => Object.assign(o, s.obj[k])); S.items.forEach((o, k) => Object.assign(o, s.items[k]));
     this.supports.forEach((u, k) => Object.assign(u, s.supports[k]));
-    this.result = null; this.endInfo = null; this.endSlow = 0; this.slow = 1; this.shake = 0; this.hb = false; Object.assign(this.fxv, {blur: 0, flash: 0, hurt: 0, gray: 0, ca: 0, zoom: 0, dof: 0});
+    this.result = null; this.endInfo = null; this.endSlow = 0; this.slow = 1; this.slowTill = 0; this.chance = null; this.chainRun = null; this.lostT = -99; this.shake = 0; this.hb = false; Object.assign(this.fxv, {blur: 0, flash: 0, hurt: 0, gray: 0, ca: 0, zoom: 0, dof: 0});
     if (this.w.id !== s.w) await this.setWeapon(s.w);
     Object.assign(P, s.player, {yaw: s.player.wy, pitch: s.player.wp, health: Math.max(70, s.player.health), hurtT: 9, cycle: 0, reload: 0, firing: false, over: false, wantDuck: false, stress: 0});
     if (P.mag < this.w.mag && P.reserve > 0) { const n = Math.min(this.w.mag - P.mag, P.reserve); P.mag += n; P.reserve -= n }
-    this.wantAim = false; this.latched = false; this.scope.want = 0; this.scope.k = 0; this.lowerAt = 0;
+    this.wantAim = false; this.latched = false; this.queued = false; this.lull = 0; this.scope.want = 0; this.scope.k = 0; this.lowerAt = 0;
     // 3) 부서지기 전의 물건
     this.destr.forEach((d, k) => { if (d.dead && !s.broken.has(d)) this.rebuildDestr(d); d.hp = s.hpD[k]; d.fuse = null; d.fire = null; d.shots = 0 });
     // 4) 탈것

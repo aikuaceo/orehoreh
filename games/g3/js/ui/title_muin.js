@@ -1,6 +1,6 @@
 // 무인의 제목 화면: 의뢰인의 그림(사람과 백호)을 오려 살아 움직이게 한다. 그림 석 장을 셰이더 하나가 겹친다.
 //   바탕 → 백호 등 뒤의 푸른 불 → 백호(숨쉬고 꼬리를 젓는다) → 그림의 불꽃 → 사람(숨·머리·띠) → 주먹의 불 → 불티
-import {h,tap,icon,btn} from './dom.js'; import {ask,nav,sfx,app} from './app.js'; import {loadInk,Reveal,loadImg} from './ink.js'; import {P,hasSave,resetProfile} from '../data/profile.js'; import {putFace} from './art.js'; import {KIT} from '../data/kit.js';
+import {h,tap,icon,btn,dprOf} from './dom.js'; import {ask,nav,sfx,app} from './app.js'; import {loadInk,Reveal,loadImg} from './ink.js'; import {P,hasSave,resetProfile} from '../data/profile.js'; import {putFace} from './art.js'; import {KIT} from '../data/kit.js';
 const D='./assets/ui/muin/', wait=ms=>new Promise(r=>setTimeout(r,ms)), AW=830, AH=1250;
 const VS=`#version 300 es
 in vec2 a; uniform vec4 uV; out vec2 p; void main(){ p=uV.xy+vec2(a.x,1.-a.y)*uV.zw; gl_Position=vec4(a*2.-1.,0.,1.); }`;
@@ -48,7 +48,7 @@ class Living{
     g.useProgram(pr); const b=g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER,b); g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),g.STATIC_DRAW); const l=g.getAttribLocation(pr,'a'); g.enableVertexAttribArray(l); g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
     L.forEach((im,i)=>{ const x=g.createTexture(); g.activeTexture(g.TEXTURE0+i); g.bindTexture(g.TEXTURE_2D,x); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,i<2); g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im); g.generateMipmap(g.TEXTURE_2D); for(const [a,v] of [[g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D,a,v); g.uniform1i(g.getUniformLocation(pr,'MGF'[i]),i) });
     this.u=Object.fromEntries(['uV','t','k','par'].map(n=>[n,g.getUniformLocation(pr,n)])); this.g=g; return true }
-  draw(S,dt){ const g=this.g; if(!g||g.isContextLost()) return; const dpr=Math.min(devicePixelRatio||1,app.quality?.()==='low'?1.25:2), w=Math.max(2,Math.round(this.c.clientWidth*dpr*(S.k||1))), hh=Math.max(2,Math.round(this.c.clientHeight*dpr*(S.k||1))); if(this.c.width!==w||this.c.height!==hh){ this.c.width=w; this.c.height=hh } g.viewport(0,0,w,hh);
+  draw(S,dt){ const g=this.g; if(!g||g.isContextLost()) return; const dpr=dprOf(S.w,S.h,app.quality?.()==='low'?1.25:2)*(globalThis.__pace?.k||1), w=Math.max(2,Math.round(this.c.clientWidth*dpr*(S.k||1))), hh=Math.max(2,Math.round(this.c.clientHeight*dpr*(S.k||1))); if(this.c.width!==w||this.c.height!==hh){ this.c.width=w; this.c.height=hh } g.viewport(0,0,w,hh);
     const t=window.__titleT??(performance.now()-this.t0)/1000; this.k=window.__fast?1:Math.min(1,this.k+dt*1.1); const sx=S.artW/AW; g.uniform4f(this.u.uV,-S.left/sx,-S.top/sx,S.w/sx,S.h/sx); g.uniform1f(this.u.t,t); g.uniform1f(this.u.k,this.k*this.k*(3-2*this.k)); g.uniform2f(this.u.par,Math.sin(t*.31)*3.2+this.m[0],Math.cos(t*.23)*1.6+this.m[1]); g.clearColor(0,0,0,0); g.clear(g.COLOR_BUFFER_BIT); g.drawArrays(g.TRIANGLE_STRIP,0,4) }
   destroy(){ this.g?.getExtension('WEBGL_lose_context')?.loseContext(); this.g=null }
 }
@@ -65,5 +65,5 @@ export function title(root,{onNew,onContinue}){
   (async()=>{ lay(); const q=new Living(cv); let ok=false; try{ ok=await q.load() }catch(e){ console.warn(e) } if(!alive) return q.destroy(); if(ok){ L=q; el.classList.add('live') } else el.classList.add('flat') })();
   const show=()=>{ done=true; el.classList.add('on') };
   (async()=>{ const im=await loadInk('./assets/ui/title_ink.webp'); if(!im||!alive) return show(); const r=new Reveal(ink,im,{color:[240,232,212]}); r.clear(); if(window.__fast||document.hidden){ r.draw(1); return show() } await wait(700); if(!alive) return; sfx('wind_burst',{vol:.25}); await r.play(2100,{ease:t=>t<.5?t*.96:t*1.04-.04}); if(!alive) return; sfx('drum_hit',{vol:.6}); show() })();
-  const loop=n=>{ if(!alive) return; const dt=Math.min(.05,(n-last)/1000); last=n; if(!document.hidden&&L&&!nav.top){ if(L.tm) for(let i=0;i<2;i++) L.m[i]+=(L.tm[i]-L.m[i])*Math.min(1,dt*3); L.draw(lay(),dt) } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
+  let ac=0; /* 화소마다 셈이 많은 그림이라 1초에 30번만 그린다. 처음 나타날 때와 손가락을 따라 움직일 때도 부드럽다 */ const loop=n=>{ if(!alive) return; ac+=Math.min(.05,(n-last)/1000); last=n; const dt=ac; if(ac>.03&&!document.hidden&&L&&!nav.top){ ac=0; if(L.tm) for(let i=0;i<2;i++) L.m[i]+=(L.tm[i]-L.m[i])*Math.min(1,dt*3); L.draw(lay(),dt) } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
   return {el,get done(){ return done },remove(){ alive=false; removeEventListener('pointermove',mv); L?.destroy(); el.remove() }} }

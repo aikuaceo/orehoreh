@@ -6,7 +6,7 @@ import { vegF, addSky, glows, pools, lamp, moon, stars, fireflies, flareSky, pat
 import { lantern, brokenTree } from '../kit/kit_g2env_f_village.js';
 import { dressTrench } from '../kit/kit_g2env_e.js';
 import { loadJSON } from '../kit/tex.js';
-import { nearCut, leanShadow, calm, matte, softGlitter } from '../kit/kit_g2env_c.js';
+import { seat, soften, nearCut, leanShadow, calm, matte, softGlitter } from '../kit/kit_g2env_c.js';
 import { drain, terrain, dress } from '../kit/kit_g2env_b.js';
 export const defaults = { season: 'summer', time: 'dusk', weather: 'clear', seed: 7 };
 const LOOK = {
@@ -61,8 +61,8 @@ export async function build(k) {
   // ---- 하늘·빛·땅·물 ----
   k.wind = { dir: [1, 0], speed: .25 }; const si = await loadJSON('sky/g2env_f.json'); for (const n in si) await addSky(n, si[n]); await k.sky(L.sky[0], L.sky[1]); k.lights(L.light); k.light.envIntensity = 1;
   if (night) { stars(k, { n: 5200, gain: 1.0, size: .9, band: [28, 58, .9] }); moon(k, { az: 6.5, el: 11, size: 2.0, phase: .985, power: 5, halo: .42, haloSize: 12 }) }
-  drain(k, { layers: ['soil', 'mud', 'meadow', 'burnt'], dark: .34, from: 46, full: 118, depth: .7, keep: (x, z) => smooth(-96, -112, z) }); await k.ground(['soil', 'mud', 'meadow', 'burnt'], { eye: [0, 0], puddle: .02, mudColor: night ? [.012, .016, .022] : [.035, .028, .024], tints: [[.72, .66, .60], [.80, .76, .74], [.40, .52, .30], [.55, .52, .52]] }); matteGround(k, .16); await terrain(k, { bare: .50, weed: .26, lum: .58, amp: .26 }); calm(k, { wet: .8, bump: .7, aa: 1.0 });
-  await k.water({ y: 0, rect: [-150, -118, 150, -50], flow: [1, 0], speed: .03, amp: .010, tile: 9, deep: L.water[0], shallow: L.water[1], clarity: .35, foam: 0, sunColor: L.sunC, rough: night ? .075 : .05 }); softGlitter(k, night ? { cap: .34, spread: .8, gain: .8 } : { cap: 1.0, spread: .6 });
+  drain(k, { layers: ['soil', 'mud', 'meadow', 'burnt'], dark: .34, from: 46, full: 118, depth: .7, keep: (x, z) => smooth(-96, -112, z) }); await k.ground(['soil', 'mud', 'meadow', 'burnt'], { eye: [0, 0], puddle: .02, mudColor: night ? [.012, .016, .022] : [.035, .028, .024], tints: [[.72, .66, .60], [.80, .76, .74], [.40, .52, .30], [.55, .52, .52]] }); matteGround(k, .16); await terrain(k, { bare: .50, weed: .26, lum: .58, amp: .26 }); calm(k, { wet: .8, bump: .7, aa: 1.0 }); soften(k, night ? .72 : .85, { far: night ? .48 : .7 });
+  await k.water({ y: 0, rect: [-150, -118, 150, -50], flow: [1, 0], speed: .03, amp: .010, tile: 9, deep: L.water[0], shallow: L.water[1], clarity: .35, foam: 0, sunColor: L.sunC, rough: night ? .075 : .05 }); softGlitter(k, night ? { cap: .34, spread: .8, gain: .8, zoom: .36 } : { cap: 1.0, spread: .6 });
   // ---- 풀·들꽃·새잎 ----
   const F = await k.veg('trees_a'), G = await k.veg('grass_a'), W = await vegF(k, 'g2env_f_flowers'), E = await vegF(k, 'g2env_f_flowers'), onT = (x, z, m) => pathDist(nl, x, z) < m || pathDist(nr, x, z) < m || pathDist(far, x, z) < m, vary = (r, a = .8, b = 1.08) => { const q = r.range(a, b) * v; return [q * r.range(.92, 1.05), q, q * .92] }, nt = (z, t) => { const m = night ? smooth(-48, -104, z) : 0; return [t[0] * lerp(1, .60, m), t[1] * lerp(1, .42, m), t[2] * lerp(1, .86, m)] };
   k.scatter([-120, -175, 120, -8], 6.4, (x, z, y) => onT(x, z, 2.6) || Math.hypot(x, z) < 8 || y < .5 ? 0 : .17, (x, y, z, r) => F.add(r.pick(['shrub_a', 'shrub_b', 'shrub_b']), x, y, z, { s: r.range(.26, .62), flip: r() < .5, tint: nt(z, vary(r)) }));
@@ -78,7 +78,7 @@ export async function build(k) {
   // ---- 먼 산·안개·등불 ----
   k.far([{ r: 720, d: 380, h: 84, base: -6, f: .0024, col: L.far[0], col2: L.far[1], rows: 9 }, { r: 1180, d: 500, h: 150, base: -10, f: .0017, col: L.far[0], col2: L.far[1], rows: 8 }, { r: 1800, d: 700, h: 250, base: -10, f: .0011, col: L.far[0], col2: L.far[1], rows: 7 }], { n: 260, az: [-75, 75] });
   k.mist([[0, -.2, -74, 120, 3.2, .38], [-40, -.2, -92, 110, 4, .5], [45, -.2, -88, 110, 4, .5], [0, 0, -104, 170, 6, .5], [-80, 6, -210, 190, 14, .5], [80, 6, -220, 190, 14, .5], [0, 10, -330, 420, 30, .6], [0, 14, -520, 640, 56, .55]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a })), { color: L.mist, speed: .5 });
-  await k.flush({ wet: .22 }); leanShadow(k, { far: 178 }); nearCut(k); matte(k, night ? { ground: .7, surf: .46, cap: .34, name: 'q' } : { ground: 1, surf: .7, cap: .9, name: 'q' }); nestSnow(k, 0);
+  seat(k); await k.flush({ wet: .22 }); leanShadow(k, { far: 178 }); nearCut(k); matte(k, night ? { ground: .7, surf: .46, cap: .34, zoom: .3, name: 'q' } : { ground: 1, surf: .7, cap: .9, name: 'q' }); nestSnow(k, 0);
   const lit = [], pool = [], g1 = L.glow, put = (p, s, o, h, r, c, core = 1) => { const [x, z] = along(p, s, o), y = k.y(x, z) + h; lit.push({ x, y, z, r, c: c.map(q => q * g1), core, flick: .12 }); pool.push({ x, z, r: r * 2.6, c: c.map(q => q * .30 * g1), flick: .12 }) }, Lf = pathLength(far);
   (night ? [18, 31, 47, 60, 74, 86, 97, 108, 121, 138, 152, 171, 188] : [31, 60, 86, 108, 138, 171]).forEach((s, i) => s < Lf && put(far, s, .3, 1.35 + (i % 3) * .1, 1.5, [1, .52, .20])); for (const s of night ? [10.5, 18, 27, 36, 49, 66] : [18, 36, 66]) put(nl, s, .35, 1.0, .95, [1, .55, .22]); for (const s of night ? [11, 23, 37, 52] : [23, 52]) put(nr, s, -.35, 1.0, .95, [1, .55, .22]);
   glows(k, lit); pools(k, pool, { gain: night ? 1 : .55 }); const lp = lamp(k, -.10, ey - .27, -1.27, { power: night ? .72 : .36, dist: 3.6, color: [1, .55, .22] }), lg = glows(k, [{ x: -.235, y: ey - .13 - .475 + .125, z: -1.60, r: .20, c: [.95 * g1, .52 * g1, .20 * g1], core: 1, flick: .08, push: .045 }], { name: 'lantern' }); k.nears = [lg, lp]; if (night) fireflies(k, [[-16, -34, 14, -7, 1.6], [-34, -96, 34, -58, 2.2], [-9, -20, 9, -5, 1.4]], { n: 84 });

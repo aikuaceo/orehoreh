@@ -1,10 +1,12 @@
 // 무기·팔 재질. 표준 PBR 에 서리·눈, 천의 보풀 빛, 먼지 색을 조금 더한다.
-import { loadTex } from './util.js';
+import { loadTex, PHONE } from './util.js';
 const NOISE = `
 float vh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(vh(i),vh(i+vec3(1,0,0)),f.x),mix(vh(i+vec3(0,1,0)),vh(i+vec3(1,1,0)),f.x),f.y),mix(mix(vh(i+vec3(0,0,1)),vh(i+vec3(1,0,1)),f.x),mix(vh(i+vec3(0,1,1)),vh(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
-export async function viewMaterial(THREE, base, { half = false, fuzz = 0, aniso = 8, normal = 1, color = base } = {}) {
-  const [c, n, m] = await Promise.all([loadTex(THREE, color + '_c.webp', { srgb: true, half, aniso, fallback: '#443c30' }), loadTex(THREE, base + '_n.webp', { half, aniso, rg: true, fallback: '#8080ff' }), loadTex(THREE, base + '_m.webp', { half, aniso: 4, fallback: '#ff9900' })]);
+// 전화기에서는 줄여 읽는다: 거칠기 그림은 절반, 팔(fine=false)은 법선도 절반, 색은 4분의 3(2048 석 장 56MB → 21MB). 총의 색과 결은 그대로
+export async function viewMaterial(THREE, base, { half = false, fuzz = 0, aniso = 8, normal = 1, color = base, fine = true } = {}) {
+  const hc = half || (PHONE && !fine ? .75 : false), hn = half || (PHONE && !fine), hm = half || PHONE;
+  const [c, n, m] = await Promise.all([loadTex(THREE, color + '_c.webp', { srgb: true, half: hc, aniso, fallback: '#443c30' }), loadTex(THREE, base + '_n.webp', { half: hn, aniso, rg: true, fallback: '#8080ff' }), loadTex(THREE, base + '_m.webp', { half: hm, aniso: 4, fallback: '#ff9900' })]);
   const mat = new THREE.MeshStandardMaterial({ map: c, normalMap: n, roughnessMap: m, metalnessMap: m, aoMap: m, metalness: 1, roughness: 1, aoMapIntensity: 1, envMapIntensity: 1 }); mat.normalScale.set(normal, -normal);   // 그림이 위아래로 뒤집힌 UV(flipY=false)라 초록 방향을 뒤집는다
   const u = mat.userData.u = { uFrost: { value: 0 }, uFuzz: { value: fuzz }, uWet: { value: 0 }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uTint: { value: new THREE.Color(1, 1, 1) }, uCap: { value: 1.6 } };
   mat.onBeforeCompile = s => {

@@ -284,7 +284,7 @@ export const CHAPTERS_B=[
       say:[W('라비','어느 편이든 다친 사람은 이리 오세요.',{delay:1,nation:IN}),W('서윤','천막 줄 밟지 마세요! 두 분 다요!',{delay:9})] },
     { name:'임진강 길목', at:[0,-8], rout:true, left:.02, music:'battle_full', on:F=>jumpers(F,{n:8,at:[-5,-8],spread:5.5,first:.8,rally:[-10,-5]}), groups:[ {type:'nk_rifle',n:28,form:'column',from:'n'}, {type:'nk_rifle',n:24,form:'line',from:'nw',delay:1.4,mix:MIX.nk}, {type:'nk_rifle',n:20,form:'line',from:'ne',delay:3}, {type:'nk_mg',n:2,form:'line',from:'n',delay:4,ai:'line'} ],
       say:[W('버트','저녁까지만 길목을 잡으면 전차가 옵니다.',{delay:.6,nation:US})] },
-    { name:'저녁에 온 전차', groups:[], music:'story_warm', on:F=>{ turn(F,'dusk',4,'clear'); breath(F,7,{at:[-1,-3]}) }, convoy:{model:'m46',n:3,gap:9,path:[[7,38],[6.6,20],[6.2,4],[5,-14],[4,-30]],speed:4.6,fear:3.2,label:'남쪽에서 올라온 전차'}, say:[W('라비','물 드릴까요? 두 분도 앉으세요.',{delay:1.4,nation:IN})] } ] },
+    { name:'저녁에 온 전차', groups:[], music:'story_warm', on:F=>{ turn(F,'dusk',4,'clear'); breath(F,7,{at:[-1,-3]}) }, convoy:{model:'m46',n:3,gap:7,path:[[7,38],[6.6,20],[6.2,4],[5,-14],[4,-30]],speed:6.6,fear:3.2,label:'남쪽에서 올라온 전차'}, say:[W('라비','물 드릴까요? 두 분도 앉으세요.',{delay:1.4,nation:IN})] } ] },
 
 // 25 ─ 사흘 밤. 밤마다 한 단씩 꼭대기 쪽으로 물러나고, 우리 총소리가 하나씩 꺼진다. 적의 나팔에 우리 나팔로 답한다
 { battle:'seolmari', name:'임진강 설마리·율동 전투', env:N_('night_hill','night','spring','clear',{site:'seolmari'}), length:'normal', music:'battle_night', spawn:[0,2],

@@ -10,8 +10,10 @@ vec2 cuv(vec2 p){ return (vec2((asinh((p.x-uAx.x)/uAx.y)-uAx.z)*uAx.w,(asinh((p.
 `;
 const MAIN = `
 { vec3 wx=dFdx(vWp), wy=dFdy(vWp); vec2 p=vWp.xz, cu=cuv(p); vec2 px=wx.xz, py=wy.xz; vec4 W=texture(cWgt,cu), N0=texture(cNrm,cu), X0=texture(cAux,cu);
-  // 가파른 곳(참호 벽, 강둑, 벼랑)은 위에서 내려다본 결이 길게 늘어지므로 옆에서 본 결을 입힌다. 두 결의 경계는 잔 얼룩으로 흩는다
-  vec2 sn=N0.xy*2.-1., f=p, fx=px, fy=py; bool side=dot(sn,sn)>.30+.24*fract(sin(dot(floor(p*17.),vec2(12.9898,78.233)))*43758.5453), ax=abs(sn.x)>abs(sn.y); if(side){ f=vec2(ax?p.y:p.x,vWp.y); fx=vec2(ax?px.y:px.x,wx.y); fy=vec2(ax?py.y:py.x,wy.y); }
+  // 비탈(언덕, 참호 벽, 강둑, 벼랑)은 위에서 내려다본 결이 길게 늘어진다. 땅에 가장 가까운 기운 판(여덟 방향 × 45도·76도)을 골라 거기 대고 결을 입힌다. 판의 경계는 잔 얼룩으로 흩는다
+  vec2 sn=N0.xy*2.-1.; float sl=length(sn), jt=fract(sin(dot(floor(p*17.),vec2(12.9898,78.233)))*43758.5453)-.5; vec3 eu=vec3(1.,0.,0.), ev=vec3(0.,0.,1.);
+  if(sl>.47+jt*.08){ float az=floor(atan(sn.y,sn.x)*1.2732395+.5+jt*.3)*.7853982; vec2 a=vec2(cos(az),sin(az)), k=sl>.866+jt*.06?vec2(.242,.970):vec2(.7071); eu=vec3(a.y,0.,-a.x); ev=vec3(k.x*a.x,-k.y,k.x*a.y); }
+  vec2 f=vec2(dot(vWp,eu),dot(vWp,ev)), fx=vec2(dot(wx,eu),dot(wx,ev)), fy=vec2(dot(wy,eu),dot(wy,ev));
   mat2 R=mat2(.788,-.616,.616,.788); vec2 q=R*p, qx=R*px, qy=R*py; vec3 A[4]; vec3 T[4]; float S[4]; float mx=0., MB=mix(.72,1.1,smoothstep(.012,.06,min(length(px),length(py))));   // 가까운 땅은 또렷하게, 먼 땅(한 점이 1cm 를 넘는 곳)은 자글거리지 않게
   for(int i=0;i<4;i++){ S[i]=0.; A[i]=vec3(0.); T[i]=vec3(.5,.5,0.); if(W[i]>.02){ float s=uTile[i], s2=s*.173; vec3 u=vec3(f*s,float(i)); T[i]=textureGrad(tNrm,u,fx*s*MB,fy*s*MB).xyz;
       vec3 a=textureGrad(tAlb,u,fx*s*MB,fy*s*MB).rgb, b=textureGrad(tAlb,vec3(q*s2+.31,float(i)),qx*s2,qy*s2).rgb; A[i]=a*uLt[i]*mix(vec3(1.),clamp(b/uAvg[i],.35,1.9),.62); S[i]=W[i]*(.30+T[i].z); mx=max(mx,S[i]); } }
@@ -21,7 +23,7 @@ const MAIN = `
   float tn=(X0.b-.5)*2.; c*=1.+tn*.55; float bn=X0.a; c=mix(c,c*vec3(.30,.28,.27)+vec3(.006),bn*.85);
   float flatK=smoothstep(.965,.995,N.y); wet=clamp(wet+uRain*(.35+.4*(1.-h)),0.,1.); float fill=(wet*1.35-.42+uPud)*flatK; float pud=smoothstep(.0,.10,fill-h*.62-.05)*smoothstep(.30,.55,wet); 
   c*=mix(1.,.50,wet*(1.-pud*.2)); c=mix(c,uMudC,pud*.80); rg=mix(rg,rg*.42,wet); rg=mix(rg,.045,pud); 
-  float nk=(1.-pud)*mix(1.,.8,wet); N=normalize(N+(side?(ax?vec3(0.,nn.y,nn.x):vec3(nn.x,nn.y,0.)):vec3(nn.x,0.,-nn.y))*nk);
+  float nk=(1.-pud)*mix(1.,.8,wet); N=normalize(N+(eu*nn.x-ev*nn.y)*nk);
   if(rm>.02&&fp<.25){ vec3 dpx=dFdx(vWp),dpy=dFdy(vWp); float b=-rut*.10; float bx=dFdx(b),by=dFdy(b); vec3 r1=cross(dpy,N),r2=cross(N,dpx); float det=dot(dpx,r1); vec3 g=sign(det)*(bx*r1+by*r2); N=normalize(abs(det)*N-g); }
   gN=N; gR=clamp(rg,.04,1.); gAO=N0.b*mix(.72+.28*h,1.,pud); gPud=pud; diffuseColor.rgb*=c*mix(1.,N0.b,.35); }
 `;
@@ -38,7 +40,7 @@ export async function groundMaterial(THREE, field, layers, { size = 1024, nsize 
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <map_fragment>', MAIN).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(gN,0.)).xyz); vec3 nonPerturbedNormal=normal;').replace('#include <normal_fragment_maps>', '')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=mix(gAO,1.,gPud); reflectedLight.directDiffuse*=mix(.6+.4*gAO,1.,.3); { vec3 ds=reflectedLight.directSpecular; float sm=max(ds.r,max(ds.g,ds.b)); if(sm>.25) reflectedLight.directSpecular*=(.25+(sm-.25)/(1.+(sm-.25)*2.5))/sm; }') };
-  m.customProgramCacheKey = () => 'g2ground5'; m.userData = { U, depth: td, dispose() { for (const x of [alb, nrm, tw, tn, ta, td]) x?.dispose() } }; return m;
+  m.customProgramCacheKey = () => 'g2ground6'; m.userData = { U, depth: td, dispose() { for (const x of [alb, nrm, tw, tn, ta, td]) x?.dispose() } }; return m;
 }
 export function groundMesh(THREE, field, mat, tol) {
   const g = field.mesh(tol), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(g.position, 3)); geo.setIndex(new THREE.BufferAttribute(g.index, 1));

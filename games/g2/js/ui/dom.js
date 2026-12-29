@@ -33,7 +33,9 @@ export const button = (spec, attrs, fn, opt, ...kids) => press(h('button'+spec, 
 
 // 굵게 띄울 낱말: mark('저 기관총부터', ['기관총']) → '저 <b>기관총</b>부터'
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-export function markText(text, words=[]){ let out=esc(text); for(const w of [...new Set(words)].filter(Boolean).sort((a,b)=>b.length-a.length)) out=out.split(esc(w)).join('<b>'+esc(w)+'</b>'); return out.replace(/\n/g,'<br>') }
+// 우리 편과 지킬 분을 가리키는 낱말은 파랑으로(적 = 빨강, 우리 편 = 파랑 규칙). 한강의 '노 젓는 병사' 는 건너오는 적이므로 넣지 않는다. 모두 보기: node art/g2lead/marks.mjs keep|rest
+const KEEP = /우리 편|우리 연대|학생들|사람들$|프랑스 병사들|^분대$|우리 짐꾼|우리 비행기|지게|피란민|시민|할머니|가족|들것|부상병|다친 사람|의무대|태극기 분대|마지막 분대(?! 뒤)|해병 넷|공병들|강뉴부대|호주 대대|튀르키예|나룻배|마지막 배|첫 트럭|셋째 트럭|마지막 한 사람|우리가 나갑니다|사람이 삽니다|총이 없습니다|쏘지 마|쏘지 않는다/;
+export function markText(text, words=[]){ let out=esc(text); for(const w of [...new Set(words)].filter(Boolean).sort((a,b)=>b.length-a.length)) out=out.split(esc(w)).join((KEEP.test(w)?'<b class="k">':'<b>')+esc(w)+'</b>'); return out.replace(/\n/g,'<br>') }
 
 // 숫자가 올라가는 연출. 화면이 사라지면 저절로 멈춘다.
 export function countUp(el, to, {from=0, ms=900, fmt=comma, tick}={}){
@@ -49,9 +51,11 @@ export function typeOut(el, htmlText, {cps=34, sound=null}={}){
 }
 // 데스크톱에서도 손가락처럼 끌어 넘기게 한다.
 export function dragScroll(el){
-  let on=false, y0=0, s0=0, moved=0, v=0, ly=0, lt=0; el.addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse'||e.button) return; on=true; y0=ly=e.clientY; s0=el.scrollTop; moved=0; v=0; lt=e.timeStamp });
-  addEventListener('pointermove',e=>{ if(!on) return; const d=e.clientY-y0; moved=Math.max(moved,Math.abs(d)); if(moved>5){ el.scrollTop=s0-d; el.classList.add('dragging'); const dt=e.timeStamp-lt; if(dt>0){ v=(e.clientY-ly)/dt; ly=e.clientY; lt=e.timeStamp } } });
-  addEventListener('pointerup',()=>{ if(!on) return; on=false; if(moved>5){ addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault() },{capture:true,once:true}); setTimeout(()=>el.classList.remove('dragging'),0); (function f(){ if(on||Math.abs(v)<.02) return; el.scrollTop-=v*16; v*=.94; requestAnimationFrame(f) })() } });
+  // 창(window)에 다는 듣는이는 누르는 동안만 단다. 늘 달아 두면 떠난 화면이 통째로 메모리에 남는다
+  let on=false, y0=0, s0=0, moved=0, v=0, ly=0, lt=0; const W=['pointermove','pointerup','pointercancel'];
+  const mv=e=>{ if(e.type!=='pointermove'){ up(); return } const d=e.clientY-y0; moved=Math.max(moved,Math.abs(d)); if(moved>5){ el.scrollTop=s0-d; el.classList.add('dragging'); const dt=e.timeStamp-lt; if(dt>0){ v=(e.clientY-ly)/dt; ly=e.clientY; lt=e.timeStamp } } };
+  const up=()=>{ for(const n of W) removeEventListener(n,mv); on=false; if(moved>5){ const eat=e=>{ e.stopPropagation(); e.preventDefault() }; addEventListener('click',eat,{capture:true,once:true}); setTimeout(()=>{ el.classList.remove('dragging'); removeEventListener('click',eat,{capture:true}) },0); (function f(){ if(on||Math.abs(v)<.02||!el.isConnected) return; el.scrollTop-=v*16; v*=.94; requestAnimationFrame(f) })() } };
+  el.addEventListener('pointerdown',e=>{ if(e.pointerType!=='mouse'||e.button) return; on=true; y0=ly=e.clientY; s0=el.scrollTop; moved=0; v=0; lt=e.timeStamp; for(const n of W) addEventListener(n,mv) });
 }
 // 화면 안 알림 한 줄
 let toastEl; export function toast(text, {ms=1900, kind=''}={}){ const root=$('#over'); toastEl?.remove(); toastEl=h('div.toast'+(kind?'.'+kind:''),h('span',text)); root.append(toastEl); const el=toastEl; setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),260) },ms) }

@@ -127,10 +127,12 @@ export class Field {
     go(0, 0, T, T, T, 0); go(T, T, 0, 0, 0, T); return { err: E, position: new Float32Array(vx), index: vx.length / 3 > 65535 ? new Uint32Array(ix) : new Uint16Array(ix) };
   }
   // 화면에 그려진 그물의 높이(발이 뜨거나 묻히지 않게). mesh() 가 돌려준 err 를 this.E 에 넣은 뒤 쓴다
+  // 세모를 고르는 일은 격자 번호(칸 사이는 곧은 비율)로 한다: 간격이 고르지 않아 세계 좌표로 가르면 큰 대각선 둘레에서 엉뚱한 세모를 고른다. 맞는지 재기: tools/g2/env/mesh_y.mjs
   meshHeightAt(x, z) {
     const E = this.E; if (!E) return this.heightAt(x, z); const { n, H, X, Z } = this, T = n - 1; x = clamp(x, this.ax.min, this.ax.max); z = clamp(z, this.az.min, this.az.max);
-    let ax = 0, ay = 0, bx = T, by = T, cx, cy; { const u = this.ax.idx(x), v = this.az.idx(z); if (u >= v) { cx = T; cy = 0 } else { ax = T; ay = T; bx = 0; by = 0; cx = 0; cy = T } }
-    for (let q = 0; q < 40; q++) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (!(Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && E[my * n + mx] > 1)) break; const px = X[mx] - X[cx], pz = Z[my] - Z[cy], s = px * (z - Z[cy]) - pz * (x - X[cx]), sa = px * (Z[ay] - Z[cy]) - pz * (X[ax] - X[cx]); const ox = cx, oy = cy; cx = mx; cy = my; if (s * sa >= 0) { bx = ax; by = ay; ax = ox; ay = oy } else { ax = bx; ay = by; bx = ox; by = oy } }
+    const at = (P, q, c) => { let i = clamp(q | 0, 0, n - 2); while (i > 0 && c < P[i]) i--; while (i < n - 2 && c > P[i + 1]) i++; return i + (c - P[i]) / (P[i + 1] - P[i]) }, u = at(X, this.ax.idx(x), x), v = at(Z, this.az.idx(z), z);
+    let ax = 0, ay = 0, bx = T, by = T, cx = T, cy = 0; if (u < v) { ax = T; ay = T; bx = 0; by = 0; cx = 0; cy = T }
+    for (let q = 0; q < 40; q++) { const mx = (ax + bx) >> 1, my = (ay + by) >> 1; if (!(Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && E[my * n + mx] > 1)) break; const px = mx - cx, pz = my - cy, s = px * (v - cy) - pz * (u - cx), sa = px * (ay - cy) - pz * (ax - cx); const ox = cx, oy = cy; cx = mx; cy = my; if (s * sa >= 0) { bx = ax; by = ay; ax = ox; ay = oy } else { ax = bx; ay = by; bx = ox; by = oy } }
     const x1 = X[ax], z1 = Z[ay], x2 = X[bx], z2 = Z[by], x3 = X[cx], z3 = Z[cy], d = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3) || 1e-9, l1 = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / d, l2 = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / d; return l1 * H[ay * n + ax] + l2 * H[by * n + bx] + (1 - l1 - l2) * H[cy * n + cx];
   }
   // 그림판(셰이더가 읽는 조절 그림) 세 장의 바이트

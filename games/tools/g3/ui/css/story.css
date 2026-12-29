@@ -19,7 +19,7 @@
 .stop .sp{flex:1}
 .slb{display:flex;align-items:baseline;gap:8u;text-shadow:0 1u 3u rgba(0,0,0,.8)}
 .slb b{font:400 16t/1 var(--ft)}.slb span{font:400 12t/1 var(--fb);color:#efe3cb}
-.stb{pointer-events:auto;height:44u;min-width:44u;padding:0 10u;display:flex;align-items:center;gap:5u;font-family:var(--fb);font-size:12.5t;color:#f3e9d4;text-shadow:0 1u 3u rgba(0,0,0,.85)}
+.stb{pointer-events:auto;height:46u;min-width:44u;padding:0 10u;display:flex;align-items:center;gap:5u;font-family:var(--fb);font-size:12.5t;color:#f3e9d4;text-shadow:0 1u 3u rgba(0,0,0,.85)}
 .stb .ic{font-size:15u}
 .stb.on{color:#ffb59f}.stb.on .ic{animation:spin 2.4s linear infinite}
 .stb.sk{position:relative;isolation:isolate;margin-left:4u;padding:0 14u}
@@ -77,12 +77,12 @@
 
 .slog{position:absolute;inset:0;z-index:9}
 .slog-p{position:absolute;left:50%;top:16u;bottom:16u;width:560u;transform:translateX(-50%);border-style:solid;border-width:22u;border-image:url(../assets/ui/sheet.webp) 60 fill/22u/0 stretch;animation:fade .2s}
-.slog-p .hd{text-align:center;font:400 18t/26u var(--ft);margin-top:-8u}
-.slog-p .x{position:absolute;right:-14u;top:-16u;width:42u;height:42u;font-size:17u}
-.slog-l{position:absolute;inset:26u 0 -6u;padding-right:8u}
+.slog-p .hd{text-align:center;font:400 18t/26u var(--ft);margin-top:-3u}
+.slog-p button.x{position:absolute;right:-14u;top:-16u;width:46u;height:46u;font-size:17u}
+.slog-l{position:absolute;inset:30u 2u -4u 14u;padding-right:12u}
 .slog-l p{display:flex;gap:10u;padding:5u 0;font:400 14t/1.6 var(--fb);word-break:keep-all}
-.slog-l p b{flex:none;width:74u;font:400 14.5t/1.55 var(--ft);color:var(--red)}
-.slog-l p.n{color:var(--mut);padding-left:84u}
+.slog-l p b{flex:none;width:66u;font:400 14.5t/1.55 var(--ft);color:var(--red)}
+.slog-l p.n{color:var(--ink2);padding-left:76u}
 .slog-l p.b{font:400 26t/1.2 var(--fw);color:var(--ink)}
 
 /* 장을 여는 자리 */
@@ -139,8 +139,12 @@
 @keyframes ops{from{opacity:.2;transform:scale(1.22)}}
 .op-big{position:absolute;left:48%;right:3%;top:50%;transform:translateY(-50%)}
 .op-big b{display:block;font:400 56t/1.16 var(--fw);letter-spacing:.02em;white-space:nowrap;text-shadow:0 2u 8u rgba(0,0,0,.7);-webkit-mask:linear-gradient(97deg,#000 0,#000 40%,transparent 60%) 100% 0/260% 100% no-repeat;mask:linear-gradient(97deg,#000 0,#000 40%,transparent 60%) 100% 0/260% 100% no-repeat;animation:write .62s cubic-bezier(.4,.1,.4,1) both}
-.op-big b+b{color:#ffd9b8}
+.op-big b+b{color:#ffd9b8}/* 폭이 좁은 화면(태블릿, 16:9): 마지막 한마디가 끝까지 화면 안에 */ .nar .op-big{left:51%;right:1%}.nar .op-w.shout.l{left:-7%}.nar .op-big b{font-size:41t}#stage.big.nar .op-big b{font-size:36t}#stage.big:not(.nar) .op-big b{font-size:50t}
 .opn.shk .op-ps{animation:shk .5s}
 .op-n{position:absolute;left:50%;bottom:15u;transform:translateX(-50%);display:flex;gap:7u;pointer-events:none}
 .op-n i{width:30u;height:2.6u;background:rgba(248,239,220,.26)}.op-n u{display:block;height:100%;background:#f3e3c4;transform-origin:left;transform:scaleX(0)}.op-n .d u{transform:none}.op-n .on u{animation:opn linear both}
 @keyframes opn{from{transform:scaleX(0)}to{transform:none}}
+/* ── 기록 책(shared/record.css)의 단추: 보이는 모양은 그대로 두고 누르는 자리만 손가락 크기로 넓힌다. 책은 세 놀이가 함께 쓰므로 여기서만 덮어쓴다 */
+.rec[data-skin=scroll] .rec-btn:not(.who):not(.choice):not(.inline):not(.key){min-height:calc(45*var(--r))}
+.rec[data-skin=scroll] .rec-btn.chip{min-height:calc(36*var(--r))}.rec[data-skin=scroll] .rec-btn.chip::before{inset:calc(-5*var(--r)) calc(-3*var(--r))}
+.rec[data-skin=scroll] .rec-btn.key{min-height:calc(45*var(--r))}.rec[data-skin=scroll] .rec-btn.row{min-height:calc(48*var(--r))}

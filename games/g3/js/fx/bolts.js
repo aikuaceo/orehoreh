@@ -13,7 +13,7 @@ void main(){
 const FS = /* glsl */`
 varying vec2 vUv; varying vec4 vP,vQ;
 void main(){
-  float u=vP.x,v=abs(vUv.y); float fl=vQ.y>=0.?step(.22,h11(floor(vQ.x*34.)+vQ.y))*.7+.3:1.; fl=mix(fl,1.,step(u,.08));
+  float u=vP.x,v=abs(vUv.y); float fl=vQ.y>=0.?.88+.12*step(.22,h11(floor(vQ.x*12.)+vQ.y)):1.; fl=mix(fl,1.,step(u,.08)); /* 번쩍임 안전: 초당 34번 깜박이던 것을 옅은 떨림으로(빛깔과 모양으로 번개를 읽힌다) */
   float k1=1.-u*.75,core=st(v,.24*k1),mid=st(v,.44*k1),halo=pow(1.-v,1.5)*(1.-u); float f=vQ.z>0.?smoothstep(0.,.5,vUv.x):1.;      // 흰 심 · 노란 테 · 짙은 보랏빛 그늘(밝은 땅에서도 읽힌다)
   vec3 c=mix(ramp(.84,vP.y)*.85,ramp(.40+u*.4,vP.y),mid); c=mix(c,ramp(.02+u*.5,vP.y),core); float a=max(mid,halo*.72)*fl*f*(1.-u*u)*vQ.w; put(c*vP.z*uBright,a,vP.w);
 }`;

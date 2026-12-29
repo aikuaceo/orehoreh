@@ -1,4 +1,5 @@
 // 「방어선」 시작점: 무대 맞추기, 화면 바꾸기, 저장, 시험 고리(window.__game)
+import {pace} from '../shared/pace.js';   // 맨 앞: 모든 그리기 고리에 1초 60장 상한과 열 조절이 걸린다
 import '../shared/net.js';
 import {createStage} from '../shared/orient.js';
 import {bootWithHot} from '../shared/save.js';
@@ -9,7 +10,7 @@ import {Art} from './ui/art.js';
 import {loadCampaign} from './ui/camp.js';
 
 const Q = new URLSearchParams(location.search), el = document.getElementById('stage'), boot = document.getElementById('boot'), bar = document.getElementById('bootbar'), msg = document.getElementById('bootmsg');
-const stage = createStage(el, {mode: 'landscape'}); setStage(stage);
+const stage = createStage(el, {mode: 'landscape', fill: 604}); setStage(stage);
 const SCREENS = {title: () => import('./ui/title.js'), map: () => import('./ui/map.js'), deploy: () => import('./ui/deploy.js'), barracks: () => import('./ui/barracks.js'), battle: () => import('./ui/battle.js'), result: () => import('./ui/result.js'), archive: () => import('./ui/archive.js'), codex: () => import('./ui/codex.js'), endless: () => import('./ui/endless.js'), scene: () => import('./story/scenes.js'), ending: () => import('./ui/ending.js')};
 const progress = (f, t) => { bar.style.transform = `scaleX(${f})`; if (t) msg.textContent = t; };
 
@@ -23,8 +24,8 @@ export const app = {
   // 느린 기기는 전투가 스스로 가볍게 하고(battle.js tune), 그 값을 이번에 켜 둔 동안 다음 전투도 쓴다(tuned).
   get autoQ() { return (Q.get('q') || this.save.cfg.quality) === 'auto'; }, tuned: null,
   get quality() { if (!this.autoQ) return Q.get('q') || this.save.cfg.quality; const n = navigator, ios = /iPhone|iPad|iPod/.test(n.userAgent) || n.platform === 'MacIntel' && n.maxTouchPoints > 1; return !ios && ((n.hardwareConcurrency || 4) < 4 || (n.deviceMemory || 4) < 3) ? 'low' : 'high'; },
-  get dpr() { return Math.min(window.devicePixelRatio || 1, this.quality === 'low' ? 1.25 : 2, Math.max(1, 2400 / stage.w)); },
-  applySettings() { const c = this.save.cfg; el.style.setProperty('--t', c.text || 1); el.classList.toggle('mark', !!c.mark); },
+  get dpr() { const low = this.quality === 'low'; return pace.dpr(stage.w, stage.h, Math.min(low ? 1.25 : 2, Math.max(1, 2400 / stage.w)), low ? 1.1e6 : undefined) * pace.k; },      // 큰 화면(펴는 전화기)에서도 화소가 상한을 넘지 않고, 뜨거우면 pace.k 가 줄인다
+  applySettings() { const c = this.save.cfg; pace.saver(!!c.saver); el.style.setProperty('--t', c.text || 1); el.classList.toggle('mark', !!c.mark); },
   async go(name, params = {}, {wipe = true} = {}) {
     if (this.busy) { this._next = [name, params, {wipe}]; return; } this.busy = true;
     try {

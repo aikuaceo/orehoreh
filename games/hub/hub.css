@@ -18,7 +18,7 @@ h1{font:400 clamp(52px,min(7.2vw,12.5svh),112px)/1.02 'Song Myung','Noto Serif K
 .lead{max-width:26em;margin-top:14px;font-size:clamp(16px,1.35vw,19px);color:var(--ink)}
 .jump{display:flex;gap:10px;margin-top:16px}
 .jump a,.jump button,.now button{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;text-decoration:none}
-.jump a{background:var(--ink);color:var(--bg)}
+.jump a{background:var(--ink);color:var(--bg)}.jump a.line{background:var(--bg);color:var(--ink)}
 .now{grid-area:2/1;align-self:end;max-width:27em;padding:20px 0 18px}
 .day{font:400 clamp(20px,2vw,28px)/1.2 'Song Myung','Noto Serif KR',serif;color:var(--red)}
 .now h2{font:400 clamp(27px,2.7vw,42px)/1.15 'Song Myung','Noto Serif KR',serif;margin:4px 0 6px}
@@ -52,6 +52,14 @@ h1{font:400 clamp(52px,min(7.2vw,12.5svh),112px)/1.02 'Song Myung','Noto Serif K
 .g1{--g:#15120b;--c:#f0b43c;--k:#1a1408}.g1 h2{font-family:'Do Hyeon','Black Han Sans',sans-serif}.g1 img{image-rendering:pixelated}
 .g2{--g:#0a0f10;--c:#f2902a;--k:#140b02}.g2 h2{font-family:'Black Han Sans',sans-serif}
 .g3{--g:#241612;--c:#b8322a;--k:#fff}.g3 h2{font-family:'East Sea Dokdo','Nanum Brush Script',cursive;font-size:clamp(66px,7.6vw,118px);line-height:.8}
+
+/* ── 내 전화기로 점검하기(설치 앱에서만) ── */
+.trial h2{font:400 clamp(30px,4vw,52px)/1.14 'Song Myung','Noto Serif KR',serif;letter-spacing:-.02em}
+.trial p{max-width:36em;margin:12px 0 20px;color:var(--sub)}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;max-width:900px}
+.ways button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:72px;padding:12px 18px;border:2px solid var(--ink);background:var(--bg);text-align:left}
+.ways button b{font-size:18px}.ways button span{font-size:14px;color:var(--sub)}
+.ways button:first-child{background:var(--ink);color:var(--bg)}.ways button:first-child span{color:inherit;opacity:.8}
 
 /* ── 이름의 벽 ── */
 .wall{background:var(--deep);color:#fff}

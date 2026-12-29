@@ -15,11 +15,12 @@ export const Aiming = {
   // ---------- 둘러보기 ---------- dx, dy 는 화면 너비 390 기준 px
   look(dx, dy) {
     if (!this.canLook()) return;
-    this.turn(dx, dy, this.settings.sens * (this.scope.k > .5 ? .62 : 1.05));
+    this.turn(dx, dy, this.settings.sens * (this.scope.k > .5 ? 1 : 1.05));
   },
+  // 손가락과 일대일: 지금 보이는 세로 시야각을 화면 높이로 나눈 값이 1px 의 각도다. 그래서 조준경 속의 그림이 손가락을 그대로 따라온다(화면이 짧거나 길어도 같다)
   turn(dx, dy, s) {
-    const P = this.player, inv = this.settings.invert ? -1 : 1;
-    const k = s * 2 * Math.tan((this.gfx._fov || HIP_FOV) * DEG / 2) / 844 * this.stick();
+    const P = this.player, g = this.gfx, inv = this.settings.invert ? -1 : 1;
+    const k = s * 2 * Math.tan((g._fov || HIP_FOV) * DEG / 2) / ((g.cssH || 844) / (g.u || 1)) * this.stick();
     P.wy = clamp(P.wy - dx * k * Math.cos(P.wp * .5), this.yr[0], this.yr[1]);
     P.wp = clamp(P.wp - dy * k * inv, this.pr[0], this.pr[1]);
     P.moving.x += dx * .05; P.moving.y += dy * .05; P.turnTo = null;
@@ -27,13 +28,13 @@ export const Aiming = {
   // 십자선이 표적 가까이에 있으면 손가락 움직임을 조금 무디게 한다(약한 조준 도움)
   stick() {
     if (!this.near || this.scope.k < .8) return 1;
-    return 1 - .42 * this.diff.assist * smooth(.9, .1, this.near);
+    return 1 - .3 * this.diff.assist * smooth(.9, .1, this.near);
   },
   // 따라가기(쉬움·보통): 조준경 안에서 움직이는 표적 곁에 점이 있으면 그 걸음만큼 총구도 함께 돈다. 손가락은 남은 차이만 고치면 된다. 손가락을 크게 끌면 그대로 벗어난다
   follow(dt) {
     const o = this._aimAt, A = this.state.scope?.aim, P = this.player, g = this.gfx; if (!A?.box || !o || A.of !== o.id || o.thing || this.scope.k < .8 || !this.aimHelp() || this.w.kind === 'glass') return;
     const m = mover(o), s = m.speed || 0; if (Math.abs(s) < .25 || o.dead || o.alive === false || o.gone) return;
-    const u = g.cssW / 390, B = A.box, q = Math.max(Math.abs(B.x - g.cssW / 2) - B.w, Math.abs(B.y - g.cssH * (g._pp ?? .46)) - B.h) / u, k = smooth(70, 16, q) * (.3 + .65 * this.diff.assist) * (o.ship ? .35 : 1); if (k <= 0) return;                                       // 배는 크고 느려서 조금만
+    const u = g.u, B = A.box, q = Math.max(Math.abs(B.x - g.cssW / 2) - B.w, Math.abs(B.y - g.cssH * (g._pp ?? .46)) - B.h) / u, k = smooth(70, 16, q) * (.3 + .65 * this.diff.assist) * (o.ship ? .35 : 1); if (k <= 0) return;                                       // 배는 크고 느려서 조금만
     const x = o.pos.x, y = o.pos.y + 1, z = o.pos.z, a = this.angleTo(x, y, z), b = this.angleTo(x - Math.sin(m.yaw) * s * dt, y + (o.vy || 0) * dt, z - Math.cos(m.yaw) * s * dt);
     P.wy = clamp(P.wy + wrapAngle(b[0] - a[0]) * k, this.yr[0], this.yr[1]); P.wp = clamp(P.wp + (b[1] - a[1]) * k, this.pr[0], this.pr[1]);
   },
@@ -47,12 +48,11 @@ export const Aiming = {
   aimStart() {
     if (this.bc.on) { this.bc.skip(); return false }
     if (!this.canLook()) return false;
-    const P = this.player;
-    if (P.reload > 0 && this.w.kind !== 'glass') return false;
-    if (P.wantDuck) this.duck(false);
-    if (this.w.kind === 'auto') { this.mountedFire(true); return true }
-    this.latched = false; this.wantAim = true;
-    if (P.cycle <= .35) this.raiseScope();
+    const P = this.player, busy = P.reload > .2 && this.w.kind !== 'glass';     // 장전하는 동안 누르고 있으면, 장전이 끝나는 대로 일어서며 조준경이 열린다(updatePlayer)
+    if (P.wantDuck && !busy) this.duck(false);
+    if (this.w.kind === 'auto') { if (!busy) this.mountedFire(true); return !busy }
+    this.latched = false; this.wantAim = true; this.queued = false;
+    if (!busy && P.cycle <= .35 && P.reload <= 0) this.raiseScope();
     return true;
   },
   raiseScope() {
@@ -82,7 +82,8 @@ export const Aiming = {
     return true;
   },
   // 화면을 톡 누른 곳으로 돌아보며 조준경을 연다. 손을 떼고 있어도 조준경이 열려 있고, 조준판을 눌렀다 떼면 쏜다.
-  tapAim(x, y) {
+  // hold = 그 자리를 누르고 있다: 조준판을 누른 것과 같아서 그대로 끌어 겨누고 손을 떼면 쏜다(aimRelease)
+  tapAim(x, y, hold = false) {
     if (this.bc.on) { this.bc.skip(); return false }
     if (!this.canLook()) return false;
     const c = this.gfx.camera, P = this.player;
@@ -91,26 +92,29 @@ export const Aiming = {
     P.wy = clamp(Math.atan2(-p.x, -p.z), ...this.yr); P.wp = clamp(Math.asin(p.y), ...this.pr);
     if (this.w.kind === 'auto') return true;
     this.assist(.045, .85);
-    if (P.wantDuck) this.duck(false);
-    this.latched = true; this.wantAim = true;
+    if (P.wantDuck && P.reload <= .2) this.duck(false);
+    this.latched = !hold; this.wantAim = true; this.queued = false;
     if (P.cycle <= .35 && P.reload <= 0) this.raiseScope();
     return true;
   },
   aimMove(dx, dy) {
     if (!this.canLook()) return;
     if (this.w.kind === 'auto') return this.look(dx, dy);
-    this.turn(dx, dy, this.settings.sens * (this.scope.k > .5 ? .62 : .9));
+    this.turn(dx, dy, this.settings.sens);
   },
   aimRelease() {
     if (!this.wantAim) return;
     this.wantAim = false; this.latched = false;
     if (this.w.kind === 'auto') return this.mountedFire(false);
     if (this.w.kind === 'glass') { this.lowerScope(); return }
-    if (this.scope.ready) this.fire(); else this.lowerScope();
+    const P = this.player;
+    // 노리쇠가 닫히기 직전에 뗀 손은 버리지 않는다: 닫히는 그 순간에 나간다
+    if (this.scope.ready && P.cycle > 0 && P.reload <= 0 && P.mag > 0) { if (P.cycle < .42) this.queued = true; else this.lowerScope() }
+    else if (this.scope.ready) this.fire(); else this.lowerScope();
   },
   trigger() { if (this.scope.ready) { this.wantAim = true; this.aimRelease(); return true } return false },
   aimCancel() {
-    this.wantAim = false; this.latched = false;
+    this.wantAim = false; this.latched = false; this.queued = false;
     if (this.w.kind === 'auto') this.mountedFire(false);
     this.lowerScope();
   },
@@ -130,7 +134,7 @@ export const Aiming = {
     const P = this.player;
     if (P.wantDuck === !!b) return;
     P.wantDuck = !!b;
-    if (b) { this.wantAim = false; this.latched = false; this.lowerScope(); P.firing = false; audio.sfx('steps_dirt', {vol: .35}) }
+    if (b) { this.wantAim = false; this.latched = false; this.queued = false; this.lowerScope(); P.firing = false; audio.sfx('steps_dirt', {vol: .35}) }
   },
   mountedFire(b) { if (this.w.kind === 'auto') this.player.firing = !!b && this.canLook() },
   support(i) {
@@ -138,11 +142,11 @@ export const Aiming = {
     if (!s || s.left <= 0 || s.cd > 0 || !this.canLook()) return false;
     const p = this.aimPoint();
     s.left--; s.cd = s.cdMax; s.used = (s.used || 0) + 1;
-    this.callSupport(s, p);
+    this.callSupport(s, p); this.lull = 0;
     this.emit('support', {id: s.id, pos: p});
     return true;
   },
-  mark() { return this.canLook() ? this.markTarget() : false },
+  mark() { this.lull = 0; return this.canLook() ? this.markTarget() : false },
   // 시험용: 조준경을 들고 있거나 탄환 카메라가 도는 중이어도 그 자리에서 끝낸다
   win() { this.script.end(true); this.finishNow?.(true) },
   lose() { this.script.end(false, '시험 종료'); this.finishNow?.(true) },
@@ -201,7 +205,7 @@ export const Aiming = {
     const bl = this.blockedBy();
     if (bl) { this.refused(bl); return false }
     const from = [P.pos.x, P.pos.y - .045, P.pos.z], dir = this.shotDir(from);
-    P.mag--; this.tally.shots++;
+    P.mag--; this.tally.shots++; this.lull = 0;
     const cue = this.state.scope?.aim, r = this.shots.fire({from, dir, ammo: this.ammo, owner: 'player', data: {cue: cue?.hot && this.aimHelp() ? cue.of : null, ...(this._cue && this._aimAt?.hitTest && !this._aimAt.thing ? {aim: this._aimAt, ...this._cue} : null)}});
     r.main = true; this.lastShot = r;
     this.shotFx(w.kind === 'naval' || w.kind === 'tube' ? 2.6 : 1);
@@ -264,6 +268,7 @@ export const Aiming = {
   wantBulletCam(l) {
     const s = this.settings.bulletcam ?? 'always', bc = this.bc;
     if (s === false || s === 'off' || this.def.bulletcam === false || this.w.kind === 'naval') return null;
+    if (s !== 'first' && l.meta?.destr && this.chance?.d === l.meta.destr) return 'chain';       // 여럿을 막는 한 발은 늘 보여 준다
     if (bc.used && (s === 'first' || this.tally.shots - bc.last < 3)) return null;
     if (l.actor) {
       if (l.actor.special) return 'special';
@@ -309,7 +314,7 @@ export const Aiming = {
       return;
     }
     while (P.nextAuto <= 0) {
-      P.nextAuto += 60 / w.rpm; P.mag--; this.tally.shots++;
+      P.nextAuto += 60 / w.rpm; P.mag--; this.tally.shots++; this.lull = 0;
       const n = this._nt = (this._nt || 0) + 1, tr = n % (w.tracerEvery || 4) === 0;
       const dir = this.fireDir(), d = this.aimDir(_w), side = w.id === 'm16quad' ? ((n % 4) - 1.5) * .28 : 0;
       const from = [P.pos.x + Math.cos(P.yaw) * side, P.pos.y - .16, P.pos.z - Math.sin(P.yaw) * side];

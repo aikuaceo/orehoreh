@@ -21,12 +21,12 @@ export class ScopeCtl{
   get half(){ return Math.tan((this.w.scopeFov||30)*Math.PI/360) }
   get offYaw(){ return this.sx+this.yaw.x*this.half+this.flinch*noise1(this.t*23,1)*.004 } get offPitch(){ return this.sy+this.pitch.x*this.half+this.flinch*noise1(this.t*21,2)*.006 }
   get rollAng(){ return this.roll.x+this.sx*5+this.lookX*.02 }
-  params(gfx,{fov}){ const R=gfx.lensR(), cx=gfx.cssW/2, cy=gfx.cssH*(gfx._pp??.46); const pop=smooth(.5,1,this.k), pxMil=R/(Math.tan(fov*Math.PI/360)*1000), u=gfx.cssW/390;
+  params(gfx,{fov}){ const R=gfx.lensR(), cx=gfx.cssW/2, cy=gfx.cssH*(gfx._pp??.46); const pop=smooth(.5,1,this.k), pxMil=R/(Math.tan(fov*Math.PI/360)*1000), u=gfx.u;
     return {k:this.k,cx:cx+(this.eyeX.x*7+this.yaw.x*10)*u,cy:cy+(this.push.x*46-this.pitch.x*16)*u,r:R*(1+.16*this.push.x)*(.93+.07*pop),ex:clamp(this.sx*150+this.eyeX.x*.9-this.lookX*.13+fbm1(this.t*.3,31)*.07,-.7,.7),ey:clamp(-this.sy*150-this.eyeY.x*1.15+this.lookY*.12+fbm1(this.t*.27,37)*.07,-.7,.7),roll:this.rollAng,breath:this.breath,reticle:RETICLE[this.w.reticle]??0,pxMil,tint:this.w.tint||[.985,1,.975],glare:.5} } }
 
 export const COMPOSITE_FRAG=`
 vec3 ok(vec3 c){ return (c.r+c.g+c.b<4e4)?clamp(c,0.,48.):vec3(0.); }
-uniform sampler2D tWorld,tView,tSmall,tBloom,tAvg; uniform vec2 uRes,uCon; uniform float uEyeGain,uTime,uPx,uHasView,uBloom,uExp,uGrain,uVig,uSat,uMil,uToe,uClear; uniform int uRet;
+uniform sampler2D tWorld,tView,tSmall,tBloom,tAvg; uniform vec2 uRes,uCon; uniform float uEyeGain,uTime,uPx,uHasView,uBloom,uExp,uGrain,uVig,uSat,uMil,uToe,uClear,uNear; uniform int uRet;
 uniform vec3 uLift,uGam,uGain,uTintS,uTintH,uAmb; uniform vec4 uHurt,uFx,uScope,uEye,uLens,uDot,uFlash; uniform vec2 uCine;
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
@@ -36,7 +36,9 @@ vec3 soft(vec2 uv,float k){ vec2 o=k*6./uRes; return (texture(tSmall,uv+o).rgb+t
 vec3 tone(vec3 c){ c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c; vec3 a=c*(c+.0245786)-.000090537, b=c*(.983729*c+.4329510)+.238081; c=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b); return clamp(c,0.,1.); }
 // 대비는 가운데(uCon.y)를 지나는 S 곡선으로 준다. 어두운 쪽을 0 으로 잘라 내지 않고, 마지막에 바닥을 조금(uToe) 들어 올려 밖에서도 보이게 한다.
 float curve(float x){ float p=uCon.y; return x<p?p*pow(max(x,0.)/p,uCon.x):1.-(1.-p)*pow(max(1.-x,0.)/(1.-p),uCon.x); }
-vec3 grade(vec3 c){ c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,uSat); c=c*uGain+uLift*(1.-c); c+=uTintS*(1.-smoothstep(0.,.55,l))+uTintH*smoothstep(.45,1.,l); c=vec3(curve(c.r),curve(c.g),curve(c.b)); c=c*(1.-uToe)+uToe*vec3(.95,1.,1.05); return pow(max(c,0.),1./uGam); }
+vec3 grade(vec3 c){ c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11));
+  // 빛깔은 고르게 빼지 않는다: 풀빛과 흙빛은 더 빼서 잿빛 전장으로, 불빛(밝고 붉은 것)은 그대로 남긴다
+  float hot=smoothstep(.48,.80,l)*smoothstep(.05,.24,c.r-c.b), dull=max(smoothstep(.0,.14,c.g-max(c.r,c.b)),smoothstep(.05,.30,c.r-c.b)); c=mix(vec3(l),c,uSat*mix(1.-.36*dull,1.13,hot)); c=c*uGain+uLift*(1.-c); c+=uTintS*(1.-smoothstep(0.,.55,l))+uTintH*smoothstep(.45,1.,l); c=vec3(curve(c.r),curve(c.g),curve(c.b)); c=c*(1.-uToe)+uToe*vec3(.95,1.,1.05); return pow(max(c,0.),1./uGam); }
 float ln(float d,float w){ float a=.75/uPx; return 1.-smoothstep(w-a*.5,w+a*.5,abs(d)); }
 // 조준선. p = 렌즈 중심에서 390 기준 px, R = 렌즈 반지름(같은 단위). 돌려주는 값 rgb,a
 vec4 reticle(vec2 p,float R){ float mil=uMil/uPx, a=0.; vec3 col=vec3(.015); vec2 q=abs(p); float thin=.46, r=length(p);
@@ -77,11 +79,13 @@ void main(){ vec2 px=vUv*uRes; vec2 uv=vUv; vec3 c; float inLens=0.; vec2 cen=vU
   }
   if(sk<.999){ float r2=dot(cen*vec2(asp,1.),cen*vec2(asp,1.)); float ca=(.0012+uFx.w*.012)*r2*3.; vec3 w=texture(tWorld,uv).rgb; if(ca>.0002){ w.r=texture(tWorld,uv-cen*ca).r; w.b=texture(tWorld,uv+cen*ca).b; } w=ok(w); if(uFx.x>.01) w=mix(w,soft(uv,1.4),clamp(uFx.x,0.,1.));
     if(uCine.x>.01||uCine.y>.01){ vec2 vp=vec2(.5,.52); vec2 dv=uv-vp; float dl=length(dv*vec2(asp,1.)); float jit=h21(px)*.9; vec3 z=vec3(0.); float am=uCine.x*.16*smoothstep(.02,.42,dl); for(int i=0;i<10;i++){ float f=(float(i)+jit)/10.; z+=ok(texture(tWorld,vp+dv*(1.-am*f)).rgb); } w=mix(w,z*.1,step(.01,uCine.x)); float df=uCine.y*smoothstep(.0,.30,dl); if(df>.01) w=mix(w,(soft(uv,1.)+soft(uv,2.4))*.5,clamp(df,0.,.9)); }
-    if(uHasView>.5){ vec4 v=texture(tView,uv); w=w*(1.-clamp(v.a,0.,1.))+v.rgb; }
+    if(uHasView>.5){ vec4 v=texture(tView,uv); w=w*(1.-clamp(v.a,0.,1.))+v.rgb;
+      // 눈은 멀리를 본다: 화면 맨 아래, 눈에 가장 가까운 총과 소매는 부드럽게 흐려진다(사진기의 얕은 초점)
+      float nb=uNear*smoothstep(.27,.02,uv.y)*step(uCine.y,.01); if(nb>.01) w=mix(w,soft(uv,.5+1.1*nb),nb*.88); }
     w*=1.-.92*smoothstep(.35,.8,k)*smoothstep(.05,.55,length((uv-vec2(.5,.55))*vec2(asp*1.6,1.))); c=mix(w,c,sk); }
   vec3 bl=texture(tBloom,uv).rgb*uBloom; bl/=1.+2.4*max(bl.r,max(bl.g,bl.b)); c=c*uExp;
-  // 어두운 장면에서는 렌즈 안만 눈이 익은 만큼 밝다(평균이 .17 에 못 미칠 때만, 많아야 1.9배)
-  if(uEyeGain>.01&&sk>.001){ float av=max(texture(tAvg,vec2(.5)).r*uExp,.004); c*=mix(1.,clamp(pow(.17/av,.6),1.,1.9),mask*sk*uEyeGain); }
+  // 어두운 장면에서는 렌즈 안만 눈이 익은 만큼 밝다(평균이 .13 에 못 미칠 때만, 많아야 1.45배). 밝힌 만큼 푸른 물을 뺀다: 밤의 렌즈가 파란 색종이처럼 보이지 않게
+  if(uEyeGain>.01&&sk>.001){ float av=max(texture(tAvg,vec2(.5)).r*uExp,.004); float eg=clamp(pow(.13/av,.5),1.,1.45), ek=mask*sk*uEyeGain; c*=mix(1.,eg,ek); c=mix(c,dot(c,vec3(.3,.59,.11))*vec3(.94,1.,1.07),(eg-1.)*.75*ek); }
   c+=bl*(sk>.5?.75*mask*shade:1.); c+=uFlash.rgb*uFx.y*(sk>.5?mask*shade*(.25+1.5*smoothstep(.62,.18,uv.y)):1.);
   c=tone(ok(c)); if(sk>.5){ float l=dot(c,vec3(.3,.59,.11)); c=mix(c,(mix(vec3(l),c,1.12)-.18)*1.07+.18+.012,mask); c=max(c,0.); } c=grade(c); if(sk>.001) c=mix(c,pow(tube,vec3(1./2.2)),(1.-mask)*sk);
   if(ret.a>.003) c=mix(c,ret.rgb,ret.a*sk);

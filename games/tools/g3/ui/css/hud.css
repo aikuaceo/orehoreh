@@ -81,12 +81,12 @@
 .boss .bb .tk{position:absolute;top:0;bottom:0;width:1.6u;background:#14100d}
 .boss .pt{position:absolute;left:50%;top:30u;transform:translateX(-50%);display:flex;gap:8u;white-space:nowrap;font:700 9.5t/11u var(--fn)}
 .boss .pt span{display:flex;align-items:center;gap:3u}.boss .pt span i{width:22u;height:3.6u;background:rgba(14,10,8,.75);padding:.7u}.boss .pt span i b{display:block;height:100%;background:#e6c27a;transform-origin:left}
-.boss .pt span.x{opacity:.55;text-decoration:line-through}
+.boss .pt{transition:opacity .3s}.boss.intro .pt{opacity:0}.boss .pt span.x{opacity:.55;text-decoration:line-through}
 
 /* 오른쪽 위 */
 .tr{position:absolute;right:6u;top:4u;display:flex;align-items:center;gap:7u;height:28u}
-.tr .hm{width:46u;height:34u;margin:-3u -4u 0 -3u;display:grid;place-items:center;font-size:24u;position:relative}.tr .hm::after{content:'';position:absolute;inset:-5u -4u -6u 0}
-.m7{position:absolute;right:4u;top:42u;display:flex;gap:1u}
+.tr .hm{width:46u;height:34u;margin:-3u -4u 0 -3u;display:grid;place-items:center;font-size:24u;position:relative}.tr .hm::after{content:'';position:absolute;inset:-5u -4u -12u 0}
+.m7{position:absolute;right:4u;top:45u;display:flex;gap:1u}
 .mi{position:relative;width:47u;height:46u;padding-top:2u;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font:700 10.5t/12u var(--fn)}
 .mi .ic{font-size:29u;filter:drop-shadow(0 0 1.2u rgba(12,9,7,.95)) drop-shadow(0 1u 1u rgba(12,9,7,.6))}
 .mi .rd{right:5u;top:1u}
@@ -100,6 +100,8 @@
 .qst em{display:block;font-style:normal;color:#ffcf87;font-size:10t;line-height:13u}
 .qst.ok::before{background:rgba(150,33,21,.88)}
 .bag{position:relative;width:46u;height:46u;display:flex;flex-direction:column;align-items:center;font:700 10t/12u var(--fn)}
+/* 눈밭이나 밝은 모래 위에서도 읽히게: 맨바닥에 놓인 단추 뒤에 옅은 먹 번짐 */
+.m7,.bag,.sq{isolation:isolate}.m7::before,.bag::before,.sq::before{content:'';position:absolute;inset:-4u -6u -7u;z-index:-1;background:rgba(16,12,9,.5);pointer-events:none;-webkit-mask:url(../assets/ui/wash_0.webp) center/100% 100% no-repeat;mask:url(../assets/ui/wash_0.webp) center/100% 100% no-repeat}.m7::before{inset:-5u -10u -8u -16u}
 .bag .ic{font-size:30u;color:#f1dfb6;filter:drop-shadow(0 0 1.2u rgba(12,9,7,.95))}
 
 /* 왼쪽 아래 바로가기 */
@@ -145,7 +147,7 @@
 .pst{position:absolute;right:8u;bottom:112u;display:flex;height:26u}
 .pst button{position:relative;width:44u;height:26u;font:700 12.5t/26u var(--fn);color:#d9ceb8}
 .pst::before{content:'';position:absolute;inset:0 -6u;background:rgba(20,16,12,.72);-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat}
-.pst button::after{content:'';position:absolute;inset:-17u 0 -1u}
+.pst button::after{content:'';position:absolute;inset:-19u 0 -1u}
 .pst button.on{color:#fff}.pst button.on::before{content:'';position:absolute;left:11u;right:11u;bottom:2u;height:3u;background:url(../assets/ui/line_b.webp) center/100% 100% no-repeat;filter:brightness(0) saturate(100%) invert(33%) sepia(60%) saturate(2700%) hue-rotate(350deg) brightness(95%)}
 /* 직접 조작 */
 .atk,.dsh{position:absolute;border-radius:50%;display:none;place-items:center;isolation:isolate}
@@ -166,7 +168,7 @@
 .combo canvas{position:absolute;right:46u;top:0;width:150u;height:58u}
 .combo .w{position:absolute;right:0;top:19u;font:400 27t/1 var(--fw);color:#ffefd2;text-shadow:0 0 1u #5c120a,0 0 2u #5c120a,0 0 4u #5c120a,0 1.5u 1u #2a0703}
 .combo .t{position:absolute;right:2u;top:56u;width:130u;height:3u;transform-origin:right;background:var(--redl)}
-.combo.hit{animation:cb .16s}
+.combo.beat{animation:cb .16s}
 @keyframes cb{0%{transform:scale(1.22) rotate(-2deg)}}
 
 /* 무예 이름이 붓글씨로 지나간다 */
@@ -244,7 +246,7 @@
 .cc span{display:block;font:400 12.5t/1.5 var(--fb);color:#efe3c9}
 .cc span.num{font-family:var(--fn);font-weight:700;font-size:12t}
 
-.ally{position:absolute;left:10u;top:104u;display:flex;align-items:center;gap:10u;padding:8u 20u 9u 12u;text-align:left;isolation:isolate;animation:rise .35s cubic-bezier(.2,1.2,.4,1);transition:opacity .4s,transform .4s;pointer-events:auto;color:var(--ink);text-shadow:none}.ally.out{opacity:0;transform:translateX(-24u)}
+.ally{position:absolute;left:10u;top:104u;display:flex;align-items:center;gap:10u;padding:8u 32u 9u 12u;text-align:left;isolation:isolate;animation:rise .35s cubic-bezier(.2,1.2,.4,1);transition:opacity .4s,transform .4s;pointer-events:auto;color:var(--ink);text-shadow:none}.ally.out{opacity:0;transform:translateX(-24u)}
 .ally::before{content:'';position:absolute;inset:0;z-index:-1;background:#f3e9d3;-webkit-mask:url(../assets/ui/pane_l.webp) center/100% 100% no-repeat;mask:url(../assets/ui/pane_l.webp) center/100% 100% no-repeat}
 .ally .nfl{height:38u}.ally .nfl svg{height:38u;max-width:70u}.ally small{display:block;font:400 11.5t/1.2 var(--fb);color:var(--ink2)}.ally b{display:block;font:400 17t/1.2 var(--ft)}.ally .gr{padding-left:12u;border-left:1u solid rgba(60,45,30,.3)}.ally em{display:block;font:700 17t/1.3 var(--fn);color:var(--red);white-space:nowrap}.ally span{display:block;font:400 11.5t/1.35 var(--fb);color:var(--ink2);white-space:nowrap}
 .hasally .lm,.hasally .mates{opacity:0;transition:opacity .25s}

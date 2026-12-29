@@ -2,7 +2,7 @@
 import { clamp, lerp, smooth } from '../kit/kit.js';
 import { mood, hooks, flora, put, nameMg, mistSet, wreckTruck } from '../kit/kit_g2env_e.js';
 import { breakables, farBags, cullAlong } from '../kit/kit_g2env_d.js';
-import { plumes } from '../kit/kit_g2env_b.js';
+import { plumes, skyZoom } from '../kit/kit_g2env_b.js';
 import { hollow } from '../kit/lod.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
 export const defaults = { season: 'autumn', time: 'day', weather: 'overcast', seed: 6 };
@@ -65,6 +65,6 @@ export async function build(k) {
   await plumes(k, [{ x: -44, y: 6, z: -124, w: 9, W: 40, h: 95, lean: .40, dark: .88, glow: .7 }, { x: 38, y: 10, z: -196, w: 12, W: 52, h: 120, lean: .34, dark: .85, glow: .5 }, { x: 24, y: 22, z: -306, w: 11, W: 46, h: 110, lean: .40, dark: .75 }, { x: -120, y: 6, z: -380, w: 24, W: 90, h: 210, lean: .38, dark: .9 }, { x: 150, y: 6, z: -430, w: 22, W: 90, h: 190, lean: .40, dark: .85 }]);
   mistSet(k, [[-6, 0, -96, 40, 5, .30], [8, 0, -140, 44, 7, .42], [-6, 0, -188, 50, 9, .5], [0, 0, -240, 90, 14, .55], [30, 0, -260, 120, 18, .5], [-40, 0, -262, 120, 18, .5], [0, 20, -400, 420, 60, .5]], m.mist);
   (k.fireSpots ||= []).push({ pos: [HW + 4, 1.6, -57.6], size: 1.8 }, { pos: [-HW - 4, 1.6, -105.6], size: 1.8 }, { pos: [1.65, 2.2, -103], size: 1.0, smoke: .9 }, { pos: [HW + 5, 9.2, -84], size: 1.6 });
-  const EYES = [[0, EY, 0], [-6, 12, 10], [6, 9.5, 6], [-3, 5.5, -20], [2, 7, -24]], W = k.batches.world, cp = { batches: { world: { parts: W.parts.filter(p => p.g.id === 'capitol'), nv: 0, ni: 0 } } }; hollow(k, { from: 84, skip: ['capitol'] }); cullAlong(cp, EYES, { keep: 30, thin: .0013 }); W.nv += cp.batches.world.nv; W.ni += cp.batches.world.ni; cullAlong(k, EYES, { keep: 30, thin: .0007 }); await k.flush({ wet: L.wet ?? .3 }); X.build(); const H = hooks(k);
+  const EYES = [[0, EY, 0], [-6, 12, 10], [6, 9.5, 6], [-3, 5.5, -20], [2, 7, -24]], W = k.batches.world, cp = { batches: { world: { parts: W.parts.filter(p => p.g.id === 'capitol'), nv: 0, ni: 0 } } }; hollow(k, { from: 84, skip: ['capitol'] }); cullAlong(cp, EYES, { keep: 30, thin: .0013 }); W.nv += cp.batches.world.nv; W.ni += cp.batches.world.ni; cullAlong(k, EYES, { keep: 30, thin: .0007 }); await k.flush({ wet: L.wet ?? .3 }); skyZoom(k, { con: 1.4 }); X.build(); const H = hooks(k);
   settle(k); return k.finish({ player: { pos: [0, EY, 0], yaw: 0, pitch: -.075, yawRange: [-.60, .60], pitchRange: [-.42, .26] }, photo: { pos: [-3, 5.5, -20], look: [0, 6, -110], fov: 48 }, grade: m.grade, ...H });
 }

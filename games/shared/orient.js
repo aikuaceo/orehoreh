@@ -6,14 +6,16 @@
 //   stage.onResize(fn)
 // CSS 단위: 무대 요소에 --u 가 잡힌다. 가로 게임은 높이 390, 세로 게임은 너비 390 을 기준으로 1px 에 해당한다.
 //   예) font-size:calc(14*var(--u)); width:calc(120*var(--u))
-export function createStage(el, {mode='landscape', minAspect, maxAspect}={}){
-  const land = mode==='landscape', lo = minAspect ?? (land?1.55:0.44), hi = maxAspect ?? (land?2.35:0.66);
-  const s = {el, mode, w:0, h:0, rot:0, u:1, _cb:new Set()};
+//   fill(가로 게임만, 기본은 없음): 거의 네모인 화면(펴는 전화기의 안쪽, 태블릿)에서 위아래를 비우지 않고 화면을 다 쓴다. 너비가 fill 단위보다 좁아지지 않게 --u 를 줄이므로 무대의 높이가 390 단위보다 커지고(stage.h/stage.u), 이런 화면은 세로로 들어도 돌리지 않는다
+//   wide(세로 게임만, 기본은 없음): 거의 네모인 화면(접는 전화기의 안쪽, w/h 가 maxAspect~wide)에서 양옆을 비우지 않고 다 쓴다. 그때 stage.wide 가 참이고 --u 는 높이(wideH 칸)로 잡힌다
+export function createStage(el, {mode='landscape', minAspect, maxAspect, fill=0, wide=0, wideH=722}={}){
+  const land = mode==='landscape', lo = minAspect ?? (land?(fill?.78:1.55):0.44), hi = maxAspect ?? (land?2.35:0.66);
+  const s = {el, mode, w:0, h:0, rot:0, u:1, wide:false, _cb:new Set()};
   function fit(){
     const W=document.documentElement.clientWidth||innerWidth, H=innerHeight; let rot=0, w=W, h=H;
-    if(land && H>W*1.05){ rot=90; w=H; h=W }
-    const a=w/h; if(a>hi) w=Math.round(h*hi); else if(a<lo) h=Math.round(w/lo);
-    s.w=w; s.h=h; s.rot=rot; s.u=land?h/390:w/390; s.W=W; s.H=H;
+    if(land && H>W*(fill?1.25:1.05)){ rot=90; w=H; h=W }
+    const a=w/h; s.wide=!land&&a>hi&&a<=wide; if(a>hi&&!s.wide) w=Math.round(h*hi); else if(a<lo) h=Math.round(w/lo);
+    s.w=w; s.h=h; s.rot=rot; s.u=land?Math.min(h/390,fill?w/fill:1e9):s.wide?Math.min(w/390,h/wideH):w/390; s.W=W; s.H=H;
     Object.assign(el.style,{position:'fixed',left:'50%',top:'50%',width:w+'px',height:h+'px',overflow:'hidden',transform:`translate(-50%,-50%) rotate(${rot}deg)`,transformOrigin:'50% 50%',touchAction:'none'});
     el.style.setProperty('--u', s.u+'px'); el.dataset.rot=rot; for(const f of s._cb) f(s);
   }

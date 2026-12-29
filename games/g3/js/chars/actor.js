@@ -3,11 +3,14 @@
 // def 의 모양은 g3/js/chars/defs.js 의 머리말을 보라. 부품·새 기능은 여기에 더하고, 배우마다 다른 것은 def 에 적는다.
 import {ClipSet,Rig,Pose,unpack,smooth,slingOf} from './core.js';
 import {flipped} from '../core/bitmap.js'; import {unz,grab} from '../../shared/bin.js';      // grab: 끊긴 전화망에서도 세 번까지 다시 받는다
-const J=new Map(), getJ=url=>{ if(!J.has(url)) J.set(url,grab(url).then(r=>r.json()).then(unz).catch(e=>{ J.delete(url); throw e })); return J.get(url) };
+const getJ=url=>grab(url).then(r=>r.json()).then(unz);      // 풀어 만든 것(packs·sets)만 간직하고 받은 글은 버린다: 글까지 쥐고 있으면 사람마다 같은 자료가 두 벌씩 남는다
 
 export function makeLoader({THREE,toon,base}){
-  const packs=new Map(), sets=new Map(), texs=new Map(), once=(m,k,f)=>{ if(!m.has(k)) m.set(k,f().catch(e=>{ m.delete(k); throw e })); return m.get(k) };
+  const packs=new Map(), sets=new Map(), texs=new Map(), once=(m,k,f)=>{ if(!m.has(k)){ const p=f().catch(e=>{ m.delete(k); throw e }); p.then(v=>{ p.v=v },()=>{}); m.set(k,p) } return m.get(k) };
   const L={
+    /** live(남길 모양과 그림의 모임)에 없는 것을 놓는다: 그래픽 카드에서 내리고, 펼친 그림도 닫는다. 다시 부르면 다시 받는다 */
+    drop(live){ for(const [k,p] of packs) if(p.v&&!live.has(p.v)){ p.v.geo.dispose(); p.v.og?.dispose(); packs.delete(k) } for(const [k,p] of texs) if(p.v&&!live.has(p.v)){ p.v.dispose(); p.v.image?.close?.(); texs.delete(k) } },
+    size:()=>[packs.size,texs.size],
     pack:p=>once(packs,p,async()=>toGeo(THREE,toon,await getJ(base+p))),
     clips:n=>once(sets,n,async()=>new ClipSet(await getJ(base+'clips_'+n+'.json'))),
     tex:p=>once(texs,p,async()=>{ const b=await flipped(await (await grab(base+p)).blob()), t=new THREE.Texture(b.image); t.flipY=b.flipY; /* 옛 아이폰(16)은 뒤집어 여는 법을 모른다 */ t.colorSpace=THREE.SRGBColorSpace; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=4; t.needsUpdate=true; return t }),
@@ -34,6 +37,10 @@ export function makeActor(def,res,{THREE,toon,opts={},id=def.id,group:grp=null}=
   const Q=new THREE.Quaternion(),V=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1), W={x:0,y:0,z:0,yaw:0,s:1}; const e=new THREE.Euler();
   const place=()=>{ X.mats(sk.boneMatrices); for(const k in socket){ const o=socket[k],i=o.userData.b; Q.set(X.Q[i*4],X.Q[i*4+1],X.Q[i*4+2],X.Q[i*4+3]); V.set(X.P[i*3],X.P[i*3+1],X.P[i*3+2]); const f=o.userData.off; if(f) V.add(new THREE.Vector3(...f).applyQuaternion(Q)); o.matrix.compose(V,Q,ONE); o.matrixWorldNeedsUpdate=true } const q=X.squash; body.scale.set(1+q*.35,1-q*.6,1+q*.35) };
   let cur='idle', lastY=0, blinkT=1+Math.random()*3, mood=null, moodT=0, autoFace=null;
+  // 말하기: 입을 열고 닫고, 말마디마다 고개를 조금 끄덕인다. nod 는 몸 좌우 축으로 고개를 숙이는 각(라디안), tilt 는 갸웃
+  let talkT=0, talkA=0, lipT=0, lip=false, beat=0, nodT=-1, nodK=0, nod=0, tilt=0; const headI=rig.idx.head, look0=X.lookat.bind(X); X.lookat=d=>{ look0(d); if(nod||tilt) X.turn(headI,[Math.sin(nod/2),0,Math.sin(tilt/2),Math.cos(nod/2)*Math.cos(tilt/2)]) };
+  const speak=dt=>{ if(talkT>0){ talkT-=dt; talkA=Math.min(1,talkA+dt*6); lipT-=dt; beat-=dt; if(lipT<=0){ lip=!lip&&talkT>.1; lipT=lip?.07+Math.random()*.08:Math.random()<.22?.20+Math.random()*.16:.05+Math.random()*.07 } if(beat<=0){ beat=.8+Math.random()*.9; nodT=0; nodK=.09+Math.random()*.07 } } else { talkA=Math.max(0,talkA-dt*4); lip=false }
+    let n=0; if(nodT>=0){ nodT+=dt; const u=nodT/.42; if(u>=1) nodT=-1; else n=Math.sin(Math.PI*u)*(1-u*.35)*nodK } nod=n; tilt=talkA*Math.sin(X.time*2.1)*.035; if((nod||tilt)&&!X.lk[1]) X.lk[1]=1e-6 };
   const ATT=/^(combo|spin|upper|slam|dash|cast)/;
   // 동작마다 무기를 메거나(stow) 덧뼈를 보이고 숨긴다(show:{뼈:/동작/}). 바탕 동작이 바뀔 때 한 번만 센다
   const sl=def.stow&&slingOf(rig,def.stow), sh=def.show?Object.entries(def.show).map(([b,r])=>[rig.idx[b],r]).filter(x=>x[0]!==undefined):null; const dressFor=c=>{ if(sl) X.stow=def.stow.clips.test(c)?sl:null; if(sh) X.hidden=sh.filter(([,r])=>r.not?r.not.test(c):!r.test(c)).map(x=>x[0]) };
@@ -48,13 +55,15 @@ export function makeActor(def,res,{THREE,toon,opts={},id=def.id,group:grp=null}=
     /** 고개: 세계 좌표 점 또는 null */
     lookAt(p,k=.8){ if(!p){ X.look=null; h._look=null; return } h._look=p; X.lookK=k },
     /** 표정: 'angry' 'smile' 'closed' 'shout' 또는 null(저절로) */
-    mood(m,t=0){ mood=m; moodT=t||1e9 }, wind(x,z,k){ X.wind=[x,z,k] }, squash:k=>X.land(k),
+    mood(m,t=0){ mood=m; moodT=t||1e9 },
+    /** 말하기: sec 초 동안 입과 고개가 움직인다. 0 이면 그친다. nod() 는 한 번 끄덕임 */
+    talk(sec=1.6){ talkT=sec; beat=Math.min(beat,.12) }, nod(k=1){ nodT=0; nodK=.16*k }, get talking(){ return talkT>0 }, wind(x,z,k){ X.wind=[x,z,k] }, squash:k=>X.land(k),
     showWeapon(on=true){ if(wm) wm.visible=on },
     /** 총구(또는 칼끝)의 세계 자리 {x,y,z}. 총이 없는 배우는 null. 불꽃·탄 궤적은 여기서 시작하면 총과 꼭 맞는다 */
     muzzle(out={}){ const t=def.muzzle; if(!t||X.stow) return null; const w=rig.idx.weapon_r,q=w*4,[x,y,z]=t,a=X.Q[q],b=X.Q[q+1],c=X.Q[q+2],s=X.Q[q+3],tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x), px=X.P[w*3]+x+s*tx+b*tz-c*ty,py=X.P[w*3+1]+y+s*ty+c*tx-a*tz,pz=X.P[w*3+2]+z+s*tz+a*ty-b*tx, m=group.matrixWorld.elements; out.x=m[0]*px+m[4]*py+m[8]*pz+m[12]; out.y=m[1]*px+m[5]*py+m[9]*pz+m[13]; out.z=m[2]*px+m[6]*py+m[10]*pz+m[14]; return out },
     update(dt){ dt=Math.min(Math.max(dt,0),.1); group.updateMatrixWorld(); const m=group.matrixWorld.elements; W.x=m[12];W.y=m[13];W.z=m[14]; W.s=Math.hypot(m[0],m[1],m[2])||1; W.yaw=Math.atan2(m[8],m[0]); if(h._look){ const p=h._look, dx=(p.x-W.x)/W.s,dy=(p.y-W.y)/W.s,dz=(p.z-W.z)/W.s,c=Math.cos(W.yaw),s=Math.sin(W.yaw); X.look=[dx*c-dz*s,dy,dx*s+dz*c] }
-      const w=toon.G?.uWind?.value; if(w&&!h.fixedWind) X.wind=[w.x,w.y,w.z]; X.update(dt,W); place();
-      if(face){ blinkT-=dt; if(blinkT<-.16) blinkT=1.6+Math.random()*3.6; if(moodT>0){ moodT-=dt; if(moodT<=0) mood=null } const bl=blinkT<0?(blinkT>-.045||blinkT<-.115?'half':'closed'):null; face.set(mood||bl||autoFace, mood==='shout'||(autoFace==='angry'&&h.shout)?'shout':mood==='smile'||autoFace==='smile'?'smile':null) } },
+      const w=toon.G?.uWind?.value; if(w&&!h.fixedWind) X.wind=[w.x,w.y,w.z]; speak(dt); X.update(dt,W); place();
+      if(face){ blinkT-=dt; if(blinkT<-.16) blinkT=1.6+Math.random()*3.6; if(moodT>0){ moodT-=dt; if(moodT<=0) mood=null } const bl=blinkT<0?(blinkT>-.045||blinkT<-.115?'half':'closed'):null; face.set(mood||bl||autoFace, mood==='shout'||lip||(autoFace==='angry'&&h.shout)?'shout':mood==='smile'||autoFace==='smile'?'smile':null) } },
     dispose(){ if(res.use&&!gone) res.use--; gone=true; group.removeFromParent(); for(const m of owned) m.dispose(); sk.dispose() } };
   X.play('idle',{fade:0}); dressFor('idle'); X.x.fill(0); X.update(0,W); place(); for(const k in socket) socket[k].matrixWorldNeedsUpdate=true; def.setup?.(h,{THREE,toon,X,res}); return h }
 

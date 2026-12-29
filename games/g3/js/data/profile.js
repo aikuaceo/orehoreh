@@ -15,8 +15,8 @@ const blank=()=>({v:1,made:now(),lv:1,exp:0,sp:0,res:{meok:180,ssal:120,soe:6,na
   gear:{own:{sw1:0,ro1:0,ha1:0,sh1:0,sa1:0,am1:0},on:{sword:'sw1',robe:'ro1',hat:'ha1',shoes:'sh1',sash:'sa1',amulet:'am1'}},
   party:{bond:{},on:[null,null]},vil:{lv:Object.fromEntries(G.BUILD.map(b=>[b.id,b.id==='tents'?1:0])),people:6,jobs:{farm:2,wood:1,stone:1,iron:0},at:now()},
   prog:{cur:'strait',cleared:{},loop:false,seen:{},met:{}},idle:{at:now()},feats:{},todo:0,guide:0,open:{},gate:0,
-  st:{kills:0,saved:0,combo:0,boss:0,ult:0,forge:0,idle:0,archive:0,time:0,runs:0,skills:{}},
-  set:{master:.9,music:.7,sfx:.9,amb:.8,quality:'auto',shake:1,flash:true,big:false,camera:0,auto:true,autoUlt:true,autoNext:false,speed:1,dmg:true},give:{asked:0,no:false}});
+  st:{kills:0,saved:0,combo:0,boss:0,ult:0,forge:0,idle:0,archive:0,sets:0,time:0,runs:0,skills:{}},
+  set:{master:.9,music:.7,sfx:.9,amb:.8,quality:'auto',shake:1,flash:true,big:false,camera:0,auto:true,autoUlt:true,autoNext:false,speed:1,dmg:true,saver:false},give:{asked:0,no:false}});
 const deep=(a,b)=>{ for(const k in b) if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object') deep(a[k],b[k]); else a[k]=b[k]; return a };
 const kept=load(KEY,{})||{}; export let P=deep(blank(),kept); if(kept.arts&&!kept.arts.own) P.arts.own=[1,0,0,1]; /* 전에 쓰던 첫 묶음은 그대로 둔다 */
 const subs=new Set(); export const onProfile=f=>{ subs.add(f); return ()=>subs.delete(f) };
@@ -54,7 +54,8 @@ export const artCap=()=>Math.min(G.ART_MAX,3+P.vil.lv.dojo*2);
 export const knows=id=>(P.arts.lv[id]||0)>0;
 /** 묶음 i 에 무예 하나를 알맞게 끼운다: 빈 칸이 있으면 빈 칸에, 없으면 가장 덜 맞는 무예의 자리에. 나머지 칸은 자리를 지킨다 */
 function slip(i,id){ const k=SETS[i].pick, s=P.arts.sets[i], r=x=>{ const n=k.indexOf(x); return n<0?99:n }; if(!k||P.arts.own?.[i]||s.includes(id)) return; let j=s.indexOf(null); if(j<0){ j=s.reduce((a,x,n)=>r(x)>r(s[a])?n:a,0); if(r(s[j])<=r(id)) return } s[j]=id }
-export function learnArt(id){ if(knows(id)) return false; P.arts.lv[id]=1; for(let i=0;i<3;i++) slip(i,id); touch('art'); return true }
+/* 첫 묶음에는 새로 배운 것이 늘 바로 들어간다: 같은 갈래의 무예와 자리를 바꾸고 단계를 이어받는다(growth.js seatOf). 손으로 고친 묶음은 건드리지 않는다 */
+export function learnArt(id){ if(knows(id)) return false; P.arts.lv[id]=1; const s=P.arts.sets[0]; if(!P.arts.own?.[0]&&!s.includes(id)){ const j=G.seatOf(s,id); if(j>=0){ P.arts.lv[id]=Math.max(1,P.arts.lv[s[j]]||1); s[j]=id } } for(let i=1;i<3;i++) slip(i,id); touch('art'); return true }
 /** 비어 있던 묶음(전에 저장된 것)을 채운다 */
 export function fillSets(){ const a=P.arts; for(let i=0;i<3;i++) if(!a.sets[i].some(Boolean)){ a.own[i]=0; for(const id of SETS[i].pick) if(knows(id)&&a.sets[i].includes(null)) slip(i,id) } }
 export function upArt(id,big){ const l=P.arts.lv[id]; if(!l||l>=artCap()||!pay(G.artCost(l,big))) return false; P.arts.lv[id]++; touch('art'); return true }

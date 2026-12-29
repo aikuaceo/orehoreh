@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import * as TOON from '../../core/toon.js';
 import {fromB64,unz} from '../../../shared/bin.js';
+import {frame,under} from './core.js';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, sm=x=>{ x=clamp(x); return x*x*(3-2*x) }, lerp=(a,b,t)=>a+(b-a)*t, TAU=Math.PI*2, UP=V(0,1,0);
 const DS=.1, CAP=1400, HK=1.42, KS=1.25, LS=.86;   // 길 점 간격 · 머리 과장 · 몸 굵기 배 · 길이 배(전투 거리에서 머리가 읽히게)                                                  // 길의 점 간격(m)과 가장 긴 길(점 수)
@@ -35,7 +36,7 @@ const FP=/*glsl*/`
   float dh(float n){ return fract(sin(n*91.345+7.17)*47453.545); } float dh2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
   float vn(float x,float s){ float i=floor(x),f=x-i; f=f*f*(3.-2.*f); return mix(dh(i+s),dh(i+1.+s),f)*2.-1.; }
   // 몸 위를 기는 번개 한 줄: x 몸길이(m), y 둘레(-1~1), n 줄 번호
-  float crawl(float x,float y,float n){ float tk=floor(uTime*11.+n*.37),s=tk*7.3+n*31.; float c=dh(s)*14.-7.; float w=1.1+1.8*dh(s+1.); float g=smoothstep(w,w*.55,abs(x-c))*step(.30,dh(s+2.)); if(g<=0.) return 0.; float p=vn(x*.9,s)*.62+vn(x*2.9,s+3.)*.26+vn(x*8.,s+9.)*.11+(dh(s+4.)-.5)*.7; float d=abs(y-p); float e=max(fwidth(y)*.9,.012); return g*(smoothstep(e*2.1,e*.5,d)*1.6+exp(-d*11.)*.42); }
+  float crawl(float x,float y,float n){ float tk=floor(uTime*5.+n*.37),s=tk*7.3+n*31.; float c=dh(s)*14.-7.; float w=1.1+1.8*dh(s+1.); float g=smoothstep(w,w*.55,abs(x-c))*step(.30,dh(s+2.)); if(g<=0.) return 0.; float p=vn(x*.9,s)*.62+vn(x*2.9,s+3.)*.26+vn(x*8.,s+9.)*.11+(dh(s+4.)-.5)*.7; float d=abs(y-p); float e=max(fwidth(y)*.9,.012); return g*(smoothstep(e*2.1,e*.5,d)*1.6+exp(-d*11.)*.42); }
 `;
 const FR=/*glsl*/`
   { vec3 T=texture2D(map,vUv).rgb, n1=N, dx3=dFdx(vP), dy3=dFdy(vP); vec2 q=vSc.xy, qx=dFdx(q), qy=dFdy(q); float fw=max(length(qx),length(qy)), det=qx.x*qy.y-qy.x*qx.y, sg=det<0.?-1.:1.;
@@ -76,7 +77,7 @@ function makeArcs(own,low){ const N=low?5:10,S=13,B=2,M=5,PP=S+1+B*(M+1),nv=N*PP
   const zig=(n,amp)=>{ d.subVectors(b,a); const l=d.length()||1; d.divideScalar(l); n1.set(d.y,d.z,d.x).cross(d).normalize(); n2.crossVectors(d,n1); const c1=[0,R()-.5,R()-.5,R()-.5,0],c2=[0,R()-.5,R()-.5,R()-.5,0]; for(let k=0;k<=n;k++){ const u=k/n,q=k===0||k===n?0:l*amp,x=u*4,i=Math.min(3,x|0),f=x-i; pts[k].lerpVectors(a,b,u).addScaledVector(n1,((c1[i]+(c1[i+1]-c1[i])*f)*2.2+(R()-.5)*.75)*q).addScaledVector(n2,((c2[i]+(c2[i+1]-c2[i])*f)*2.2+(R()-.5)*.75)*q) } };
   return {mesh,reset(){ next.fill(0); aU.fill(0); for(let i=0;i<nv;i++) aU[i*3]=i&1?1:-1; A[2].needsUpdate=true; mesh.visible=false },
     // P 몸 마디(세계), G 무리의 자리, k 세기 0~1, K 몸 굵기, gy 땅 높이
-    update(dt,P,G,W,k,K,gy){ on=0; for(let i=0;i<N;i++){ next[i]-=dt; const o=i*PP*2; if(next[i]>0){ on+=aU[o*3+2]>0; continue } next[i]=.045+.05*R(); const n0=P.length-3; let s=1+Math.floor(R()*n0), ok=R()<k*1.15&&W(s)>.5, len=0; if(ok){ a.copy(P[s]).sub(G); const h=P[s].y-gy(P[s].x,P[s].z); if(h>.5&&h<5.5&&R()<.5){ b.set(P[s].x+(R()-.5)*h*1.1,0,P[s].z+(R()-.5)*h*1.1); b.y=gy(b.x,b.z)+.03; b.sub(G) } else { const s2=clamp(s+(R()<.5?-1:1)*(3+Math.floor(R()*3)),1,n0); if(W(s2)<.5) ok=false; b.copy(P[s2]).sub(G); c.set(R()-.5,R()-.2,R()-.5).normalize().multiplyScalar(.38*K); a.add(c); b.add(c) } len=a.distanceTo(b); if(len<.4) ok=false }
+    update(dt,P,G,W,k,K,gy){ on=0; for(let i=0;i<N;i++){ next[i]-=dt; const o=i*PP*2; if(next[i]>0){ on+=aU[o*3+2]>0; continue } next[i]=.13+.11*R(); /* 번쩍임 안전: 한 줄기가 한 자리에 머무는 때를 늘려 초당 바뀌는 횟수를 셋에 하나로 */ const n0=P.length-3; let s=1+Math.floor(R()*n0), ok=R()<k*1.15&&W(s)>.5, len=0; if(ok){ a.copy(P[s]).sub(G); const h=P[s].y-gy(P[s].x,P[s].z); if(h>.5&&h<5.5&&R()<.5){ b.set(P[s].x+(R()-.5)*h*1.1,0,P[s].z+(R()-.5)*h*1.1); b.y=gy(b.x,b.z)+.03; b.sub(G) } else { const s2=clamp(s+(R()<.5?-1:1)*(3+Math.floor(R()*3)),1,n0); if(W(s2)<.5) ok=false; b.copy(P[s2]).sub(G); c.set(R()-.5,R()-.2,R()-.5).normalize().multiplyScalar(.38*K); a.add(c); b.add(c) } len=a.distanceTo(b); if(len<.4) ok=false }
         if(!ok){ for(let j=o;j<o+PP*2;j++) aU[j*3+1]=aU[j*3+2]=0; continue } on++; const w=(.065+.06*R())*Math.min(1.5,.6+len*.18)*K, al=.75+.25*R(), A0=a.clone(),B0=b.clone(); zig(S,.105); line(o,S,w,al); const q=[3+Math.floor(R()*3),7+Math.floor(R()*3)].map(i=>pts[i].clone()); for(let e=0;e<B;e++){ a.copy(q[e]); b.copy(B0).sub(A0).multiplyScalar(.30+.2*R()).add(a); b.x+=(R()-.5)*len*.5; b.y+=(R()-.6)*len*.25; b.z+=(R()-.5)*len*.5; zig(M,.13); line(o+(S+1)*2+e*(M+1)*2,M,w*.55,al*.9) } }
       mesh.visible=on>0; for(const q of A) q.needsUpdate=true }} }
 
@@ -136,7 +137,7 @@ const METHODS={
     const hs=D.s-1.05*K, wv=D.wave, org=D.origin?this._org(a4).sub(D.o0):a4.set(0,0,0), P=D.P,U=D.U,F=D.F; const sp=dt>1e-6?clamp((D.s-D.ps)/dt,0,60):D.sp; D.ps=D.s; D.sp=lerp(D.sp,sp,dt>0?1-Math.exp(-dt*14):0); const act=D.act; let ak=0; if(act){ act.t+=dt; ak=act.t/act.dur; if(ak>=1){ D.act=null; ak=0 } }
     const roar=act&&act.k==='roar'?Math.sin(Math.min(1,ak*3.4)*Math.PI/2)*sm((1-ak)*4):0; D.roarK=roar;
     const s0=D.emerge>-1e8?D.emerge-.45:-1e9, s1=D.exit<1e8?D.exit+.35:1e9; for(let i=-1;i<=NB;i++){ const s=clamp(hs-i*DJ*K*st,s0,s1), k=i+1; D.rail.at(s,P[k],U[k]); P[k].add(org); a0.copy(P[k]); D.rail.at(s+.35,a1); D.rail.at(s-.35,a2); a1.sub(a2).normalize(); a3.crossVectors(U[k],a1).normalize(); U[k].crossVectors(a1,a3).normalize();
-      const x=(hs-s)/K, en=sm((x+.2)/2.4)*(1-.35*sm((x-10)/3)), ph=TAU*(x/wv[2])-T*3.1; P[k].addScaledVector(a3,wv[0]*K*en*Math.sin(ph)).addScaledVector(U[k],wv[1]*K*en*Math.sin(ph*.83+1.3)); const nk=x<2.9?Math.sin(clamp(x/2.9)*Math.PI)**2:0; P[k].addScaledVector(U[k],-nk*K*(.30+.10*Math.sin(T*1.7))*D.neck+roar*K*.55*sm((1.6-x)/1.6)) }
+      const x=(hs-s)/K, en=sm((x+.2)/2.4)*(1-.35*sm((x-10)/3)), ph=TAU*(x/wv[2])-T*3.1; P[k].addScaledVector(a3,wv[0]*K*en*Math.sin(ph)).addScaledVector(U[k],wv[1]*K*en*Math.sin(ph*.83+1.3)); const nk=x<2.9?Math.sin(clamp(x/2.9)*Math.PI)**2:0; P[k].addScaledVector(U[k],-nk*K*(.30+.10*Math.sin(T*1.7))*D.neck+roar*K*.55*sm((1.6-x)/1.6)); if(!this.o?.free){ frame(P[k],2.7,.98); if(x<3.4) under(P[k],1.05*K*(1-.6*sm(x/3.4))) } }
     const G=g.position; if(!D.fixG) G.copy(P[Math.min(NB,1+D.focus)]); const zero=D.zero;
     for(let i=0;i<NB;i++){ const k=i+1,b=B[i]; a1.subVectors(P[k-1],P[k+1]); if(a1.lengthSq()<1e-5){ D.rail.at(hs-i*DJ*K*st+.3,a1); D.rail.at(hs-i*DJ*K*st-.3,a2); a1.sub(a2) } a1.normalize(); a3.crossVectors(U[k],a1).normalize(); a2.crossVectors(a1,a3); M.makeBasis(a3,a2,a1); b.quaternion.setFromRotationMatrix(M); b.position.subVectors(P[k],G); const s=hs-i*DJ*K*st; let w=K; if(D.emerge>-1e8) w*=clamp((s-D.emerge+.4)/1.7,.0001,1); if(D.exit<1e8) w*=clamp((D.exit-s+.3)/1.6,.0001,1); b.scale.set(w,w,w*st); F[i].copy(b.quaternion) }
     // 머리: 길 앞을 보고, 울 때 쳐들고, 볼 곳이 있으면 그쪽으로

@@ -9,7 +9,7 @@ import {clamp, wrapAngle, damp, rng, fbm1, DEG} from './util.js';
 import {solveAim} from './ballistics.js';
 
 const _p = new THREE.Vector3(), PARTS = ['chest', 'head', 'belly', 'leg_l', 'leg_r', 'arm_l', 'arm_r'];
-export const HAND = {good: {err: .1, react: .35}, poor: {err: .45, react: 1.3, support: false}, first: {err: .4, react: 1.5, support: false, cue: .3, slow: 3}, idle: {idle: true}};
+export const HAND = {good: {err: .1, react: .35}, poor: {err: .45, react: 1.3, support: false, boom: false}, first: {err: .4, react: 1.5, support: false, cue: .3, slow: 3}, idle: {idle: true}};
 
 export class AutoPlayer {
   constructor(M) { this.M = M; this.on = false; this.t = 0; this.wait = .4; this.target = null; this.hold = 0; this.off = [0, 0]; this.skip = {}; this.o = {}; this.R = rng(M.seed * 31 + 5) }
@@ -42,6 +42,7 @@ export class AutoPlayer {
   thing() {
     const M = this.M;
     if (M.w.kind === 'glass' || M.fightT < (M.def.auto?.objAt ?? 6)) return null;
+    const C = this.o.boom === false ? null : M.chance; if (C && M.t - C.t > .8 && !C.d.dead && C.d.fuse == null && !((this.skip[C.d.id] || 0) > M.t)) { const o = M.thingOf(C.d); return {a: o, o} }     // 여럿이 모인 기름통이 먼저다
     for (const g of M.script.obj) {
       if (g.type !== 'destroy' || g.done || g.fail) continue;
       const L = g.o.ids ? g.o.ids.map(id => M.destr.find(d => d.id === id)) : M.destr.filter(d => !g.o.kind || d.kind === g.o.kind);

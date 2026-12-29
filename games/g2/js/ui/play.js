@@ -10,12 +10,13 @@ import {TIPS, END, pick} from '../data/story.js';
 import {quality, startScale, startHalf, keepScale} from './quality.js';
 import {watchGl} from './gl.js';
 
+let once=0;                                                                /* 조용히 다시 열어 본 횟수 */
 export default async function play(ctx, {id}){
   const {stage, canvas, audio, war}=ctx, set=profile.settings, mission=war.mission(id)||war.missions[0], battle=war.byId(mission.battle);
   const el=h('div.screen.play',{style:{background:'transparent'}}); let m=null, hud=null, ended=false, paused=false, tut=null, auto=!!window.__game?._auto, dead=false, endInfo=null;
   hud=createHUD({stage, settings:set, ball:profile.skills?.ballistics|0, onPause:()=>pause()}); el.append(hud.el);
   const cover=h('div.loading',photoEl('div.bg',mission,battle,{asp:390/844,km:60}),h('div.ld',h('span.typed',battle.date.label),h('h2',mission.name||battle.short),h('span.typed',battle.place),h('div.ldtip',h('span.leon',{style:{backgroundImage:'url(./shared/img/leon_face.jpg)'}}),h('span',pick(TIPS,profile.plays+mission.id.charCodeAt(mission.id.length-1)))),h('div.ldbar',h('i')))); el.append(cover);
-  const Q=ctx.Q.get('q')||quality(), vp=()=>({w:stage.w,h:stage.h,dpr:Math.min(devicePixelRatio||1,Q==='low'?1.25:2)});
+  const Q=ctx.Q.get('q')||quality(), vp=()=>({w:stage.w,h:stage.h,u:stage.u,dpr:Math.min(devicePixelRatio||1,Q==='low'?1.25:2)});
   // 임무를 켠 화면판(canvas)은 다시 쓰지 않는다: 떠날 때 새것으로 바꾸고 앞의 WebGL 을 놓아준다
   let started=false; const letGo=()=>{ if(!m?.manual&&m?.fightT>25&&m.gfx) keepScale(m.gfx.scale,m.gfx.half); try{ m?.destroy() }catch{} if(!m?.gone) try{ (m?.gfx?.renderer||m?.renderer)?.forceContextLoss?.() }catch{} };
   async function load(){
@@ -38,7 +39,7 @@ export default async function play(ctx, {id}){
   let blank=null; const offGl=watchGl(canvas,{ lost:()=>pause(), back:()=>{ if(blank){ blank.remove(); blank=null; pause() } }, async gone(){ if(dead) return; if(m?.result&&!ended){ m.finishNow?.(true); return }
     const p=ask({title:'화면이 돌아오지 않습니다',text:'전화기 메모리가 모자란 듯합니다. 임무를 처음부터 다시 열어 보세요.',ok:'다시 하기',no:'지도로'}); blank=ctx.over.lastElementChild; const yes=await p; if(dead) return; ctx.over.innerHTML=''; if(yes) ctx.go('mission',{id:mission.id},{replace:true}); else ctx.go('map',{focus:battle.id}) } });
   const vis=()=>{ if(document.hidden) pause() }; document.addEventListener('visibilitychange',vis); const offRes=stage.onResize(()=>m?.resize?.(vp()));
-  return { el, async enter(){ try{ await load() }catch(e){ if(dead) return; console.warn('임무 불러오기 실패',e); if(await ask({title:'작전 자료를 불러오지 못했습니다',text:'잠시 뒤 다시 해 보세요.',ok:'다시 하기',no:'지도로'})) ctx.go('mission',{id},{replace:true}); else ctx.go('map') } },
+  return { el, async enter(){ try{ await load(); once=0 }catch(e){ if(dead) return; console.warn('임무 불러오기 실패',e); if(!once++){ await sleep(900); if(!dead) ctx.go('mission',{id},{replace:true}); return } once=0; if(await ask({title:'작전 자료를 불러오지 못했습니다',text:'잠시 뒤 다시 해 보세요.',ok:'다시 하기',no:'지도로'})) ctx.go('mission',{id},{replace:true}); else ctx.go('map') } },
     update(dt){ if(!paused) hud.update(dt); tut?.update(dt) }, step(ms,hz){ m?.step?.(ms,hz); hud.update(ms/1000); tut?.update(ms/1000) }, autoplay(b){ auto=b; m?.autoplay?.(b) }, win(){ m?.win?m.win():finish({win:true,stars:3,saved:12,shots:9,hits:8,longest:312,time:74}) }, lose(){ m?.lose?m.lose():finish({win:false,stars:0,saved:0,shots:6,hits:2,longest:180,time:60}) },
     state(){ const s=m?.state; return {mission:mission.id, battle:battle.id, paused, ended, end:endInfo, phase:s?.phase, t:s?.t, ammo:s?.ammo, health:s?.health, targets:s?.targets?.length, objectives:s?.objectives?.map(o=>({id:o.id,n:o.n,of:o.of,done:o.done})) } }, stats:()=>m?.stats?.()||{}, back(){ pause(); return true },
     destroy(){ dead=true; offGl(); document.removeEventListener('visibilitychange',vis); offRes(); tut?.destroy?.(); hud.destroy(); letGo(); if(started){ const fresh=canvas.cloneNode(false); fresh.hidden=true; canvas.replaceWith(fresh); ctx.canvas=fresh } }, m:()=>m, hud };

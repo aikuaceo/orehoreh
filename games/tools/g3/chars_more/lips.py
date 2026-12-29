@@ -1,17 +1,31 @@
 """Living faces for the pictures of the story: small patches with closed eyes and with a speaking mouth that lie exactly over the portrait <name>.webp.
-    ./lips.sh dalgu seoyun ...          ->  g3/assets/chars/ally/art/<name>_l.webp (one strip: closed eyes | mouth a | mouth b) and art/toonchars/lips/<name>.json (places)
-    ./lips.sh --index                   ->  writes the places into g3/assets/chars/art/index.json as  live:{img, w, h, eye:[x,y,w,h,sx], a:[..], b:[..]}
+    ./lips.sh dalgu seoyun ...          ->  art/toonchars/lips/<name>_l.png (one strip: closed eyes | mouth a | mouth b) and <name>.json (places)
+    ./lips.sh --index                   ->  all strips into g3/assets/chars/ally/art/live.webp, the places into g3/assets/chars/art/index.json as  live:{img, w, h, W, H, eye:[x,y,w,h,sx,sy], a:[..], b:[..]}; LIPS_TO=folder: into that folder
 The portrait itself is not touched: the same person is built and lit again with tools/g3/chars/portrait.py, but only the head is painted and only the rows of the face are drawn, three times over."""
-import sys, os, json, inspect, time
+import sys, os, io, json, inspect, time
 GAMES = '/work/games'; sys.path[:0] = [GAMES + '/tools/g3/chars']
 OUT = os.environ.get('LIPS_OUT', GAMES + '/art/toonchars/lips'); os.makedirs(OUT, exist_ok=True)
 if '--index' in sys.argv:
-    p = GAMES + '/g3/assets/chars/art/index.json'; j = json.load(open(p)); n = 0
+    # all strips in one picture (one file for the game): ally/art/live.webp, the places into art/index.json, the hero's place into the OWN line of js/chars/actors_bust.js.  LIPS_TO=folder writes the three files there instead (for a test)
+    import re, numpy as np
+    from PIL import Image
+    TO = os.environ.get('LIPS_TO'); A3 = GAMES + '/g3/assets/chars/'; pj, pl, pb = [(TO + '/' + f if TO else A) for f, A in (('index.json', A3 + 'art/index.json'), ('live.webp', A3 + 'ally/art/live.webp'), ('actors_bust.js', GAMES + '/g3/js/chars/actors_bust.js'))]
+    j = json.load(open(A3 + 'art/index.json')); L = []; put = lambda f, b: (open(f + '.new', 'wb').write(b), os.replace(f + '.new', f)); src = pb if os.path.exists(pb) else GAMES + '/art/toonchars/stage/actors_bust.js'
     for f in sorted(os.listdir(OUT)):
-        if f.endswith('.json'):
-            q = json.load(open(f'{OUT}/{f}')); k = q.pop('key')
-            if k in j: j[k]['live'] = q; n += 1
-    open(p + '.new', 'w').write(json.dumps(j, ensure_ascii=False, separators=(',', ':'))); os.replace(p + '.new', p); print('live faces', n); raise SystemExit
+        if f.endswith('.json'): nm = f[:-5].replace('_l', ''); s = f'{OUT}/{nm}_l.png'; L.append([nm, json.load(open(f'{OUT}/{f}')), Image.open(s if os.path.exists(s) else f'{OUT}/{nm}_l.webp').convert('RGBA')])
+    L.sort(key=lambda x: (-x[2].height, x[0])); WA = max(x[2].width for x in L); WA = max(WA, 2 * sorted(x[2].width for x in L)[-2] + 4); x = y = row = 0; at = {}
+    for nm, q, im in L:
+        if x + im.width > WA: x = 0; y += row + 4; row = 0
+        at[nm] = (x, y); x += im.width + 4; row = max(row, im.height)
+    A = Image.new('RGBA', (WA, y + row)); [A.paste(im, at[nm]) for nm, q, im in L]; b = io.BytesIO(); A.save(b, 'WEBP', quality=89, alpha_quality=92, method=6); put(pl, b.getvalue()); n = 0; B = open(src).read()
+    for a in j.values(): a.pop('live', None)
+    for nm, q, im in L:
+        k = q.pop('key', nm); X, Y = at[nm]; q = {**q, 'img': '../ally/art/live.webp', 'w': WA, 'h': A.height}
+        for e in ('eye', 'a', 'b'): q[e] = [*q[e][:4], q[e][4] + X, Y]
+        if k in j: j[k]['live'] = q; n += 1
+        elif k == 'muin': B = re.sub(r"const OWN=.*;\n", lambda m: "const OWN=" + json.dumps({'../../ui/muin/calm.webp': q}, separators=(',', ':')) + ";\n", B, count=1); n += 1
+        else: print('nobody called', k)
+    put(pb, B.encode()); put(pj, json.dumps(j, ensure_ascii=False, separators=(',', ':')).encode()); print('live faces', n, [x[0] for x in L], 'sheet', A.size, len(b.getvalue()), 'bytes ->', pl); raise SystemExit
 import numpy as np
 from PIL import Image
 import portrait as PT, face, kit
@@ -64,7 +78,7 @@ for nm in names:
         d = np.abs(SHOT[i][..., :3] - A[..., :3]).max(-1) * (A[..., 3] > .5) * (SHOT[i][..., 3] > .5); m = maximum_filter(d > .012, 5); b = box(m); al = np.clip(gaussian_filter(m.astype(float), 1.4) * 1.6 - .2, 0, 1); im = np.dstack([SHOT[i][..., :3], al])[b[1]:b[3], b[0]:b[2]]; patches.append((k, b, im))
     sw = sum(p[2].shape[1] for p in patches) + 4 * len(patches); sh = max(p[2].shape[0] for p in patches); S = np.zeros((sh, sw, 4)); x = 0; q = dict(key=PT.keyof(nm), img=f'../ally/art/{nm}_l.webp', w=sw, h=sh, W=W, H=H)
     for k, b, im in patches: S[:im.shape[0], x:x + im.shape[1]] = im; q[k] = [int(b[0]), int(b[1]), int(im.shape[1]), int(im.shape[0]), x]; x += im.shape[1] + 4
-    f = f'{OUT}/{nm}_l.webp'; Image.fromarray(np.round(np.clip(S, 0, 1) * 255).astype(np.uint8), 'RGBA').save(f, 'WEBP', quality=88, alpha_quality=90, method=6); json.dump(q, open(f'{OUT}/{nm}.json', 'w')); print(nm, q, os.path.getsize(f), 'bytes', round(time.time() - t0, 1), 's', flush=True)
+    f = f'{OUT}/{nm}_l.png'; Image.fromarray(np.round(np.clip(S, 0, 1) * 255).astype(np.uint8), 'RGBA').save(f); json.dump(q, open(f'{OUT}/{nm}.json', 'w')); print(nm, q, os.path.getsize(f), 'bytes', round(time.time() - t0, 1), 's', flush=True)
     T = [A] + [None] * 3
     for i, (k, b, im) in enumerate(patches): c = old.copy(); a = im[..., 3:]; c[b[1]:b[3], b[0]:b[2], :3] = c[b[1]:b[3], b[0]:b[2], :3] * (1 - a) + im[..., :3] * a; T[i + 1] = c
     T[0] = old; sheet = np.concatenate([t[..., :3] * t[..., 3:] + (1 - t[..., 3:]) * np.array([.86, .82, .74]) for t in T], 1); Image.fromarray(np.round(np.clip(sheet, 0, 1) * 255).astype(np.uint8)).resize((sheet.shape[1] // 2, sheet.shape[0] // 2), Image.LANCZOS).save(f'{OUT}/{nm}.jpg', quality=88)

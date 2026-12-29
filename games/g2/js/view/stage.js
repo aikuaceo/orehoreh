@@ -1,7 +1,8 @@
+import { shadowTarget, PHONE } from '../core/gfx.js';
 // 손에 든 무기만 그리는 작은 무대: 카메라 공간 장면, 자체 해 그림자, 주변광. 세계를 그린 뒤 깊이만 지우고 덧그린다.
 export function createViewStage({ THREE, renderer, quality = 'high', fov = 52 } = {}) {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(fov, 390 / 844, .02, 8), S = quality === 'low' ? 1024 : 2048;
-  const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(S, S); sun.shadow.bias = -.0004; sun.shadow.normalBias = .0012; sun.shadow.radius = 1.6;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(fov, 390 / 844, .02, 8), S = quality === 'low' ? 1024 : PHONE ? 1536 : 2048;
+  const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(S, S); sun.shadow.map = shadowTarget(S); sun.shadow.bias = -.0004; sun.shadow.normalBias = .0012; sun.shadow.radius = 1.6;
   const sc = sun.shadow.camera; sc.left = -.62; sc.right = .62; sc.top = .62; sc.bottom = -.62; sc.near = .1; sc.far = 3.2;
   const hemi = new THREE.HemisphereLight(0xbfd0e0, 0x3a332a, .6), fill = new THREE.PointLight(0xffffff, 0, 3, 1.5); fill.position.set(-.2, .2, .1);
   // 윤곽 빛: 앞쪽 위 하늘에서 총과 손의 위 모서리를 스친다(카메라에 붙어 있어 밤에도 윤곽이 남는다)

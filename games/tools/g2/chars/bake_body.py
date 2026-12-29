@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
-import people, dress, bake, mh, strokes, collars
+import people, dress, bake, mh, strokes, collars, civil
 from raster import normals
 from raster import tri_of
 from rig import *
@@ -22,8 +22,8 @@ LOOKS = {
  'm43': dict(cuff=0.18, collar='wide', legs={}, outfit='m43', who=MEN, tint={}, under=(.34, .35, .24), belt=.9, crisp=1.),
  'summer': dict(cuff=0.20, collar='open', legs=dict(taper=.05), outfit='summer', who=('kr',), tint={}, under=(.70, .68, .60), belt=.9, crisp=1.),
  'student': dict(cuff=0.12, legs=dict(taper=.04), outfit='student', who=('kr',), tint={}, under=(.80, .80, .78), belt=.8, crisp=.8),
- 'hanbok': dict(outfit='hanbok', who=('kr', 'em', 'child'), tint={}, under=(.78, .76, .70), belt=0., crisp=.6, side=0., hull=dict(jacket=(1.25, .95, .9)), flow=1.05, iron=dict(jacket=(.32, .10), trousers=(.28, .10))),
- 'chima': dict(outfit='chima', who=('woman', 'ew'), tint={}, under=(.80, .79, .75), belt=0., crisp=.6, side=0., hull=dict(skirt=(1.17, .74, 1.)), loose=.010),
+ 'hanbok': dict(rib=1, inset=.022, outfit='hanbok', who=('kr', 'em', 'child'), tint={}, under=(.78, .76, .70), belt=0., crisp=.6, side=0., hull=dict(jacket=(1.25, .95, .9)), flow=1.05, iron=dict(jacket=(.32, .10), trousers=(.28, .10))),
+ 'chima': dict(rib=1, outfit='chima', who=('woman', 'ew', 'child'), tint={}, under=(.80, .79, .75), belt=0., crisp=.6, side=0., hull=dict(skirt=(1.17, .74, 1.)), loose=.010),
  'pva': dict(cuff=0.14, quilt=dict(jacket=((.068, .855, .170, .968), (.260, .855, .360, .968), (.232, .61, .256, .90))), new=dict(jacket=dict(amp=.55, strokes=.25, dark=.28, net=dict(fine=0.)), trousers=dict(amp=.55, strokes=.25, dark=.28, net=dict(fine=0.))), collar='pad', legs=dict(taper=.08), outfit='quilted', who=('kr',), tint={}, under=(.30, .31, .33), belt=.6, crisp=.7, flow=.7, iron=dict(jacket=(.95, .5), trousers=(.9, .5))),
  'parka': dict(cuff=0.14, legs={}, outfit='parka', hood=1, who=MEN, tint={}, under=(.33, .33, .23), belt=.9, crisp=1.),
 }
@@ -35,6 +35,7 @@ def bind(v, J, W, w):
     if w in MEN: return v
     g, m = people.get(PN(w)).rig, people.get('man_kr').rig; k = 1.68 / g.height; D = np.zeros((NBX, 3)); D[:len(g.P)] = g.P * k - m.P
     for n, i in HELP.items(): D[i] = D[IDX[n]]
+    D[SWAY] = D[IDX['pelvis']]
     return v * k - np.einsum('nk,nkj->nj', W / W.sum(1, keepdims=True), D[J])
 _h = {}; KEEP = os.environ.get('CHARS_CACHE')      # 손 그림을 적어 두는 파일(제 손으로 구운 것만 읽는다)
 def fingers(p, n, uv, tri, q, shape):
@@ -95,7 +96,7 @@ def throat(who):
     """목깃 안쪽에 보이는 앞가슴: 몸 겉면을 따라 휜 작은 판(7x5)"""
     p = people.get(PN(who)); K = p.rig.height / 1.68; body = np.unique(mh.faces('body')); P = p.v[body]; f = P[P[:, 2] > -.02 * K]; t = cKDTree(f[:, :2]); xs, ys = np.linspace(-.082, .082, 7) * K, np.array([1.462, 1.435, 1.405, 1.370, 1.330]) * K; V = []
     for j, y in enumerate(ys):
-        for x in xs * (.74 if j == 0 else .9 if j == 1 else 1): d, i = t.query((x, y), k=6); z = f[i, 2]; w = np.where(z > z.max() - .02, 1 / (d + .003), 0); V.append([x, y, (z * w).sum() / w.sum() - (.004 if j < 2 else .007) * K])
+        for x in xs * (.74 if j == 0 else .9 if j == 1 else 1): d, i = t.query((x, y), k=6); z = f[i, 2]; w = np.where(z > z.max() - .02, 1 / (d + .003), 0); V.append([x, y, (z * w).sum() / w.sum() - ((.004 if j < 2 else .007) + (.007, .007, .004, .001, 0)[j] * (who in ('woman', 'em', 'ew', 'child'))) * K])      # 여자·노인·아이: 머리 쪽 목이 앞에 오게 위 줄을 더 안으로
     V = np.array(V); T = np.array([[a, a + 7, a + 8] for j in range(4) for a in range(j * 7, j * 7 + 6)] + [[a, a + 8, a + 1] for j in range(4) for a in range(j * 7, j * 7 + 6)]); from raster import normals; n = normals(V, T)
     if n[:, 2].mean() < 0: T = T[:, ::-1]; n = -n
     d, i = cKDTree(P).query(V, k=4); W = p.W[body][i].mean(1); return V, T, n, W / W.sum(1, keepdims=True), np.stack([np.tile(np.linspace(.04, .96, 7), 5), np.repeat(np.linspace(.04, .96, 5), 7)], 1)
@@ -191,10 +192,11 @@ def cuffs(m, w, amt=.20):
         for sg, (e, u, end, c) in J.items(): t = (v - e) @ u; ax = e + u * t[:, None] + c; z = 1 - amt * strokes.ss(t, end - .080 * k, end - .022 * k) + amt * .30 * strokes.gs(t, end - .105 * k, .030 * k); i = (v[:, 0] * sg > 0) & (a > .5); o[i] = (ax + (v - ax) * z[:, None])[i]
         return o, renorm(v, o, n, tri)
     return f
-NBX = 63; HELP = dict(calf_l=59, calf_r=60, lowerarm_l=61, lowerarm_r=62)      # 무릎과 팔꿈치의 돕는 뼈(chars/rig.js helpers): 반만 돌아서, 굽힌 관절의 바깥쪽이 납작해지지 않고 둥글게 남는다
+NBX = 64; SWAY = 63; HELP = dict(calf_l=59, calf_r=60, lowerarm_l=61, lowerarm_r=62)      # 무릎과 팔꿈치의 돕는 뼈(chars/rig.js helpers): 반만 돌아서, 굽힌 관절의 바깥쪽이 납작해지지 않고 둥글게 남는다
 def bend(W, v, part, w):
-    """옷의 무게(n,58) -> (n,63): 무릎(바지)과 팔꿈치(윗옷) 둘레를 돕는 뼈에 나누어 맡긴다"""
+    """옷의 무게(n,58) -> (n,64): 무릎(바지)과 팔꿈치(윗옷) 둘레를 돕는 뼈에, 치마의 아래쪽은 골반에서 늘어져 흔들리는 뼈(63, rig.js hang)에 나누어 맡긴다"""
     o = np.zeros((len(W), NBX)); o[:, :W.shape[1]] = W; g = people.get(PN(w)).rig; k = g.height / 1.68; ss = strokes.ss
+    if part == 'skirt': f = .44 * ss(.80 * k - v[:, 1], 0, .52 * k); o *= (1 - f)[:, None]; o[:, SWAY] = f
     if part not in ('trousers', 'jacket'): return o
     for s in 'lr':
         up, lo, end, h = (('thigh_', 'calf_', 'foot_', .105) if part == 'trousers' else ('upperarm_', 'lowerarm_', 'hand_', .085)); A_, J, E = (g.P[IDX[x + s]] for x in (up, lo, end)); own = [i for i, n in enumerate(NAMES) if n in (up + s, up + 'twist_01_' + s, lo + s, lo + 'twist_01_' + s)]; m = W[:, own].sum(1) > .5
@@ -220,10 +222,10 @@ def shorts(l, low):
             if len(lp) > 2 and np.linalg.norm(np.diff(v[lp + [a0]], axis=0), axis=1).sum() < .30: F_ += [(lp[0], lp[i + 1], lp[i]) for i in range(1, len(lp) - 1)]
         tv = np.concatenate([tv, np.array(F_, tv.dtype).reshape(-1, 3)]); u_, i_ = np.unique(tv, return_inverse=True); _sh[l, low] = (u_, i_.reshape(-1, 3))
     return _sh[l, low]
-def closure(m, puff, w, vi, t, Z0, tro=None):
+def closure(m, puff, w, vi, t, Z0, tro=None, inset=.009):
     """몸의 살 vi 를 윗옷 자락 안쪽까지 넓혀 자락과 다리 사이를 막는다: 자락보다 위의 점은 윗옷에 붙어 윗옷과 함께 움직이고, 아래의 점은 다리를 따라간다"""
     g = people.get(PN(w)); k = g.rig.height / 1.68; arm = [i for i, n in enumerate(NAMES) if n.startswith(('clavicle', 'upperarm', 'lowerarm', 'hand'))]; v = puff(m); W = m['W']; on = (W[:, arm].sum(1) < .15) & (v[:, 1] < 1.10 * k); v, W = v[on], W[on]; z0 = -.010 * k; th = np.arctan2(v[:, 0], v[:, 2] - z0); ra = np.hypot(v[:, 0], v[:, 2] - z0); hem = np.percentile(v[:, 1], 3); f = .20 * k
-    tr = cKDTree(np.concatenate([np.stack([(th + d) * f, v[:, 1]], 1) for d in (-2 * np.pi, 0, 2 * np.pi)])); P = g.v[vi]; nn = people.smooth_normals(g.v, mh.faces('body'))[vi]; a = np.arctan2(P[:, 0], P[:, 2] - z0); y = np.maximum(P[:, 1], hem + .014 * k); d, i = tr.query(np.stack([a * f, y], 1), k=4); i = i % len(v); q = 1 / (d + .004) ** 2; q /= q.sum(1, keepdims=True); r = (ra[i] * q).sum(1) - .009 * k; J = np.stack([np.sin(a) * r, y, z0 + np.cos(a) * r], 1); s = strokes.ss(P[:, 1], hem - .040 * k, hem + .004 * k)[:, None]
+    tr = cKDTree(np.concatenate([np.stack([(th + d) * f, v[:, 1]], 1) for d in (-2 * np.pi, 0, 2 * np.pi)])); P = g.v[vi]; nn = people.smooth_normals(g.v, mh.faces('body'))[vi]; a = np.arctan2(P[:, 0], P[:, 2] - z0); y = np.maximum(P[:, 1], hem + .014 * k); d, i = tr.query(np.stack([a * f, y], 1), k=4); i = i % len(v); q = 1 / (d + .004) ** 2; q /= q.sum(1, keepdims=True); r = (ra[i] * q).sum(1) - inset * k; J = np.stack([np.sin(a) * r, y, z0 + np.cos(a) * r], 1); s = strokes.ss(P[:, 1], hem - .040 * k, hem + .004 * k)[:, None]
     P = P + nn * .004 * k
     if tro is not None:      # 바지가 덮는 곳에서는 바지 안쪽에 머문다(위쪽 가장자리 2 cm 에서만 바지 밖으로 이어진다)
         tv, tn = tro; d_, i_ = cKDTree(tv).query(P, k=6); q_ = 1 / (d_ + .003) ** 2; q_ /= q_.sum(1, keepdims=True); c_, n_ = np.einsum('nk,nkj->nj', q_, tv[i_]), unit(np.einsum('nk,nkj->nj', q_, tn[i_])); top = np.array([tv[(np.abs(tv[:, 0] - x) < .03) & ((tv[:, 2] - z0) * (z - z0) > -.0005), 1].max(initial=0.) for x, z in P[:, [0, 2]]]); in_ = (d_[:, 0] < .045) * strokes.ss(top - P[:, 1], .004 * k, .024 * k); P = P - n_ * (np.maximum(((P - c_) * n_).sum(1) + .007 * k, 0) * in_)[:, None]
@@ -232,12 +234,18 @@ def unlid(M, W0):
     """윗옷 자락 안쪽을 가로막던 어두운 뚜껑(누운 원판)을 뗀다. 이제 엉덩이 천(closure)이 막으므로 그 앞으로 비어져 나오지 않게. 자락 안쪽의 세로 띠는 남긴다"""
     m = M[W0]; v, t = m['v'], m['tri']; fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); ny = np.abs(fn[:, 1]) / np.maximum(np.linalg.norm(fn, axis=1), 1e-12); c = v[t].mean(1); g = people.get(PN(W0)).rig.height / 1.68; low = c[:, 1] < v[:, 1].min() + .16 * g; th = np.arctan2(v[:, 0], v[:, 2] + .01); hem = np.array([v[np.abs((th - a + np.pi) % (2 * np.pi) - np.pi) < .35, 1].min() for a in np.arctan2(c[:, 0], c[:, 2] + .01)]); u = m['uv'][t]; flat = (u.max(1) - u.min(1)).max(1) < .02; drop = low & (ny > .55) & flat & (c[:, 1] > hem + .018 * g)
     t = t[~drop]; ids = np.unique(t); new = np.full(len(v), -1); new[ids] = np.arange(len(ids)); return {w: {**{k: M[w][k][ids] for k in ('v', 'n', 'uv', 'W')}, 'tri': new[t]} for w in M}
-def tile(R, at, n):
-    """그림에서 비어 있는 n 화소 자리"""
+def tuck(M, W0, d=.026):
+    """윗옷 자락 안쪽의 세로 띠를 몸 쪽으로 기울인다: 자락 위에서 옷이 안으로 휘는 곳(저고리의 배)에서 띠가 겉으로 비어져 나오지 않게"""
+    m = M[W0]; u = m['uv'][m['tri']]; flat = (u.max(1) - u.min(1)).max(1) < .02; ids = np.setdiff1d(np.unique(m['tri'][flat]), np.unique(m['tri'][~flat])); o = {}
+    for w in M:
+        k = people.get(PN(w)).rig.height / 1.68; v = M[w]['v'].copy(); hem = v[:, 1].min(); q = ids[(v[ids, 1] < hem + .12 * k) & (v[ids, 1] > hem + .010 * k)]; r = v[q][:, [0, 2]] - [0, -.010 * k]; L_ = np.linalg.norm(r, axis=1); f = np.maximum(1 - d * k * strokes.ss(v[q, 1], hem + .008 * k, hem + .034 * k) / np.maximum(L_, 1e-6), .3); v[q, 0] = r[:, 0] * f; v[q, 2] = r[:, 1] * f - .010 * k; o[w] = {**M[w], 'v': v}
+    return o
+def tile(R, at, n, w=None):
+    """그림에서 비어 있는 높이 n, 너비 w(없으면 n) 화소 자리"""
     u = np.zeros((S + 1, S + 1)); f = u[1:, 1:]
-    for x, y, w, h in [*R.values(), *at.values()]: f[max(0, int(y) - 3):int(y + h) + 4, max(0, int(x) - 3):int(x + w) + 4] = 1
-    c = u.cumsum(0).cumsum(1); b = c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]; i = np.argwhere(b < .5)
-    return None if not len(i) else (int(i[-1][1]) + 2, int(i[-1][0]) + 2, n - 4, n - 4)
+    for x, y, a, h in [*R.values(), *at.values()]: f[max(0, int(y) - 3):int(y + h) + 4, max(0, int(x) - 3):int(x + a) + 4] = 1
+    c = u.cumsum(0).cumsum(1); w = w or n; b = c[n:, w:] - c[:-n, w:] - c[n:, :-w] + c[:-n, :-w]; i = np.argwhere(b < .5)
+    return None if not len(i) else (int(i[-1][1]) + 2, int(i[-1][0]) + 2, w - 4, n - 4)
 def band(h, w, CO, c0, seed):
     """접은 깃의 그림: 세로 = 깃을 따라, 가로 = 목 안쪽 -> 꺾임 -> 자락 끝 -> 밑면. 가장자리 박음질, 바랜 꺾임, 때 묻은 안쪽"""
     Lu, Lv = CO.size; u, v = np.meshgrid((np.arange(h) + .5) / h, (np.arange(w) + .5) / w, indexing='ij'); X, Y = u * Lu, v * Lv; vs = CO.vs * Lv; P = np.stack([X, Y, 0 * X], -1).reshape(-1, 3); n = lambda f, sd: strokes.vn(P * f, seed + sd).reshape(h, w); s = strokes.ss; T, O_, E = vs[2], vs[3], vs[6]; ins = 1 - s(Y, T - .006, T + .001); end = np.minimum(X, Lu - X); edge = np.minimum(E - Y, np.where(Y > T, end, 9)); st = np.exp(-((edge - .0062) / .0011) ** 2) * (Y > T); dash = .55 + .45 * np.sign(np.sin(np.where(np.abs(E - Y) < end, X, Y) * 2 * np.pi / .0052)); under = s(Y, E - .0005, E + .0015)
@@ -268,7 +276,7 @@ def build(name):
     L = LOOKS[name]; o = dress.load(L['outfit'], PN(L['who'][0])); h = handset(); H = h['H']; R, src = {}, {}
     PT = {'skirt': 'trousers'}; b0, cr = L.get('belt', 0), L.get('crisp', 0)      # 치마는 바지 자리에 놓는다
     for p in o.parts: uv = np.concatenate([o.mesh(l, p)['uv'] for l in LV]); src[p] = np.r_[np.maximum(uv.min(0) - .005, 0), np.minimum(uv.max(0) + .005, 1)]
-    W0 = L['who'][0]; OF = {w: o if w == W0 else dress.load(L['outfit'], PN(w)) for w in L['who']}; CO = collars.Collar(o, OF, L['who'], L['collar']) if L.get('collar') else collars.Hood(o, OF, L['who']) if L.get('hood') else None; CG = {l: CO.lay(l) for l in ('near', 'mid')} if CO else {}; JC = TC = None
+    W0 = L['who'][0]; OF = {w: o if w == W0 else dress.load(L['outfit'], PN(w)) for w in L['who']}; CO = collars.Collar(o, OF, L['who'], L['collar']) if L.get('collar') else collars.Hood(o, OF, L['who']) if L.get('hood') else None; CG = {l: CO.lay(l) for l in ('near', 'mid')} if CO else {}; JC = JR = TC = None
     im = lambda f, m: np.asarray(Image.open(f).convert(m), np.float32); TS = {p: Image.open(o.tex[p]['c']).size for p in o.parts}; sz = {PT.get(p, p): ((src[p][2] - src[p][0]) * TS[p][0], (src[p][3] - src[p][1]) * TS[p][1]) for p in o.parts}      # 그림은 쓸 때 한 부품씩만 읽는다(메모리)
     s = min((S - 4) / (sz['jacket'][1] + sz['trousers'][1]), .66); R['jacket'] = (0, 0, sz['jacket'][0] * s, sz['jacket'][1] * s); R['trousers'] = (0, R['jacket'][3] + 4, sz['trousers'][0] * s, sz['trousers'][1] * s); x = max(R['jacket'][2], R['trousers'][2]) + 6; w = S - x - 1; k = min(w / sz['boots'][0], 480 / sz['boots'][1]); R['boots'] = (x, 0, sz['boots'][0] * k, sz['boots'][1] * k); y = R['boots'][3] + 6; R['throat'] = (x, y, w, 64); y += 70; hx, hy = x, y
     if L.get('hood'): b = src['jacket']; m = o.mesh('near', 'jacket'); u = m['uv'][CO.drop['near']]; u = u[u[:, 1] > .54]; f_ = lambda x, y: (R['jacket'][0] + (x - b[0]) / (b[2] - b[0]) * R['jacket'][2], R['jacket'][1] + (b[3] - y) / (b[3] - b[1]) * R['jacket'][3]); (xa_, ya_), (xb_, yb_) = f_(u[:, 0].min(), u[:, 1].max()), f_(u[:, 0].max(), u[:, 1].min()); R['collar'] = (xa_ + 1, ya_ + 1, xb_ - xa_ - 2, yb_ - ya_ - 2)      # 옛 모자 조각이 있던 자리
@@ -283,7 +291,7 @@ def build(name):
             gx, gy, sh, dirt, k_, w = folds(o, p, q, L, CO); f4 = np.float32; n = n / f4(127.5) - 1; d = n[..., :2] / np.maximum(n[..., 2:], .25); del n
             if L.get('quilt') and p != 'boots': d, c, ao = unquilt(d, c, ao, w, k_, L['quilt'].get(p, ()))
             if p not in ('skirt', 'boots'): d, c, ao = iron(d, c, ao, w, k_, *L.get('iron', {}).get(p, (.12, .10)), .0038)
-            d[..., 0] -= gx; d[..., 1] += gy; n = np.concatenate([d, np.ones_like(d[..., :1])], -1); n /= np.sqrt((n * n).sum(-1, keepdims=True)); n = (n * f4(.5) + f4(.5)) * 255; del gx, gy, d; ao = ao * sh.astype(f4); JC = np.median(c[(w > 0) & (ao > 60)], 0) if p == 'jacket' else JC; TC = np.median(c[(w > 0) & (ao > 60)], 0) if p == 'trousers' else TC; c = np.clip(c * dirt, 0, 255)
+            d[..., 0] -= gx; d[..., 1] += gy; n = np.concatenate([d, np.ones_like(d[..., :1])], -1); n /= np.sqrt((n * n).sum(-1, keepdims=True)); n = (n * f4(.5) + f4(.5)) * 255; del gx, gy, d; ao = ao * sh.astype(f4); JR = np.median(c[(w > 0) & (ao > 60)], 0) * np.array(L['tint'].get('jacket', (1, 1, 1))) if p == 'jacket' else JR; JC = np.median(c[(w > 0) & (ao > 60)], 0) if p == 'jacket' else JC; TC = np.median(c[(w > 0) & (ao > 60)], 0) if p == 'trousers' else TC; c = np.clip(c * dirt, 0, 255)
         b = (u0 * q, (1 - v1) * q, u1 * q, (1 - v0) * q); c, n, ao = rs(c, 'RGB', b, w_, h_), rs(n, 'RGB', b, w_, h_), rs(ao, 'L', b, w_, h_)
         if cr and p != 'boots': c = crisp(c, n, ao > 0, cr * .40)
         c = c * np.array(L['tint'].get(p, (1, 1, 1))); put(C, c * (1 - .20 * (1 - ao[..., None] / 255.)), x, y); put(N, n, x, y); put(O, np.stack([ao, np.full_like(ao, 255 * o.info['rough'][p]) * (1 - .12 * (p == 'boots') * (ao / 255.)), np.full_like(ao, ID[PT.get(p, p)])], -1), x, y)
@@ -293,6 +301,8 @@ def build(name):
         x, y, w_, h_ = int(hx + a), int(hy + b), max(4, int(w_)), max(4, int(h_)); u = box[i]; q = (u[0] * HR, (1 - u[3]) * HR, u[2] * HR, (1 - u[1]) * HR); put(C, rs(h['img'], 'RGB', q, w_, h_), x, y); put(N, rs(h['nor'], 'RGB', q, w_, h_), x, y); put(O, np.stack([rs(h['ao'], 'L', q, w_, h_), np.full((h_, w_), 150.), np.zeros((h_, w_))], -1), x, y); at[i] = (x, y, w_, h_)
     HX1 = R['collar'][0] - 3 if CO and not L.get('hood') else S      # 손의 자리(그늘 그림이 없는 낮은 화질에서는 이 네모로 살을 가린다)
     R['shorts'] = None if TC is None else next((z for z in (tile({**{k_: v_ for k_, v_ in R.items() if v_}, 'hand': (hx, hy, HX1 - hx, S - hy)}, {}, n) for n in (84, 68, 52, 40, 28)) if z), None)
+    if L.get('rib'):      # 고름 한 폭의 그림 자리(세로로 긴 네모)
+        z_ = next((z for z in (tile({k_: v_ for k_, v_ in R.items() if v_}, at, n, n // 3 + 4) for n in (170, 150, 130, 110, 90, 72, 60)) if z), None); assert z_, '고름 그림 자리가 없음'; x, y, w_, h_ = z_; R['ribbon'] = (x, y, w_, h_); c, n_, ao_ = civil.ribbon_pic(h_, w_, JR * L.get('ribtint', 1.02)); put(C, c, x, y); put(N, n_, x, y); put(O, np.stack([ao_, np.full((h_, w_), 235.), np.full((h_, w_), 255.)], -1), x, y)
     if R['shorts']:
         x, y, w_, h_ = R['shorts']; X_, Y_ = np.meshgrid(np.linspace(0, 1, w_), np.linspace(0, 1, h_)); q = np.stack([X_ * 9 + Y_ * 3, Y_ * 4, 0 * X_], -1).reshape(-1, 3); f_ = strokes.rg(strokes.vn(q, 77), 1.6).reshape(h_, w_); gy_, gx_ = np.gradient(f_); n_ = np.stack([-gx_ * 3.2, gy_ * 3.2, np.ones_like(f_)], -1); n_ /= np.linalg.norm(n_, axis=-1, keepdims=True); put(C, TC * np.array(L['tint'].get('trousers', (1, 1, 1))) * (.80 + .16 * f_)[..., None], x, y); put(N, (n_ * .5 + .5) * 255, x, y); put(O, np.stack([(52 + 96 * Y_ ** .8 + 30 * f_), np.full_like(f_, 255 * o.info['rough']['trousers']), np.full_like(f_, 170.)], -1), x, y)
     else: R.pop('shorts')
@@ -323,15 +333,20 @@ def build(name):
                 dr = CO.drop[l]; keep = np.where(~dr)[0]; new = np.full(len(dr), -1); new[keep] = np.arange(len(keep)); t = M[W0]['tri']; t = new[t[~dr[t].any(1)]]; M = {w: {**{k_: M[w][k_][keep] for k_ in ('v', 'n', 'uv', 'W')}, 'tri': t} for w in M}
                 ps, ns, u, wt, t = CG[l]; x, y, w_, h_ = R['collar']; u = u if L.get('hood') else u[:, ::-1]; add(ps, ns, np.stack([(x + 1 + u[:, 0] * (w_ - 2)) / S, (y + 1 + u[:, 1] * (h_ - 2)) / S], 1), wt, t)
             if p == 'jacket' and l != 'far' and TC is not None: M = unlid(M, W0)
-            m = M[W0]; pf = {w: puff(M[w], w, p) for w in M}; add({w: pf[w][0] for w in M}, {w: pf[w][1] for w in M}, tuv(m['uv'], R[PT.get(p, p)], src[p]), bend(m['W'], pf[W0][0], p, W0) if l != 'far' else m['W'], m['tri'])
+            if p == 'jacket' and l != 'far' and 'inset' in L: M = tuck(M, W0)
+            RB = None
+            if p == 'jacket' and L.get('rib'): keep, old = civil.cut(M[W0]); RB = {w: M[w]['v'][old] for w in M}, M[W0]['W'][old]; ids = np.unique(keep); new = np.full(len(M[W0]['v']), -1); new[ids] = np.arange(len(ids)); M = {w: {**{k_: M[w][k_][ids] for k_ in ('v', 'n', 'uv', 'W')}, 'tri': new[keep]} for w in M}
+            m = M[W0]; pf = {w: puff(M[w], w, p) for w in M}; add({w: pf[w][0] for w in M}, {w: pf[w][1] for w in M}, tuv(m['uv'], R[PT.get(p, p)], src[p]), bend(m['W'], pf[W0][0], p, W0) if l != 'far' or p == 'skirt' else m['W'], m['tri'])
+            if RB:
+                q2 = 'skirt' if 'skirt' in o.parts else 'trousers'; G_ = {w: civil.goreum([dict(v=pf[w][0], tri=m['tri']), (lambda n_, x_: dict(v=x_[0], tri=n_['tri']))(OF[w].mesh(l, q2), puff(OF[w].mesh(l, q2), w, q2))], RB[0][w], people.get(PN(w)).rig.height / 1.68, l) for w in M}; g_ = G_[W0]; x, y, w_, h_ = R['ribbon']
+                add({w: G_[w][0] for w in M}, {w: G_[w][1] for w in M}, np.stack([(x + g_[2][:, 0] * w_) / S, (y + 1 + g_[2][:, 1] * (h_ - 2)) / S], 1), civil.gweight(g_[0], RB[0][W0], RB[1]), g_[3])
         if l != 'far': t = TH[W0]; x, y, w_, h_ = R['throat']; add({w: TH[w][0] for w in TH}, {w: TH[w][2] for w in TH}, np.stack([(x + t[4][:, 0] * w_) / S, (y + t[4][:, 1] * h_) / S], 1), t[3], t[1])
         if R.get('shorts'):
             top = OF[W0].mesh('near', 'trousers')['v'][:, 1].max() / people.get(PN(W0)).rig.height * 1.68; vi, t = shorts(l, round(top - .13, 2)); x, y, w_, h_ = R['shorts']; Z0 = people.get('man_kr').v[vi]; a_ = np.abs(np.arctan2(Z0[:, 0], Z0[:, 2] + .01)) / np.pi; pos, nor, Ws = {}, {}, None
-            for w in L['who']: pos[w], nor[w], q = closure(OF[w].mesh('near', 'jacket'), lambda m, w=w: puff(m, w, 'jacket')[0], w, vi, t, Z0, puff(OF[w].mesh('near', 'trousers'), w, 'trousers')); Ws = q if w == W0 else Ws
+            for w in L['who']: pos[w], nor[w], q = closure(OF[w].mesh('near', 'jacket'), lambda m, w=w: puff(m, w, 'jacket')[0], w, vi, t, Z0, puff(OF[w].mesh('near', 'trousers'), w, 'trousers'), L.get('inset', .009)); Ws = q if w == W0 else Ws
             add(pos, nor, np.stack([(x + 2 + a_ * (w_ - 4)) / S, (y + 2 + np.clip((1.02 - Z0[:, 1]) / (1.15 - top), 0, 1) * (h_ - 4)) / S], 1), Ws, t)
-        if 'skirt' in o.parts:      # 치마 밑의 종아리: 살 색 한 점만 쓴다
-            q = {w: OF[w].skin(l, ('body', 'feet')) for w in L['who']}; m = q[W0]; t = m['tri'][(m['v'][m['tri']][:, :, 1] < .46).all(1)]; u, t = np.unique(t, return_inverse=True); x, y, w_, h_ = R['throat']
-            if len(u): add({w: q[w]['v'][u] for w in q}, {w: q[w]['n'][u] for w in q}, np.tile([(x + w_ * .5) / S, (y + h_ * .12) / S], (len(u), 1)), m['W'][u], t.reshape(-1, 3))
+        if 'skirt' in o.parts:      # 치마 밑의 종아리
+            q = {w: civil.shins(PN(w), l) for w in L['who']}; m = q[W0]; x, y, w_, h_ = R['ribbon']; add({w: q[w][0] for w in q}, {w: q[w][1] for w in q}, np.tile([(x + w_ * .3) / S, (y + h_ * .6) / S], (len(m[0]), 1)), m[2], m[3])      # 흰 속바지
         m = H[l]; li = h['lab'][h['use'][l]]; uv = np.zeros((len(m['v']), 2))
         for i in at: k = li == i; uv[k] = tuv(m['uv'][k], at[i], box[i])
         HW = {w: OF[w].skin(l, ('hands',)) for w in L['who']}; assert all(len(HW[w]['v']) == len(m['v']) for w in HW); WH = wristw(HW, W0, m['W']); add({w: HW[w]['v'] for w in HW}, {w: HW[w]['n'] for w in HW}, uv, WH, m['tri'])

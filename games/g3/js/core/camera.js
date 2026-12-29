@@ -1,8 +1,10 @@
 // 카메라: 주인공 뒤 위에서 앞을 본다. 움직이는 쪽을 조금 앞서 보고, 적이 많을수록 물러난다. 흔들림은 방향이 있는 용수철.
 // 방식 0 전장(기본) · 1 가까이 뒤따름 · 2 높은 곳에서 한눈에
 import * as THREE from 'three';
-export const CAM_MODES=[{name:'전장',back:9.2,up:4.62,look:3.2,ly:1.08,fov:39.5,yawK:.55},{name:'등 뒤',back:7.6,up:3.35,look:4.2,ly:1.55,fov:46,yawK:1.4},{name:'높은 곳',back:12.5,up:10.4,look:1.4,ly:.6,fov:42,yawK:.3}];
+export const CAM_MODES=[{name:'전장',back:9.0,up:4.55,look:3.2,ly:1.08,fov:39.2,yawK:.55},{name:'등 뒤',back:7.6,up:3.35,look:4.2,ly:1.55,fov:46,yawK:1.4},{name:'높은 곳',back:12.5,up:10.4,look:1.4,ly:.6,fov:42,yawK:.3}];
 const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)), wrap=a=>{ a%=Math.PI*2; return a>Math.PI?a-Math.PI*2:a<-Math.PI?a+Math.PI*2:a };
+/** 거의 네모인 화면(편 폴드 835x752, 태블릿 1024x768): 세로 화각만 같으면 양옆의 군중과 사신이 잘린다. 가로가 16:9 보다 좁은 만큼 화각을 넓혀 준다. cut 0 전장 ~ 1 장면(사신이 가로로 늘어서므로 더 넓게) */
+export function wideFov(F,aspect,cut=0){ if(!(aspect<1.72)||!(aspect>.2)) return F; const k=Math.pow(1.72/aspect,.72+.23*cut); return Math.min(74,Math.atan(Math.tan(F*Math.PI/360)*k)*360/Math.PI) }
 export function createRig(camera,{world,shakeAmount=1}={}){
   const R={mode:0,yaw:0,yawT:0,x:0,y:0,z:0,lx:0,lz:0,wide:0,zoom:1,shake:shakeAmount,cuts:[],bars:0,manual:0}; const S={x:0,y:0,z:0,vx:0,vy:0,vz:0,r:0,vr:0,tr:0}; const P=new THREE.Vector3(),L=new THREE.Vector3(),cP=new THREE.Vector3(),cL=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion(),m=new THREE.Matrix4(),UP=new THREE.Vector3(0,1,0); let back=9.4,up=4.7,look=3.2,ly=1.08,fov=42,cutK=0,gy=0,T=0,cur=null,pull=1;
   R.setMode=i=>{ R.mode=((i%3)+3)%3 }; R.next=()=>{ R.setMode(R.mode+1); return R.mode };
@@ -22,7 +24,7 @@ export function createRig(camera,{world,shakeAmount=1}={}){
     // 흔들림
     const st=Math.min(dt,.033); S.vx+=(-S.x*260-S.vx*17)*st; S.vy+=(-S.y*260-S.vy*17)*st; S.vz+=(-S.z*260-S.vz*17)*st; S.vr+=(-S.r*300-S.vr*18)*st; S.x+=S.vx*st; S.y+=S.vy*st; S.z+=S.vz*st; S.r+=S.vr*st; S.tr=Math.max(0,S.tr-dt*2.1);
     m.lookAt(P,L,UP); q.setFromRotationMatrix(m); let F=fov; const c0=R.cuts[0]; cur=c0||null; if(c0){ c0.t+=dt; const u=Math.min(1,c0.t/c0.dur), k_=Math.min(1,c0.t/c0.in)*Math.min(1,Math.max(0,(c0.dur-c0.t)/c0.out)); cutK=k_*k_*(3-2*k_); const v=c0.at(u,c0.t); cP.set(...v.pos); cL.set(...v.look); if(!v.free){ const b=world.bounds; cP.x=Math.max(b.x0-1,Math.min(b.x1+1,cP.x)); cP.z=Math.max(b.z0-1,Math.min(b.z1+3,cP.z)); const gg=world.heightAt(cP.x,cP.z)+.5; if(cP.y<gg) cP.y=gg } m.lookAt(cP,cL,UP); q2.setFromRotationMatrix(m); P.lerp(cP,cutK); q.slerp(q2,cutK); F+=((v.fov||40)-F)*cutK; if(c0.t>=c0.dur){ R.cuts.shift(); cutK=0; c0.done?.() } } else cutK=0; R.bars=c0?.bars?cutK:0; R.cutK=cutK; R.hush=!!(c0?.hush&&cutK>.2); /* hush: 이 장면 동안 화면의 글과 단추를 감춘다 */ R.see=c0?.see&&cutK>.35?{x:cL.x,y:cL.y,z:cL.z,r:c0.see}:null; /* see: 이 장면이 보는 것(우두머리)과 카메라 사이의 기둥·담을 비치게 한다 */
-    camera.position.copy(P); camera.quaternion.copy(q); const tr=S.tr*S.tr*.05*R.shake; camera.position.x+=S.x*.32+Math.sin(T*61)*tr; camera.position.y+=S.y*.3+Math.sin(T*73+1)*tr; camera.position.z+=S.z*.32; camera.rotateZ(S.r*.5+Math.sin(T*47)*tr*.25); if(Math.abs(camera.fov-F)>.01){ camera.fov=F; camera.updateProjectionMatrix() } camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert() };
+    camera.position.copy(P); camera.quaternion.copy(q); const tr=S.tr*S.tr*.034*R.shake; /* 번쩍임 안전: 빠른 떨림(초당 열 번)은 밝은 무늬의 가장자리를 온 화면에서 깜박이게 한다. 느리고 작게 */ camera.position.x+=S.x*.32+Math.sin(T*31)*tr; camera.position.y+=S.y*.3+Math.sin(T*37+1)*tr; camera.position.z+=S.z*.32; camera.rotateZ(S.r*.5+Math.sin(T*25)*tr*.25); F=wideFov(F,camera.aspect,cutK); if(Math.abs(camera.fov-F)>.01){ camera.fov=F; camera.updateProjectionMatrix() } camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert() };
   R.nudge=(dx)=>{ R.yawT=wrap(R.yawT+dx); R.manual=4 };
   return R;
 }
