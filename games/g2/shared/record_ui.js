@@ -1,0 +1,171 @@
+import {audio} from './audio.js';
+import {load, store} from './save.js';
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const slow = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const won = n => Number(n).toLocaleString('ko-KR');
+export function h(tag, attrs, ...kids) {
+const e = document.createElement(tag);
+for (const [k, v] of Object.entries(attrs || {})) {
+if (v == null || v === false) continue;
+if (k === 'class') e.className = v;
+else if (k === 'html') e.innerHTML = v;
+else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+else e.setAttribute(k, v === true ? '' : v);
+}
+for (const k of kids.flat(9)) if (k != null && k !== false && k !== '') e.append(k);
+return e;
+}
+export const svg = (box, body, cls = '') => h('span', {class: 'rec-svg ' + cls, 'aria-hidden': 'true', html: `<svg viewBox="${box}">${body}</svg>`});
+const LINE = {prev: 'M14.5 5L8 12l6.5 7', next: 'M9.5 5L16 12l-6.5 7'};
+export const icon = name => svg('0 0 24 24', `<path d="${LINE[name]}"/>`, 'rec-ico');
+export const mind = () => Object.assign({names: {}, big: false}, load('record', {}));
+export function remember(id, battleId, on) {
+const m = mind();
+if (on) m.names[id] = battleId; else delete m.names[id];
+store('record', m);
+}
+export const remembered = () => Object.keys(mind().names);
+const FACES = ['400 16px "Gowun Batang"', '700 16px "Noto Serif KR"', '900 16px "Noto Serif KR"', '400 16px "Noto Sans KR"'];
+let ready = null;
+export function css() {
+if (ready) return ready;
+const link = (id, url) => new Promise(done => {
+if (document.getElementById(id) || [...document.querySelectorAll('link[rel=stylesheet]')].some(l => l.href.split('?')[0] === url)) return done();
+document.head.append(h('link', {id, rel: 'stylesheet', href: url, onload: done, onerror: done}));
+});
+const has = [...document.querySelectorAll('link[rel=stylesheet]')].some(l => /fonts\/fonts\.css/.test(l.href));
+return ready = Promise.all([
+link('rec-css', new URL('record.css', import.meta.url).href),
+has ? 0 : link('rec-fonts', new URL('fonts/fonts.css', import.meta.url).href),
+]).then(() => Promise.race([Promise.all(FACES.map(f => document.fonts.load(f, '이름'))).catch(() => 0), new Promise(done => setTimeout(done, 1000))]));
+}
+if (typeof document !== 'undefined' && document.head) css();
+const SKIN = {g1: 'field', g2: 'dark', g3: 'scroll', field: 'field', dark: 'dark', scroll: 'scroll'};
+const MOVES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Enter', 'PageUp', 'PageDown', 'Home', 'End'];
+const QUIET = ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'keyup', 'contextmenu'];
+export function mount(o, label) {
+const root = o.root || o.container || document.body, whole = root === document.body;
+const skin = SKIN[o.theme] || SKIN[o.game] || 'dark', back = document.activeElement;
+if (!whole && getComputedStyle(root).position === 'static') root.style.position = 'relative';
+const view = h('div', {class: 'rec-view'}), shade = h('div', {class: 'rec-shade'}), live = h('div', {class: 'rec-hide', 'aria-live': 'polite'});
+const el = h('section', {class: 'rec', 'data-skin': skin, role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1'},
+h('div', {class: 'rec-bg', 'aria-hidden': 'true'}), view, shade, live);
+if (whole) el.style.position = 'fixed';
+audio.preload(['page']);
+const onSize = new Set(), onEnd = [];
+const box = {
+el, root, view, shade, skin, w: 0, h: 0, u: 1, land: true, alive: true,
+sheet: null, onkey: null, onesc: null, ondrag: null, ondrop: null,
+get calm() { return slow(); },
+get rot() { return root.closest?.('[data-rot]')?.dataset.rot === '90'; },
+say(t) { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 60); },
+size(f) { onSize.add(f); return () => onSize.delete(f); },
+atEnd(f) { onEnd.push(f); },
+set(...kids) { view.replaceChildren(...kids); return kids[0]; },
+big(on) { const m = mind(); m.big = on; store('record', m); el.classList.toggle('big', on); for (const f of onSize) f(box); },
+close() {
+if (!box.alive) return;
+box.alive = false; watch.disconnect(); removeEventListener('keydown', key, true);
+for (const f of onEnd) f();
+const gone = () => { el.remove(); back?.focus?.({preventScroll: true}); };
+if (slow() || !el.isConnected) return gone();
+el.classList.add('bye'); setTimeout(gone, 420);
+},
+};
+function fit() {
+const w = whole ? innerWidth : root.clientWidth, H = whole ? innerHeight : root.clientHeight;
+if (!w || !H) { if (!root.isConnected) box.close(); return; }
+if (w === box.w && H === box.h) return;
+const land = w >= H * 1.02, u = clamp(land ? Math.min(H / 390, w / 664) : Math.min(w / 390, H / 690), .7, 1.62);
+Object.assign(box, {w, h: H, u, land});
+el.style.setProperty('--r', u + 'px'); el.style.setProperty('--h', H + 'px');
+el.dataset.way = land ? 'land' : 'port'; el.classList.toggle('slim', land && w / u < 760);
+for (const f of onSize) f(box);
+}
+const watch = new ResizeObserver(fit);
+function key(e) {
+if (!el.isConnected) return;
+const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+if (e.key === 'Escape') { stop(); if (box.sheet) box.sheet.shut(); else box.onesc?.(); return; }
+if (e.key === 'Tab') {
+stop(); el.classList.add('keys');
+const list = [...(box.sheet || el).querySelectorAll('button,a[href],[tabindex="0"]')].filter(x => !x.disabled && x.offsetParent !== null);
+if (list.length) list[(list.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus();
+return;
+}
+const on = document.activeElement, press = e.key === 'Enter' || e.key === ' ';
+if (press && on?.tagName === 'BUTTON' && el.contains(on)) { stop(); on.click(); return; }
+if (!box.sheet) box.onkey?.(e);
+if (MOVES.includes(e.key)) e.preventDefault();
+e.stopImmediatePropagation();
+}
+addEventListener('keydown', key, true);
+for (const t of QUIET) el.addEventListener(t, e => e.stopPropagation(), {passive: true});
+el.addEventListener('pointerdown', () => { el.classList.remove('keys'); audio.init(); }, true);
+gestures(box);
+if (mind().big) el.classList.add('big');
+if (box.calm) el.classList.add('calm');
+el.style.visibility = 'hidden'; root.append(el); fit(); watch.observe(whole ? document.documentElement : root);
+const refit = () => { for (const f of onSize) f(box); };
+css().then(() => { el.style.visibility = ''; el.focus({preventScroll: true}); refit(); });
+document.fonts.addEventListener?.('loadingdone', refit); onEnd.push(() => document.fonts.removeEventListener?.('loadingdone', refit));
+return box;
+}
+function gestures(box) {
+const {el} = box;
+let p = null, raf = 0, moved = false;
+const near = (from, sel, room) => { for (let n = from; n && n !== el; n = n.parentElement) if (n.matches?.(sel) && room(n)) return n; return null; };
+el.addEventListener('pointerdown', e => {
+if (e.button > 0 || p) return;
+cancelAnimationFrame(raf); moved = false;
+const y = near(e.target, '.rec-roll', n => n.scrollHeight > n.clientHeight + 1), x = near(e.target, '.rec-side', n => n.scrollWidth > n.clientWidth + 1);
+p = {id: e.pointerId, x: e.clientX, y: e.clientY, axis: '', rollY: y, rollX: x, top: y?.scrollTop, left: x?.scrollLeft, d: 0, v: 0, t: e.timeStamp};
+});
+el.addEventListener('pointermove', e => {
+if (!p || e.pointerId !== p.id) return;
+const X = e.clientX - p.x, Y = e.clientY - p.y, dx = box.rot ? Y : X, dy = box.rot ? -X : Y;
+if (!p.axis) {
+if (Math.hypot(dx, dy) < 8) return;
+p.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; moved = true;
+try { el.setPointerCapture(e.pointerId); } catch {}
+}
+const d = p.axis === 'x' ? dx : dy, dt = Math.max(1, e.timeStamp - p.t);
+p.v = p.v * .6 + (d - p.d) / dt * .4; p.d = d; p.t = e.timeStamp;
+if (p.axis === 'y') { if (p.rollY) p.rollY.scrollTop = p.top - dy; }
+else if (p.rollX) p.rollX.scrollLeft = p.left - dx;
+else box.ondrag?.(dx);
+});
+const up = e => {
+if (!p || e.pointerId !== p.id) return;
+const q = p; p = null;
+if (!q.axis) return;
+const roll = q.axis === 'y' ? q.rollY : q.rollX, side = q.axis === 'y' ? 'scrollTop' : 'scrollLeft';
+if (!roll) { if (q.axis === 'x') box.ondrop?.(q.d, q.v); return; }
+let v = e.timeStamp - q.t > 90 ? 0 : q.v * 16;
+const glide = () => { v *= .94; if (Math.abs(v) < .3 || !roll.isConnected) return; roll[side] -= v; raf = requestAnimationFrame(glide); };
+if (!box.calm) glide();
+};
+el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+}
+export function tap(cls, label, fn, more = {}, sound = 'ui_tap') {
+const {kids, ...attrs} = more;
+return h('button', {type: 'button', class: 'rec-btn ' + cls, ...attrs, onclick(e) { if (sound) audio.sfx(sound, {vol: .6}); fn(e); }}, kids ?? label);
+}
+export function head(box, left, right) {
+const big = tap('quiet', '글자 크게', () => {
+const on = !box.el.classList.contains('big');
+box.big(on); big.setAttribute('aria-pressed', on);
+}, {'aria-pressed': String(box.el.classList.contains('big'))});
+return h('header', {class: 'rec-head'}, h('div', {class: 'rec-crumb'}, left), h('div', {class: 'rec-tools'}, big, right));
+}
+export function sheet(box, title, kids) {
+const was = document.activeElement;
+const shut = () => { if (box.sheet !== s) return; box.sheet = null; s.remove(); was?.focus?.({preventScroll: true}); };
+const close = tap('line', '닫기', shut);
+const s = h('div', {class: 'rec-sheet', role: 'dialog', 'aria-label': title, onclick(e) { if (e.target === s) shut(); }},
+h('div', {class: 'rec-slip'}, h('h3', {}, title), h('div', {class: 'rec-roll rec-slipin'}, kids), close));
+s.shut = shut; box.sheet?.shut(); box.sheet = s;
+box.el.append(s); close.focus({preventScroll: true});
+return s;
+}

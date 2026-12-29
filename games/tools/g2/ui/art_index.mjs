@@ -1,0 +1,4 @@
+// 화면 그림 목록을 만든다: node tools/g2/ui/art_index.mjs  → g2/assets/ui/art.json  (사진·인물·소총 그림을 더하거나 뺀 뒤 한 번 돌리면 된다)
+import {readdirSync, readFileSync, writeFileSync, existsSync} from 'node:fs'; import {fileURLToPath} from 'node:url';
+const B=fileURLToPath(new URL('../../../g2/assets/ui/',import.meta.url)), o={}; for(const k of ['photo','portrait','rifle','title']) o[k]=existsSync(B+k)?readdirSync(B+k).filter(f=>/\.(webp|jpg|png)$/.test(f)).map(f=>f.replace(/\.\w+$/,'')).sort():[];
+o.photo=[]; const TH=fileURLToPath(new URL('../../../art/g2ui/photo_src/thumbs.json',import.meta.url)); if(existsSync(TH)&&existsSync(B+'photo/thumbs.webp')) { const T=JSON.parse(readFileSync(TH)); o.thumbs=T.thumbs; o.packs=T.packs; o.photo=T.thumbs.ids } o.brief=existsSync(B+'brief.json'); writeFileSync(B+'art.json',JSON.stringify(o)); console.log(Object.entries(o).map(([k,v])=>k+' '+(v.length??v.ids?.length??v)).join(', '));

@@ -1,0 +1,178 @@
+{
+ "mud": {
+  "size": 3.4,
+  "avg": [
+   0.078,
+   0.0681,
+   0.0549
+  ],
+  "rough": 0.86,
+  "nk": 1.15,
+  "src": "brown_mud_03"
+ },
+ "soil": {
+  "size": 2.6,
+  "avg": [
+   0.1397,
+   0.1014,
+   0.0675
+  ],
+  "rough": 0.95,
+  "nk": 1.0,
+  "src": "brown_mud_dry"
+ },
+ "grass": {
+  "size": 4.2,
+  "avg": [
+   0.0724,
+   0.0619,
+   0.0348
+  ],
+  "rough": 0.95,
+  "nk": 1.0,
+  "src": "coast_sand_rocks_02"
+ },
+ "meadow": {
+  "size": 3.0,
+  "avg": [
+   0.1646,
+   0.1539,
+   0.09
+  ],
+  "rough": 0.95,
+  "nk": 1.0,
+  "src": "forrest_ground_01"
+ },
+ "forest": {
+  "size": 4.0,
+  "avg": [
+   0.1248,
+   0.1052,
+   0.0776
+  ],
+  "rough": 0.93,
+  "nk": 1.0,
+  "src": "rocks_ground_02"
+ },
+ "gravel": {
+  "size": 2.4,
+  "avg": [
+   0.0981,
+   0.0843,
+   0.067
+  ],
+  "rough": 0.88,
+  "nk": 1.0,
+  "src": "brown_mud_rocks_01"
+ },
+ "sand": {
+  "size": 4.5,
+  "avg": [
+   0.1835,
+   0.153,
+   0.1154
+  ],
+  "rough": 0.93,
+  "nk": 1.0,
+  "src": "coast_sand_01"
+ },
+ "pebble": {
+  "size": 2.2,
+  "avg": [
+   0.1744,
+   0.1581,
+   0.1405
+  ],
+  "rough": 0.75,
+  "nk": 1.0,
+  "src": "ganges_river_pebbles"
+ },
+ "rock": {
+  "size": 4.5,
+  "avg": [
+   0.1172,
+   0.101,
+   0.0895
+  ],
+  "rough": 0.85,
+  "nk": 1.2,
+  "src": "rock_face_03"
+ },
+ "burnt": {
+  "size": 2.6,
+  "avg": [
+   0.0982,
+   0.0849,
+   0.0732
+  ],
+  "rough": 0.95,
+  "nk": 1.0,
+  "src": "burned_ground_01"
+ },
+ "snow": {
+  "size": 4.0,
+  "avg": [
+   0.412,
+   0.4246,
+   0.45
+  ],
+  "rough": 0.72,
+  "nk": 1.0,
+  "src": "snow_02"
+ },
+ "snowdirt": {
+  "size": 3.4,
+  "avg": [
+   0.3212,
+   0.3278,
+   0.3333
+  ],
+  "rough": 0.85,
+  "nk": 1.0,
+  "src": "snow_03"
+ },
+ "asphalt": {
+  "size": 4.0,
+  "avg": [
+   0.042,
+   0.0354,
+   0.0321
+  ],
+  "rough": 0.88,
+  "nk": 1.0,
+  "src": "road_damaged"
+ },
+ "cobble": {
+  "size": 2.4,
+  "avg": [
+   0.0831,
+   0.0753,
+   0.0635
+  ],
+  "rough": 0.8,
+  "nk": 1.1,
+  "src": "square_cobblestone"
+ },
+ "rubble": {
+  "size": 2.4,
+  "avg": [
+   0.0775,
+   0.0484,
+   0.0357
+  ],
+  "rough": 0.95,
+  "nk": 1.2,
+  "src": "brick_gravel"
+ },
+ "ice": {
+  "size": 3.2,
+  "avg": [
+   0.1535,
+   0.1569,
+   0.17
+  ],
+  "rough": 0.3,
+  "nk": 0.7,
+  "src": "asphalt_snow"
+ }
+}

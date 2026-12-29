@@ -1,0 +1,70 @@
+/* 저격수 — 바탕, 글꼴, 공통 부품. 크기는 모두 --u(390 너비 화면의 1px) 기준이다. */
+:root{
+  --ink:#0a0f11; --s9:#10181b; --s8:#162125; --s7:#1f2c31; --s6:#2c3c42; --s5:#465a61; --s4:#70868c; --s3:#a1b3b6; --s2:#cad6d5; --s1:#eaf0ec;
+  --web:#7b7351; --web-d:#4a4530; --web-l:#b0a67c; --paper:#d8cfb3; --paper-d:#b4aa88; --pencil:#3a403f; --pencil-r:#9c3a22;
+  --sig:#ffb02b; --sig-d:#c9790a; --sig-ink:#2b1a02; --foe:#ff4a38; --foe-l:#ff9c86; --keep:#5bb8ff; --good:#a6cf7a;
+  --sans:'Noto Sans KR',system-ui,sans-serif; --head:'Black Han Sans','Noto Sans KR',sans-serif; --type:'Gowun Batang','Song Myung','Noto Serif KR',serif; --serif:'Noto Serif KR','Gowun Batang',serif; --hand:'Nanum Brush Script','Gowun Batang',cursive;
+  --ts:1; --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--s1);overflow:hidden;font-family:var(--sans);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{background:radial-gradient(120% 90% at 50% 40%,#1d2a2e 0,#0c1214 62%,#070a0b 100%)}
+#backdrop{position:fixed;inset:0;background:url(../assets/ui/tex/canvas.webp) 0 0/180px;opacity:.5;-webkit-mask-image:radial-gradient(90% 80% at 50% 45%,#000,transparent);mask-image:radial-gradient(90% 80% at 50% 45%,#000,transparent)}
+#stage{background:var(--ink);box-shadow:0 0 0 1px #000,0 0 90px 10px rgba(0,0,0,.7);font-size:calc(14*var(--u)*var(--ts));line-height:1.45;letter-spacing:-.01em;word-break:keep-all;isolation:isolate}
+#stage canvas{display:block}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#ui,#over{position:absolute;inset:0;pointer-events:none}
+#ui>*,#over>*{pointer-events:auto}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;letter-spacing:inherit;touch-action:manipulation;cursor:pointer;-webkit-appearance:none;appearance:none}
+button:focus{outline:none} button:focus-visible{outline:calc(2*var(--u)) solid var(--sig);outline-offset:calc(2*var(--u))}
+h1,h2,h3,h4,p,ul,ol{margin:0;padding:0;font-weight:inherit;font-size:inherit} li{list-style:none} b{font-weight:700}
+.ic{display:block;width:1em;height:1em;flex:none}
+.num{font-variant-numeric:tabular-nums}
+
+/* 화면 */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--s9)}
+.screen.in{animation:scr-in .34s var(--ease) both} .screen.out{animation:scr-out .2s ease-in both;pointer-events:none}
+@keyframes scr-in{from{opacity:0;transform:translateY(calc(14*var(--u)))}} @keyframes scr-out{to{opacity:0;transform:scale(1.012)}}
+.canvasbg{background:linear-gradient(180deg,rgba(14,21,24,.25),rgba(8,12,14,.75)),url(../assets/ui/tex/canvas.webp) 0 0/calc(150*var(--u)),var(--s9)}
+.scroll{overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch} .scroll::-webkit-scrollbar{display:none}
+.dragging *{pointer-events:none}
+
+/* 위 띠: 웨빙 가로끈 + 화면 이름 + 보급품 */
+.top{position:relative;flex:none;height:calc(52*var(--u));display:flex;align-items:center;gap:calc(10*var(--u));padding:0 calc(12*var(--u)) 0 calc(6*var(--u));z-index:5;background:linear-gradient(180deg,rgba(255,255,240,.10),transparent 12%,transparent 80%,rgba(0,0,0,.45)),url(../assets/ui/tex/webbing.webp) 0 0/calc(150*var(--u));box-shadow:0 calc(2*var(--u)) calc(9*var(--u)) rgba(0,0,0,.55)}
+.top:before,.top:after{content:"";position:absolute;left:0;right:0;height:calc(1.4*var(--u));background:repeating-linear-gradient(90deg,#c9bf95 0 calc(4.5*var(--u)),transparent 0 calc(7.5*var(--u)));opacity:.5} .top:before{top:calc(3.5*var(--u))} .top:after{bottom:calc(3.5*var(--u))}
+.top h2{flex:1;font-weight:900;font-size:calc(18.5*var(--u));color:#f5efd9;text-shadow:0 calc(1*var(--u)) calc(2*var(--u)) rgba(20,16,4,.85);letter-spacing:.01em;white-space:nowrap}
+.top .iconbtn{color:#f5efd9}
+.iconbtn{width:calc(44*var(--u));height:calc(44*var(--u));display:grid;place-items:center;font-size:calc(22*var(--u));flex:none;filter:drop-shadow(0 calc(1*var(--u)) calc(1*var(--u)) rgba(0,0,0,.6));transition:transform .08s} .iconbtn.down{transform:scale(.88)}
+.purse{display:flex;align-items:center;gap:calc(6*var(--u));height:calc(28*var(--u));padding:0 calc(10*var(--u)) 0 calc(8*var(--u));background:rgba(13,18,17,.84);border-radius:calc(3*var(--u));box-shadow:inset 0 0 0 calc(1*var(--u)) rgba(0,0,0,.5),inset 0 calc(2*var(--u)) calc(4*var(--u)) rgba(0,0,0,.6);font-weight:900;font-size:calc(15*var(--u));color:var(--sig);--icbg:#0d1211} .purse .ic{color:var(--web-l);font-size:calc(17*var(--u))}
+
+/* 단추: 칠한 철판. 주 단추는 신호색 칠 */
+.btn{--c1:#3b4d53;--c2:#25343a;--tx:#eef3ef;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:calc(8*var(--u));min-height:calc(46*var(--u));padding:0 calc(20*var(--u));font-weight:900;font-size:calc(16*var(--u)*var(--ts));color:var(--tx);white-space:nowrap;transition:transform .07s,filter .12s;
+  clip-path:polygon(calc(7*var(--u)) 0,calc(100% - 7*var(--u)) 0,100% calc(7*var(--u)),100% calc(100% - 7*var(--u)),calc(100% - 7*var(--u)) 100%,calc(7*var(--u)) 100%,0 calc(100% - 7*var(--u)),0 calc(7*var(--u)));
+  background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.03) calc(1.5*var(--u)),rgba(0,0,0,0) 45%,rgba(0,0,0,.28) calc(100% - 2.5*var(--u)),rgba(0,0,0,.55)),url(../assets/ui/tex/steel.webp) 0 0/calc(240*var(--u)),var(--c2);background-blend-mode:normal,overlay,normal}
+.btn .ic{font-size:1.25em}
+.btn.pri{--tx:#231500;background:linear-gradient(180deg,rgba(255,250,225,.65),rgba(255,236,180,.10) calc(2*var(--u)),rgba(255,255,255,0) 50%,rgba(120,60,0,.28) calc(100% - 3*var(--u)),rgba(70,30,0,.6)),url(../assets/ui/tex/steel.webp) 0 0/calc(300*var(--u)),linear-gradient(180deg,#ffbe47,#f09a13);background-blend-mode:normal,soft-light,normal}
+.btn.big{min-height:calc(56*var(--u));font-size:calc(20*var(--u));letter-spacing:.02em}
+.btn.ghost{background:rgba(200,215,215,.10);box-shadow:none;color:var(--s2)}
+.btn.danger{--tx:#fff;background:linear-gradient(180deg,rgba(255,255,255,.25),transparent calc(2*var(--u)),transparent 55%,rgba(0,0,0,.35)),#8f2c1f}
+.btn.down{transform:translateY(calc(2*var(--u))) scale(.985);filter:brightness(1.16)}
+.btn.off{filter:saturate(.25) brightness(.62)}
+.btn.wide{width:100%}
+
+/* 타자기 딱지 */
+.label{display:inline-flex;align-items:center;gap:calc(5*var(--u));font-family:var(--type);font-weight:700;font-size:calc(12*var(--u)*var(--ts));line-height:1;letter-spacing:.03em;color:#26231a;background:linear-gradient(180deg,#e9e1c8,#d3c9a9);padding:calc(4.5*var(--u)) calc(8*var(--u)) calc(5*var(--u));box-shadow:0 calc(1*var(--u)) calc(2*var(--u)) rgba(0,0,0,.55);white-space:nowrap}
+.label.dark{color:var(--s2);background:rgba(8,13,15,.72);box-shadow:inset 0 0 0 calc(1*var(--u)) rgba(190,210,210,.16)}
+.label.sig{background:linear-gradient(180deg,#ffc04b,#f0a01c)}
+.typed{font-family:var(--type);letter-spacing:.02em} .hand{font-family:var(--hand);letter-spacing:0}
+.plate{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.20)),url(../assets/ui/tex/steel.webp) 0 0/calc(256*var(--u)),var(--s7);box-shadow:inset 0 calc(1*var(--u)) 0 rgba(255,255,255,.14),inset 0 calc(-1.5*var(--u)) 0 rgba(0,0,0,.45),0 calc(6*var(--u)) calc(18*var(--u)) rgba(0,0,0,.5)}
+.paper{color:#2a2718;background:linear-gradient(115deg,rgba(255,252,235,.35),transparent 40%,rgba(80,60,20,.16)),url(../assets/ui/tex/paper.webp) 0 0/calc(256*var(--u)),var(--paper);box-shadow:0 calc(1*var(--u)) 0 rgba(255,255,255,.35) inset,0 calc(4*var(--u)) calc(12*var(--u)) rgba(0,0,0,.5)}
+.rule{height:calc(1*var(--u));background:linear-gradient(90deg,transparent,rgba(190,210,210,.3) 12%,rgba(190,210,210,.3) 88%,transparent)}
+.stars{display:inline-flex;gap:calc(2*var(--u))} .stars .ic{font-size:calc(15*var(--u));color:rgba(150,170,172,.30)} .stars .ic.on{color:var(--sig);filter:drop-shadow(0 0 calc(3*var(--u)) rgba(255,170,30,.35))}
+
+/* 창, 알림 */
+.sheet-back{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,8,9,.66);z-index:60;animation:fade .16s both} .sheet-back.out{animation:fade .16s reverse both;opacity:0}
+.sheet{width:calc(316*var(--u));padding:calc(22*var(--u)) calc(20*var(--u)) calc(18*var(--u));animation:sheet .24s var(--ease) both} .sheet h3{font-weight:900;font-size:calc(19*var(--u))} .sheet p{margin-top:calc(8*var(--u));color:var(--s2);font-size:calc(14.5*var(--u)*var(--ts))} .sheet .row{display:flex;gap:calc(10*var(--u));margin-top:calc(18*var(--u))} .sheet .row .btn{flex:1;padding:0 calc(8*var(--u))}
+@keyframes sheet{from{transform:translateY(calc(18*var(--u))) scale(.97);opacity:0}} @keyframes fade{from{opacity:0}}
+.toast{position:absolute;left:0;right:0;bottom:calc(120*var(--u));display:flex;justify-content:center;pointer-events:none!important;z-index:70;animation:toast .22s var(--ease) both} .toast span{background:rgba(9,14,16,.9);color:var(--s1);font-weight:700;font-size:calc(14*var(--u)*var(--ts));padding:calc(10*var(--u)) calc(18*var(--u));border-left:calc(3*var(--u)) solid var(--sig);max-width:84%} .toast.out{opacity:0;transition:opacity .25s}
+@keyframes toast{from{opacity:0;transform:translateY(calc(12*var(--u)))}}
+@media (prefers-reduced-motion:reduce){.screen.in,.screen.out{animation-duration:.01s}}
+[hidden]{display:none!important}

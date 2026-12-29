@@ -1,0 +1,7 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>마을 시험</title><style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{width:100%;height:100%;display:block}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.js"}}</script>
+<script type="module">
+import {createTown} from './js/town/town.js'; const Q=new URLSearchParams(location.search), l=+(Q.get('l')||0), ids=['well','homes1','market','clinic','school','homes2','mill','bridge','smith','station','tree','bell'], lv={}; ids.forEach((k,i)=>lv[k]=Q.get('mix')?i%3:l);
+const T=await createTown({canvas:document.querySelector('#c'),quality:Q.get('q')||'high',levels:lv,all:Q.get('all')!=null?+Q.get('all'):l/2}); const rs=()=>T.resize(innerWidth,innerHeight,devicePixelRatio); addEventListener('resize',rs); rs(); if(Q.get('t')) T.setTime(+Q.get('t'),true); if(Q.get('f')){ T.focus(Q.get('f'),{d:+(Q.get('d')||40),snap:true}) } else if(Q.get('d')){ T.W.d=T.C.d=+Q.get('d'); if(Q.get('z')) T.W.z=T.C.z=+Q.get('z') }
+window.T=T; let last=performance.now(), man=false; (function f(t){ requestAnimationFrame(f); if(man) return; const dt=Math.min(.1,(t-last)/1000); last=t; T.update(dt) })(last); window.__game={ready:true,state:{},step(ms){ man=true; T.update(ms/1000) },stats:()=>T.info()};
+</script></html>

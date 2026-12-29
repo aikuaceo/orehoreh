@@ -1,0 +1,2 @@
+// 초안 문법 검사(ES 모듈로 읽는다): node --experimental-vm-modules --no-warnings syn.mjs <파일…>
+import vm from 'node:vm'; import fs from 'node:fs'; let bad = 0; for (const f of process.argv.slice(2)) try { new vm.SourceTextModule(fs.readFileSync(f, 'utf8'), { identifier: f }) } catch (e) { bad++; console.log('!!', f.split('/').pop(), e.message, String(e.stack).split('\n')[0].slice(-60)) } console.log(bad ? '문법 오류 ' + bad : '문법 이상 없음 ' + process.argv.slice(2).length); process.exit(bad ? 1 : 0);

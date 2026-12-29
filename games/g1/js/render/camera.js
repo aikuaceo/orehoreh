@@ -1,0 +1,22 @@
+// 카메라: 가장 뜨거운 싸움터를 부드럽게 따라간다. 손으로 밀면 잠시 쉬었다가 돌아오고, '카메라 고정'이면 고른 소대를 바짝 따라간다.
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+// 부드러운 원근(depth p). 납작하게 그린 장면(flat)과 화면(screen) 사이의 단 하나의 변환: 땅·그림·막대·글자·손가락이 모두 이것만 쓴다. 좌표는 화면 한가운데에서 잰 기기 픽셀, H 는 화면 높이. /* depth */
+export const PERS = {top: .88, bot: 1.08};
+export const persp = H => { const km = (PERS.top + PERS.bot) / 2, d = PERS.bot - PERS.top, k1 = d / H; return {km, d, tall: 2 * H / d * Math.max(-Math.log(PERS.top / km), Math.log(PERS.bot / km)), toScreen(x, y) { const k = km * Math.exp(k1 * y); return {x: x * k, y: (k - km) / k1, k}; }, toFlat(x, y) { const k = Math.max(.2, km + k1 * y); return {x: x / k, y: Math.log(k / km) / k1, k}; }}; };
+export class Camera {
+  constructor(v, w) { this.v = v; this.w = w; this.c = v.cam; this.manual = 0; this.lock = false; this.fx = this.c.x; this.fy = this.c.y; this.g = null; this.gt = 0; this.t = 0; this.zt = this.c.zoom; this.path = null; this.free = false; this.vx = this.vy = 0; }
+  pan(dx, dy) { this.manual = 5; this.path = null; this.c.x += dx; this.c.y += dy; this.bound(); }
+  to(x, y, now) { this.path = {x, y}; this.manual = 3; if (now) { this.c.x = x; this.c.y = y; this.path = null; this.bound(); } }
+  zoom(z, px, py) { const v = this.v, o = px !== undefined ? v.toWorld(px, py) : null; this.zt = clamp(z, .6, 3); if (o) { this.c.zoom = this.zt; v.S = this.zt * v.q1; const k = v.dpr * v.rs; this.c.x = o.x - (px * k - v.W / 2) / v.S; this.c.y = o.y - (py * k - v.H / 2) / v.S; if (v.pw) { const f = v.pw.toFlat(px * k - v.CW / 2, py * k - v.CH / 2); this.c.x = o.x - f.x / v.S; this.c.y = o.y - f.y / v.S; } /* depth */ this.bound(); } }
+  bound() { const v = this.v, M = this.w.M, hw = v.W / (this.c.zoom * v.q1) / 2, hh = v.H / (this.c.zoom * v.q1) / 2; this.c.x = hw * 2 >= M.w ? M.w / 2 : clamp(this.c.x, hw, M.w - hw); this.c.y = hh * 2 >= M.h ? M.h / 2 : clamp(this.c.y, hh, M.h - hh); }
+  aim() { // 어디를 볼까
+    const w = this.w; let best = null, bs = -1; const own = w.groups.filter(g => g.side === 0 && !g.ally && g.n > 0 && g.kind !== 'convoy'); if (!own.length) return; const sel = w.sel.size ? own.filter(g => g.units.some(u => u.sel)) : own;
+    if (this.lock) { let x = 0, y = 0, n = 0; for (const g of sel.length ? sel : own) { x += g.cx * g.n; y += g.cy * g.n; n += g.n; } this.fx = x / n; this.fy = y / n; return; }
+    for (const g of own) { let h = 0; if (g.thd < 420) { h = g.thn + (420 - g.thd) * .09; } h += (sel.includes(g) && w.sel.size ? 14 : 0) + (g === this.g ? 9 : 0) + g.n * .1; if (h > bs) { bs = h; best = g; } } if (best !== this.g && this.gt > 0) best = this.g && this.g.n > 0 ? this.g : best; else if (best !== this.g) { this.g = best; this.gt = 3.2; }
+    if (!best) return; if (best.thu && best.thd < 560) { let ex = 0, ey = 0, n = 0; const L = w.live[1]; for (let i = 0; i < w.liveN[1]; i++) { const u = L[i], d = Math.hypot(u.x - best.cx, u.y - best.cy); if (d < best.thd + 170) { const q = u.veh ? 5 : 1; ex += u.x * q; ey += u.y * q; n += q; } } if (n) { ex = ex / n - best.cx; ey = ey / n - best.cy; const l = Math.hypot(ex, ey) || 1, z = this.c.zoom, cap = Math.hypot(ex / l * this.v.W / (z * this.v.q1) * .24, ey / l * this.v.H / (z * this.v.q1) * .245), k = clamp(l * .55, cap * .55, cap) / l; this.fx = best.cx + ex * k; this.fy = best.cy + ey * k; } } else { let x = 0, y = 0, n = 0; for (const g of own) { if (Math.hypot(g.cx - best.cx, g.cy - best.cy) > 520) continue; x += g.cx * g.n; y += g.cy * g.n; n += g.n; } this.fx = x / n; this.fy = y / n; }
+  }
+  update(dt) {
+    const c = this.c; this.gt -= dt; this.t -= dt; if (this.t <= 0) { this.t = .25; this.aim(); } c.zoom += (this.zt - c.zoom) * Math.min(1, dt * 9); const off = 14 / c.zoom;
+    if (this.path) { const k = Math.min(1, dt * 5); c.x += (this.path.x - c.x) * k; c.y += (this.path.y - c.y) * k; if (Math.hypot(this.path.x - c.x, this.path.y - c.y) < 3) this.path = null; } else if (this.manual > 0) this.manual -= dt; else if (!this.free) { const dx = this.fx - c.x, dy = this.fy + off - c.y, d = Math.hypot(dx, dy), dead = this.lock ? 4 : 26; if (d > dead) { const k = Math.min(1, dt * (this.lock ? 4 : 1.7)) * (1 - dead / d); this.vx += (dx * k / Math.max(dt, .001) - this.vx) * Math.min(1, dt * 6); this.vy += (dy * k / Math.max(dt, .001) - this.vy) * Math.min(1, dt * 6); } else { this.vx *= Math.max(0, 1 - dt * 5); this.vy *= Math.max(0, 1 - dt * 5); } c.x += this.vx * dt; c.y += this.vy * dt; } if (this.manual > 0 || this.path) this.vx = this.vy = 0; this.bound();
+  }
+}

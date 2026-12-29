@@ -1,0 +1,343 @@
+{
+ "wood": {
+  "size": 1.6,
+  "avg": [
+   0.1159,
+   0.1028,
+   0.0872
+  ],
+  "metal": 0,
+  "nk": 1.1,
+  "src": "rough_wood"
+ },
+ "plank": {
+  "size": 1.8,
+  "avg": [
+   0.1202,
+   0.1105,
+   0.0956
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "brown_planks_03"
+ },
+ "plankdk": {
+  "size": 1.8,
+  "avg": [
+   0.0692,
+   0.0584,
+   0.0473
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "dark_wooden_planks"
+ },
+ "bark": {
+  "size": 1.3,
+  "avg": [
+   0.0973,
+   0.0735,
+   0.0567
+  ],
+  "metal": 0,
+  "nk": 1.3,
+  "src": "pine_bark"
+ },
+ "thatch": {
+  "size": 1.5,
+  "avg": [
+   0.1209,
+   0.0939,
+   0.0625
+  ],
+  "metal": 0,
+  "nk": 1.2,
+  "src": "thatch_roof_angled"
+ },
+ "tile": {
+  "size": 2.2,
+  "avg": [
+   0.0876,
+   0.0903,
+   0.0888
+  ],
+  "metal": 0,
+  "nk": 1.4,
+  "src": "grey_roof_tiles"
+ },
+ "clay": {
+  "size": 2.4,
+  "avg": [
+   0.2037,
+   0.155,
+   0.1066
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "rough_plaster_broken"
+ },
+ "plaster": {
+  "size": 2.4,
+  "avg": [
+   0.3031,
+   0.296,
+   0.2777
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "white_rough_plaster"
+ },
+ "render": {
+  "size": 3.0,
+  "avg": [
+   0.1942,
+   0.186,
+   0.1677
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "worn_mossy_plasterwall"
+ },
+ "brick": {
+  "size": 1.5,
+  "avg": [
+   0.1127,
+   0.0785,
+   0.0664
+  ],
+  "metal": 0,
+  "nk": 1.1,
+  "src": "red_brick_03"
+ },
+ "brickold": {
+  "size": 2.6,
+  "avg": [
+   0.1169,
+   0.0721,
+   0.0518
+  ],
+  "metal": 0,
+  "nk": 1.1,
+  "src": "castle_brick_07"
+ },
+ "concrete": {
+  "size": 2.6,
+  "avg": [
+   0.1623,
+   0.1556,
+   0.1404
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "concrete_layers_02"
+ },
+ "peel": {
+  "size": 2.8,
+  "avg": [
+   0.2938,
+   0.2711,
+   0.235
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "cracked_concrete_wall"
+ },
+ "stone": {
+  "size": 1.9,
+  "avg": [
+   0.1431,
+   0.1373,
+   0.1242
+  ],
+  "metal": 0,
+  "nk": 1.2,
+  "src": "japanese_stone_wall"
+ },
+ "granite": {
+  "size": 3.0,
+  "avg": [
+   0.2243,
+   0.2071,
+   0.1766
+  ],
+  "metal": 0,
+  "nk": 0.9,
+  "src": "large_sandstone_blocks_01"
+ },
+ "fieldstone": {
+  "size": 2.4,
+  "avg": [
+   0.1823,
+   0.1617,
+   0.1304
+  ],
+  "metal": 0,
+  "nk": 1.3,
+  "src": "castle_wall_slates"
+ },
+ "burlap": {
+  "size": 0.55,
+  "avg": [
+   0.2337,
+   0.1739,
+   0.1165
+  ],
+  "metal": 0,
+  "nk": 1.6,
+  "src": "hessian_380"
+ },
+ "canvas": {
+  "size": 0.8,
+  "avg": [
+   0.1118,
+   0.1077,
+   0.0708
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "hessian_380"
+ },
+ "rust": {
+  "size": 2.0,
+  "avg": [
+   0.073,
+   0.0367,
+   0.0249
+  ],
+  "metal": 0.55,
+  "nk": 1.0,
+  "src": "rust_coarse_01"
+ },
+ "steel": {
+  "size": 2.4,
+  "avg": [
+   0.0697,
+   0.0756,
+   0.0555
+  ],
+  "metal": 0.45,
+  "nk": 1.0,
+  "src": "green_metal_rust"
+ },
+ "tin": {
+  "size": 1.8,
+  "avg": [
+   0.1343,
+   0.1352,
+   0.1328
+  ],
+  "metal": 0.5,
+  "nk": 1.6,
+  "src": "worn_corrugated_iron"
+ },
+ "straw": {
+  "size": 1.3,
+  "avg": [
+   0.2083,
+   0.1611,
+   0.104
+  ],
+  "metal": 0,
+  "nk": 1.3,
+  "src": "reed_roof_04"
+ },
+ "rock": {
+  "size": 3.2,
+  "avg": [
+   0.1533,
+   0.1202,
+   0.0949
+  ],
+  "metal": 0,
+  "nk": 1.3,
+  "src": "rock_face_03"
+ },
+ "soil": {
+  "size": 2.6,
+  "avg": [
+   0.1313,
+   0.0943,
+   0.0628
+  ],
+  "metal": 0,
+  "nk": 1.3,
+  "src": "brown_mud_dry"
+ },
+ "cobble": {
+  "size": 2.4,
+  "avg": [
+   0.1767,
+   0.1692,
+   0.1549
+  ],
+  "metal": 0,
+  "nk": 1.3,
+  "src": "cobblestone_floor_08"
+ },
+ "paper": {
+  "size": 0.5,
+  "avg": [
+   0.5866,
+   0.526,
+   0.4432
+  ],
+  "metal": 0,
+  "nk": 0.35,
+  "src": "hessian_380"
+ },
+ "sign": {
+  "size": 4.0,
+  "avg": [
+   0.1392,
+   0.1205,
+   0.0935
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "직접 그림(OFL 글꼴)"
+ },
+ "glass": {
+  "size": 2.0,
+  "avg": [
+   0.0424,
+   0.0463,
+   0.0442
+  ],
+  "metal": 0.0,
+  "nk": 1.0,
+  "src": "직접 만듦"
+ },
+ "brick2": {
+  "size": 2.0,
+  "avg": [
+   0.1687,
+   0.1467,
+   0.1259
+  ],
+  "metal": 0,
+  "nk": 1.1,
+  "src": "worn_brick_wall"
+ },
+ "whitew": {
+  "size": 2.4,
+  "avg": [
+   0.4632,
+   0.4557,
+   0.4356
+  ],
+  "metal": 0,
+  "nk": 0.8,
+  "src": "white_rough_plaster"
+ },
+ "asphalt": {
+  "size": 2.6,
+  "avg": [
+   0.0407,
+   0.0354,
+   0.0323
+  ],
+  "metal": 0,
+  "nk": 1.0,
+  "src": "worn_asphalt"
+ }
+}

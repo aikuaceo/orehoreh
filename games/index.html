@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>지켜낸 사람들</title>
+<meta name="claude:search" content="6·25전쟁을 처음부터 끝까지 다룬 게임 세 편의 대문 페이지입니다. 한국 지도 위에서 1950년 6월 25일부터 1953년 7월 27일까지 전선이 움직이는 모습과 마흔다섯 전투를 시간 막대로 훑어보고, 도트 부대 전투 방어선, 1인칭 저격 저격수, 3D 무쌍 액션 무명을 골라 시작합니다. 전투마다 실제로 싸운 분들의 이름과 참전국 기록도 열어 볼 수 있습니다.">
+<link rel="stylesheet" href="./shared/fonts/fonts.css">
+<link rel="stylesheet" href="./hub/hub.css">
+</head>
+<body>
+<header class="war" id="war">
+  <canvas id="map" role="img" aria-label="한국 지도. 전선이 시간에 따라 남북으로 움직입니다"></canvas>
+  <div class="head">
+    <h1>지켜낸<br>사람들</h1>
+    <p class="lead">1950년 6월 25일 새벽부터 1953년 7월 27일 밤까지. 6·25전쟁의 마흔다섯 전투를 세 편의 게임으로 치릅니다.</p>
+    <nav class="jump" aria-label="게임 고르기"><a href="#games">게임 고르기</a><button id="arch" type="button">기록관</button></nav>
+  </div>
+  <div class="now" aria-live="off">
+    <p class="day" id="day"></p>
+    <h2 id="nm"></h2>
+    <p id="pl"></p>
+    <p class="res" id="rs"></p>
+    <button id="rec" type="button">이 전투의 이름들</button>
+  </div>
+  <div class="time" id="time">
+    <button id="play" type="button" aria-label="멈춤"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="pi" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <div class="chart" id="chart">
+      <svg id="cv" preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true"></svg>
+      <i class="head-line" id="hd"></i>
+      <input id="t" type="range" min="0" max="1128" value="0" step="1" aria-label="날짜">
+      <div class="yrs" id="yrs" aria-hidden="true"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="games" id="games" aria-label="게임 세 편"></section>
+
+<section class="wall band" id="names">
+  <div class="wl"><h2>싸운 곳마다 이름이 있습니다</h2>
+  <p>세 게임은 전투에서 이길 때마다 그 전투에 실제로 계셨던 분을 소개합니다. 훈장과 공적은 국가보훈부와 국가기록원 같은 공개 기록에서 확인한 것만 적었습니다. 이름이나 국기를 누르면 기록이 열립니다.</p></div>
+  <div class="nm" id="wall"></div>
+  <h3>함께 싸우고 치료한 스물두 나라</h3>
+  <div class="fl" id="flags"></div>
+</section>
+
+<section class="give band">
+  <h2>이기면 이름을 만나고, 원하면 함께합니다</h2>
+  <ol>
+    <li><b>이긴 뒤 3초의 고요</b><span>지켜낸 사람의 수를 보여 주고, 소리가 멎습니다.</span></li>
+    <li><b>그 전투의 이름들</b><span>한 화면에 한 분씩. 국군 다음에 함께 싸운 나라의 부대가 나옵니다.</span></li>
+    <li><b>함께하기</b><span>짧은 광고를 보거나, 마음 가는 만큼 보태거나, 그냥 넘어갑니다. 세 단추의 크기가 같습니다.</span></li>
+  </ol>
+  <p class="demo">지금은 시연입니다. 광고와 결제는 연결되어 있지 않아 돈이 오가지 않습니다.</p>
+</section>
+</main>
+
+<footer class="band">
+  <p>게임에 나오는 부대와 인물은 지어낸 것입니다. 전투의 날짜와 곳, 결과는 기록을 따랐습니다. 전선은 국가기록원 자료의 선 이름을 지명으로 이은 약도입니다.</p>
+  <p>해안선과 국경은 Natural Earth, 글꼴은 SIL 오픈 폰트 라이선스를 따르는 글꼴입니다.</p>
+</footer>
+<div id="over"></div>
+<script type="module" src="./hub/hub.js"></script>
+</body>
+</html>

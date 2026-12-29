@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>소리 들어 보기</title>
+<style>
+@font-face{font-family:DoHyeon;src:url(../../shared/fonts/DoHyeon.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#efe8d8;color:#2b2620;font:15px/1.55 'Noto Sans KR','Apple SD Gothic Neo',sans-serif}
+header{position:sticky;top:0;z-index:2;background:#2b2f28;color:#f1ead9;padding:12px 18px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+h1{font:400 24px DoHyeon,sans-serif;margin:0 12px 0 0}
+label{display:flex;gap:8px;align-items:center;font-size:13px}
+input[type=range]{width:110px;accent-color:#c7a552}
+main{max-width:1180px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:26px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+h2{font:400 20px DoHyeon,sans-serif;margin:18px 0 8px;border-bottom:2px solid #2b2620;padding-bottom:3px}
+h3{font-size:14px;margin:16px 0 6px;color:#7a2f22}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #b9ad93;background:#faf6ec;border-radius:5px;padding:8px 11px;text-align:left}
+button:hover{background:#fff}
+button.on{background:#7a2f22;color:#fff;border-color:#7a2f22}
+.song{display:block;width:100%;margin:0 0 6px}
+.song b{font-weight:700}.song span{display:block;font-size:12.5px;opacity:.78}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+.grid button small{display:block;font-size:11px;opacity:.6}
+.go{background:#c7a552;border-color:#a88737;color:#221d14;font-weight:700}
+.note{font-size:13px;color:#5b5243;margin:4px 0 10px}
+</style></head><body>
+<header><h1>소리 들어 보기</h1>
+<label>전체 <input type="range" id="master" min="0" max="1" step=".05"></label><label>음악 <input type="range" id="music" min="0" max="1" step=".05"></label><label>효과음 <input type="range" id="sfx" min="0" max="1" step=".05"></label>
+<label>거리 <input type="range" id="dist" min="0" max="1" step=".05" value="0"></label><label>왼쪽·오른쪽 <input type="range" id="pan" min="-1" max="1" step=".1" value="0"></label></header>
+<main><section><h2>음악</h2><p class="note">누르면 틀고, 다시 누르면 멈춥니다. 정한 자리에서 되풀이됩니다.</p><div id="songs"></div><h2>배경음</h2><div class="grid" id="amb"></div></section>
+<section><h2>한꺼번에 들어 보기</h2><div class="grid"><button class="go" id="battle">싸움 한바탕 (15초)</button><button class="go" id="guns">총과 포 견주기</button><button class="go" id="sniper">저격 한 발의 차례</button><button class="go" id="musou">칼과 기운 한바탕</button><button class="go" id="muin">발질과 네 신</button><button class="go" id="pause">잠시 멈춤 켜고 끄기</button><button class="go" id="muffle">귀가 먹먹해짐</button></div>
+<h2>효과음</h2><p class="note">누를 때마다 변주가 바뀝니다. 위의 거리를 멀리 두면 총과 폭발은 먼 소리로 바뀝니다.</p><div id="fx"></div></section></main>
+<script type="module">
+import {audio} from '../../shared/audio.js';
+const $=s=>document.querySelector(s), el=(t,p={},...k)=>{ const e=Object.assign(document.createElement(t),p); e.append(...k); return e };
+const SONG={title:['이름 없는 능선','시작 화면. 라단조 3/4, 첼로에서 모두로'],map:['길 위에서','작전 지도. 라단조'],briefing:['출동 전','작전 설명. 다단조, 맥박'],battle_tension:['숨죽인 고지','만나기 전. 라단조'],battle_full:['능선의 싸움','한낮의 싸움. 라단조 138'],battle_charge:['되찾는 길','능선의 싸움과 번갈아. 가단조 12/8 자진모리'],battle_winter:['눈길','겨울 싸움. 나단조, 독주 첼로와 눈보라'],battle_night:['밤의 고지','밤 싸움. 마단조'],battle_siege:['에워싸인 밤','밤의 고지와 번갈아. 바단조'],boss:['큰 적','전차와 큰 무기. 다단조 3+3+2'],g3_battle:['무명의 싸움','3안. 라단조 150 휘모리, 태평소'],g3_boss:['무명과 큰 적','3안. 마단조 152'],victory:['지켜 냈다','한 번만 나오고 결과 화면 곡으로 이어진다. 바장조'],result:['돌아본다','결과 화면. 바장조'],story_sad:['보내는 밤','슬픈 이야기. 사단조'],story_warm:['따뜻한 밥','따뜻한 이야기. 바장조'],village:['마을의 아침','마을. 굿거리, 가야금과 대금'],memorial:['이름을 부르다','기록관. 아리랑 한 자락'],armistice:['스물두 시의 고요','정전. 아리랑에서 주제로']};
+const AMB={wind:'들바람',rain:'비',snow_wind:'눈바람',fire:'불',river:'강',night:'밤',battle_far:'먼 싸움',sea:'바다',city:'시가지',village:'마을'};
+const FX=[['내 저격총',{sniper:'M1C 한 발',sniper_bolt:'M1903A4 한 발'}],['총',{rifle:'M1 소총',rifle_bolt:'볼트액션',rifle_enemy:'모신나강',carbine:'카빈',pistol:'권총',smg:'따발총 한 발',smg_burst:'따발총 연사',mg:'M1919 한 발',mg_burst:'M1919 연사',mg50:'M2 한 발',mg50_burst:'M2 연사',shot_far:'먼 총성'}],
+['포와 폭발',{tank_gun:'전차포',howitzer:'곡사포',mortar_launch:'박격포 발사',mortar_hit:'박격포탄 터짐',shell_whistle:'날아오는 포탄',rocket:'로켓',explosion_small:'작은 폭발',explosion_big:'큰 폭발',explosion_far:'먼 폭발',explosion_fuel:'기름 폭발',building_collapse:'집이 무너짐',fire_whoosh:'불길'}],
+['맞는 소리',{hit_body:'몸',hit_dirt:'흙',hit_metal:'쇠',hit_wood:'나무',glass:'유리',splash:'물',ricochet:'튕김',bullet_flyby:'스쳐 감',bullet_slow:'느리게 나는 총알'}],
+['손에 든 것',{garand_ping:'클립 튀는 소리',bolt_open:'노리쇠 당김',bolt_close:'노리쇠 밂',mag_in:'장전',shell_case:'탄피',grenade_pin:'안전핀',grenade_bounce:'수류탄 튐',scope_in:'조준경 들기',scope_out:'조준경 내리기',bayonet:'총검',melee_swing:'휘두름',melee_hit:'때림'}],
+['몸과 사람',{steps_dirt:'흙길',steps_snow:'눈길',steps_stone:'돌길',steps_wood:'마루',heartbeat:'심장',breath_in:'들숨',breath_out:'날숨',shout:'함성',cheer:'환호',crowd_walk:'많은 발소리'}],
+['탈것과 신호',{tank_engine:'전차 엔진',truck_engine:'트럭 엔진',train_run:'기차',train_whistle:'기적',ship_horn:'뱃고동',plane_pass:'비행기',whistle:'호루라기',bugle:'나팔',radio_on:'무전 켬',radio_off:'무전 끔',radio_beep:'무전 신호',morse:'모스 부호',flare:'조명탄'}],
+['칼과 기운',{sword_slash:'베기',sword_heavy:'크게 베기',sword_ring:'칼 울림',ink_burst:'먹',fire_burst:'불',ice_burst:'얼음',thunder_burst:'천둥',wind_burst:'바람',ult_charge:'기운 모음',ult_strike:'마지막 일격',slow_in:'느려짐',slow_out:'돌아옴'}],
+['무인의 소리',{kick_whoosh:'발질 바람',kick_hit:'발질 맞음',cloth_snap:'바지 당겨짐',shout_ik:'기합',roar_dragon:'청룡 울음',roar_tiger:'백호 포효',cry_bird:'주작 울음',thud_turtle:'현무 발구름',sabang_open:'사방이 열림',sasin:'사신강림'}],
+['화면',{ui_tap:'누름',ui_confirm:'확인',ui_back:'뒤로',ui_open:'열기',ui_deny:'안 됨',ui_gain:'얻음',ui_page:'쪽 넘김',paper:'종이',page:'책장',pencil:'연필',stamp:'도장',typewriter:'타자',typewriter_bell:'타자 종',chest:'상자',heal:'회복',buff:'강화',power_up:'자라남'}],
+['북과 종, 마침',{drum_hit:'큰북',drum_roll:'북 굴림',gong:'징',bell:'종',sting_win:'이김',sting_lose:'물러남',chord_memorial:'추모'}]];
+const man=await (await fetch('../../shared/audio.json')).json(); const start=()=>audio.init(); addEventListener('pointerdown',start,{capture:true}); addEventListener('keydown',start,{capture:true});
+for(const k of ['master','music','sfx']){ const r=$('#'+k); r.value=audio.volume[k]; r.oninput=()=>audio.set({[k]:+r.value}) }
+const opt=()=>({dist:+$('#dist').value,pan:+$('#pan').value}); let song=null, amb=null; const mark=(box,b)=>{ for(const q of box.querySelectorAll('.on')) q.classList.remove('on'); b?.classList.add('on') };
+for(const n of [...Object.keys(SONG).filter(k=>man.music[k]),...Object.keys(man.music).filter(k=>!SONG[k])]){ const d=man.music[n], [t,s]=SONG[n]||[n,'']; const b=el('button',{className:'song'},el('b',{textContent:t}),el('span',{textContent:`${n} · ${s} · ${Math.round((d.loopEnd||d.len)-(d.loopStart||0))}초${d.loop===false?'':' 되풀이'}`})); b.onclick=()=>{ if(song===n){ song=null; audio.stopMusic(.8); mark($('#songs')); return } song=n; play1(n); mark($('#songs'),b) }; $('#songs').append(b) }
+// 번갈아 나오는 곡도 고른 그대로 들려준다
+async function play1(n){ await audio.music(n,{fade:.6,exact:true}) }
+for(const [n,t] of Object.entries(AMB)) if(man.ambient[n]){ const b=el('button',{},t,el('small',{textContent:n})); b.onclick=()=>{ if(amb===n){ amb=null; audio.ambient(null); mark($('#amb')); return } amb=n; audio.ambient(n,{vol:.8}); mark($('#amb'),b) }; $('#amb').append(b) }
+const known=new Set(); for(const [g,o] of FX){ const box=el('div',{className:'grid'}); for(const [n,t] of Object.entries(o)){ known.add(n); const d=man.sfx[n]; if(!d) continue; const b=el('button',{},t,el('small',{textContent:n})); let h=null; b.onclick=()=>{ if(d.loopEnd){ if(h){ h.stop(.4); h=null; b.classList.remove('on') } else { h=audio.loop(n,{vol:.8}); h.pan(+$('#pan').value); b.classList.add('on') } } else audio.sfx(n,opt()) }; box.append(b) } $('#fx').append(el('h3',{textContent:g}),box) }
+const rest=Object.keys(man.sfx).filter(k=>!known.has(k)); if(rest.length) $('#fx').append(el('h3',{textContent:'그 밖'}),el('div',{className:'grid'},...rest.map(n=>el('button',{textContent:n,onclick:()=>audio.sfx(n,opt())}))));
+let run=0; const seq=L=>{ const id=++run; for(const [t,n,o] of L) setTimeout(()=>{ if(id===run) typeof n==='function'?n():audio.sfx(n,o) },t*1000) }; const R=Math.random, rp=()=>R()*1.6-.8;
+$('#guns').onclick=()=>{ let t=0; seq(['pistol','carbine','rifle','rifle_enemy','rifle_bolt','sniper','smg_burst','mg_burst','mg50_burst','mortar_launch','howitzer','tank_gun'].map(n=>{ const r=[t,n,{}]; t+=/burst/.test(n)?1.5:/sniper|bolt|howitzer|tank/.test(n)?1.9:1.1; return r })) };
+$('#sniper').onclick=()=>seq([[0,'scope_in',{vol:.6}],[.15,'breath_in',{vol:.3}],[1,'heartbeat',{vol:.35}],[2,()=>audio.muffle(.35,.6,.3)],[2.7,'sniper_bolt',{}],[3.25,'hit_body',{vol:.5,dist:.6}],[4.1,'bolt_open',{vol:.55}],[4.5,'bolt_close',{vol:.55}],[4.85,'shell_case',{vol:.4}],[5.6,'breath_out',{vol:.3}],[6.2,'scope_out',{vol:.4}]]);
+$('#battle').onclick=async()=>{ if(!audio.now){ song='battle_full'; await audio.music('battle_full') } await audio.preload(['rifle','explosion_small','hit_body','mag_in','tank_gun','mg_burst','steps_dirt','shout','whistle']); const L=[[0,'whistle',{vol:.6,pan:-.4}],[.5,'shout',{vol:.6}]]; for(let t=.6;t<14.5;t+=.09+R()*.2) L.push([t,['rifle','rifle','rifle_enemy','carbine','smg','rifle_enemy'][R()*6|0],{vol:.42,pan:rp(),dist:R()*.7}]); for(let t=1.2;t<14;t+=1+R()*1.2) L.push([t,R()<.5?'mg_burst':'smg_burst',{vol:.5,pan:rp(),dist:R()*.5}]); for(let t=2;t<14.5;t+=1.4+R()*1.6) L.push([t-.9,'shell_whistle',{vol:.4,pan:rp()}],[t,R()<.35?'explosion_big':'explosion_small',{vol:.8,pan:rp(),dist:R()*.5}]); for(let t=1;t<14.5;t+=.25+R()*.4) L.push([t,['hit_dirt','hit_body','hit_wood','ricochet','hit_dirt'][R()*5|0],{vol:.3,pan:rp()}]); L.push([5,'tank_gun',{vol:.9,pan:.5}],[9.3,'tank_gun',{vol:.9,pan:-.5}],[14.6,'cheer',{vol:.8}]); seq(L) };
+$('#musou').onclick=async()=>{ if(!audio.now){ song='g3_battle'; await audio.music('g3_battle') } await audio.preload(['sword_slash','hit_body','ink_burst','melee_hit','explosion_small']); const L=[]; for(let k=0;k<4;k++){ const t=k*2; for(let i=0;i<3;i++) L.push([t+i*.32,'sword_slash',{vol:.42,rate:.94+R()*.14}],[t+i*.32+.06,'hit_body',{vol:.45,rate:.9+R()*.25}]); L.push([t+1.05,'sword_heavy',{vol:.75}],[t+1.13,'melee_hit',{vol:.7}],[t+1.2,'ink_burst',{vol:.35}]) } L.push([8.2,'ult_charge',{vol:.6}],[9.8,'thunder_burst',{vol:.8}],[10.4,'ult_strike',{vol:.9}],[11.6,'cheer',{vol:.6}]); seq(L) };
+// 무인: 품밟기 발질 → 신을 하나씩 부르고 → 사방이 열리고 → 사신강림
+$('#muin').onclick=async()=>{ if(!audio.now){ song='g3_battle'; await audio.music('g3_battle') } await audio.preload(['kick_hit','hit_body']); const L=[]; ['roar_dragon','roar_tiger','cry_bird','thud_turtle'].forEach((n,k)=>{ const t=k*2.5; for(let i=0;i<4;i++){ L.push([t+i*.27,'kick_whoosh',{vol:i>2?.85:.55,rate:.94+R()*.14}],[t+i*.27+.05,'kick_hit',{vol:i>2?.8:.5,rate:.92+R()*.2}]); if(i%2) L.push([t+i*.27,'cloth_snap',{vol:.4}]) } L.push([t+.8,'shout_ik',{vol:.8}],[t+1.35,n,{vol:.9}]) }); L.push([10.4,'sabang_open',{vol:.9}],[13.6,'sasin',{}]); seq(L) };
+let held=false; $('#pause').onclick=e=>{ held=!held; audio.pause(held); e.target.classList.toggle('on',held) }; $('#muffle').onclick=()=>{ audio.sfx('explosion_big',{vol:1}); audio.muffle(.85,.6,1.8) };
+window.__listen={songs:Object.keys(man.music).length,fx:Object.keys(man.sfx).length,rest};
+</script></body></html>

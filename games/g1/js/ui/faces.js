@@ -1,0 +1,2 @@
+// art/g1ui/tools/faces.py 가 만든다: 병사 얼굴 표(줄 = 그림 이름, 칸 = 얼굴 1~11). 0 은 본디 초상
+export const FACE_COLS = 11, FACE_ROWS = ["rok_rifle", "rok_mg", "rok_medic", "rok_bar", "rok_mortar", "rok_at", "rok_engineer", "rok_scout", "rok_sniper", "rok_radio", "rok_marine", "rokw_rifle", "rokw_mg", "rokw_medic", "rokw_bar", "rokw_mortar", "rokw_at", "rokw_engineer", "rokw_scout", "rokw_sniper", "rokw_radio", "rok_sailor", "rokw_nurse", "student", "nurse"];

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>기록 화면 살펴보기</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+html,body{margin:0;height:100%;background:#15181a;color:#e8e2d6;font:15px/1.6 'Noto Sans KR',sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden}
+#menu{position:absolute;inset:0;overflow:auto;padding:18px 20px;box-sizing:border-box}
+#menu h1{font:700 20px/1.4 'Noto Serif KR',serif;margin:0 0 4px} #menu p{margin:0 0 12px;color:#a9a79b;font-size:13px}
+#menu fieldset{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px} #menu legend{padding:0 0 4px;font-size:12px;color:#a9a79b}
+#menu button,#menu select{font:inherit;min-height:42px;padding:0 14px;border:1px solid #4a4f50;background:#22282a;color:inherit;border-radius:3px} #menu button.on{background:#e8e2d6;color:#15181a}
+</style>
+</head>
+<body>
+<div id="stage"><div id="menu"></div></div>
+<script type="module" src="record_demo.js"></script>
+</body>
+</html>

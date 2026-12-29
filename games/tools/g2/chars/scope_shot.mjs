@@ -1,0 +1,8 @@
+// 임무 안에서 실제로 보이는 그대로: 맨눈 → 조준경 → 쏜 뒤의 탄환 카메라
+// 환경 변수: SEC=돌릴 초  WHO=enemy  TYPE  I=몇 번째  N=쏜 뒤 장수(0 이면 쏘지 않음)  DT=장 사이 ms  AIM=.95(겨눌 높이 m)  NEAR=1(가까운 사람부터)
+export default async ({page,shot,ev,sleep,log})=>{ const E=process.env, sec=+(E.SEC||8), who=E.WHO||'enemy', step=ms=>ev(`window.__game.step?.(${ms})`);
+  log(await ev(`(async()=>{ const g=window.__game; await g.run(${sec}); const m=g.m; let A=m.actors.filter(a=>a.side==='${who}'&&a.alive&&a.pos${E.TYPE?`&&/${E.TYPE}/.test(a.type)`:''}); const P=m.player.pos, d=a=>Math.hypot(a.pos.x-P.x,a.pos.z-P.z); if(${E.NEAR?1:0}) A.sort((a,b)=>d(a)-d(b)); const a=A[${+(E.I||0)}%Math.max(1,A.length)]; window.__a=a; return JSON.stringify({t:m.t,phase:m.phase,actors:m.actors.length,who:a&&a.type+':'+a.c.current+' '+Math.round(d(a))+'m lod'+a.c.lod}) })()`));
+  const track=`(()=>{ const m=window.__game.m,a=window.__a; if(!a||!a.alive) return 0; const q=m.angleTo(a.pos.x,a.pos.y+${+(E.AIM||1.15)},a.pos.z); m.player.wy=q[0]; m.player.wp=q[1]; m.player.yaw=q[0]; m.player.pitch=q[1]; return q })()`;
+  await ev(track); await step(60); await sleep(150); await shot('hip'); await ev(`window.__game.m.aimStart?.()`); for(let k=0;k<14;k++){ await ev(track); await step(80) } await sleep(200); log(await ev(`(()=>{ const m=window.__game.m,a=window.__a; return JSON.stringify({k:m.scope.k,zoom:m.scope.zoom,fov:m.gfx._fov,lod:a.c.lod,px:Math.round(a.c.px||0),cur:a.c.current}) })()`)); await shot('scope');
+  if(+(E.N??10)){ await ev(track); await ev(`window.__game.m.aimRelease?.()`); for(let k=0;k<+(E.N||10);k++){ await step(+(E.DT||150)); await sleep(80); await shot('b'+String(k).padStart(2,'0')) } }
+  log('stats '+JSON.stringify(await ev(`window.__game.stats?.()`))) }

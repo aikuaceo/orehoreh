@@ -1,0 +1,321 @@
+{
+"dalgu": {
+"bust": "../ally/art/dalgu.webp",
+"face": [
+0.121,
+-0.005,
+0.647,
+0.627
+],
+"ratio": 1.031,
+"look": "L"
+},
+"seoyun": {
+"bust": "../ally/art/seoyun.webp",
+"face": [
+0.151,
+-0.021,
+0.623,
+0.604
+],
+"ratio": 1.031,
+"look": "L"
+},
+"haneul": {
+"bust": "../ally/art/haneul.webp",
+"face": [
+0.161,
+0.01,
+0.604,
+0.586
+],
+"ratio": 1.031,
+"look": "L"
+},
+"museon": {
+"bust": "../ally/art/museon.webp",
+"face": [
+0.136,
+0.005,
+0.64,
+0.62
+],
+"ratio": 1.031,
+"look": "L"
+},
+"bau": {
+"bust": "../ally/art/bau.webp",
+"face": [
+0.125,
+0.005,
+0.64,
+0.62
+],
+"ratio": 1.031,
+"look": "L"
+},
+"captain": {
+"bust": "../ally/art/captain.webp",
+"face": [
+0.17,
+0.04,
+0.598,
+0.58
+],
+"ratio": 1.031,
+"look": "L"
+},
+"elder": {
+"bust": "../ally/art/elder.webp",
+"face": [
+0.169,
+0.071,
+0.61,
+0.592
+],
+"ratio": 1.031,
+"look": "L"
+},
+"child": {
+"bust": "../ally/art/child.webp",
+"face": [
+0.126,
+-0.018,
+0.7,
+0.678
+],
+"ratio": 1.031,
+"look": "L"
+},
+"soldier": {
+"bust": "../ally/art/soldier.webp",
+"face": [
+0.143,
+0.011,
+0.636,
+0.617
+],
+"ratio": 1.031,
+"look": "L"
+},
+"woman": {
+"bust": "../ally/art/woman.webp",
+"face": [
+0.136,
+-0.022,
+0.65,
+0.63
+],
+"ratio": 1.031,
+"look": "L"
+},
+"tefera": {
+"bust": "../ally/art/tefera.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"mehmet": {
+"bust": "../ally/art/mehmet.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"marcel": {
+"bust": "../ally/art/marcel.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"thomas": {
+"bust": "../ally/art/thomas.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"carlos": {
+"bust": "../ally/art/carlos.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"pieter": {
+"bust": "../ally/art/pieter.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"jack": {
+"bust": "../ally/art/jack.webp",
+"face": [
+0.153,
+0.041,
+0.61,
+0.592
+],
+"ratio": 1.031,
+"look": "L"
+},
+"ramon": {
+"bust": "../ally/art/ramon.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"somchai": {
+"bust": "../ally/art/somchai.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"nikos": {
+"bust": "../ally/art/nikos.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"seoyun_winter": {
+"bust": "../ally/art/seoyun_w.webp",
+"face": [
+0.171,
+0.039,
+0.586,
+0.569
+],
+"ratio": 1.031,
+"look": "L"
+},
+"haneul_winter": {
+"bust": "../ally/art/haneul_w.webp",
+"face": [
+0.168,
+0.03,
+0.592,
+0.574
+],
+"ratio": 1.031,
+"look": "L"
+},
+"dalgu_winter": {
+"bust": "../ally/art/dalgu_w.webp",
+"face": [
+0.121,
+-0.005,
+0.647,
+0.627
+],
+"ratio": 1.031,
+"look": "L"
+},
+"museon_winter": {
+"bust": "../ally/art/museon_w.webp",
+"face": [
+0.136,
+0.005,
+0.64,
+0.62
+],
+"ratio": 1.031,
+"look": "L"
+},
+"mehmet_winter": {
+"bust": "../ally/art/mehmet_w.webp",
+"face": [
+0.138,
+0.011,
+0.636,
+0.617
+],
+"ratio": 1.031,
+"look": "L"
+},
+"captain_summer": {
+"bust": "../ally/art/captain_s.webp",
+"face": [
+0.156,
+0.021,
+0.623,
+0.604
+],
+"ratio": 1.031,
+"look": "L"
+},
+"bau_winter": {
+"bust": "../ally/art/bau_w.webp",
+"face": [
+0.125,
+0.005,
+0.64,
+0.62
+],
+"ratio": 1.031,
+"look": "L"
+},
+"pieter_winter": {
+"bust": "../ally/art/pieter_w.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+},
+"marcel_winter": {
+"bust": "../ally/art/marcel_w.webp",
+"face": [
+0.142,
+0.011,
+0.63,
+0.611
+],
+"ratio": 1.031,
+"look": "L"
+}
+}

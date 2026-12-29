@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>사람 보기</title>
+<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.js","three/addons/":"./shared/vendor/addons/"}}</script>
+<style>html,body{margin:0;height:100%;background:#6d747a;overflow:hidden;font:13px/1.45 system-ui,sans-serif;color:#f0f2ef}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#ui{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#0007;padding:8px;border-radius:8px}#ui label{display:flex;gap:4px;align-items:center}select,input,button{font:inherit;color:#fff;background:#222b;border:1px solid #fff4;border-radius:5px;padding:4px}#st{position:absolute;left:10px;top:8px;font:12px ui-monospace,monospace;white-space:pre;text-shadow:0 1px 2px #000}</style></head>
+<body><canvas id="c"></canvas><div id="st"></div><div id="ui"><label>종류<select id="type"></select></label><label>동작<select id="clip"></select></label><label>거리<input id="dist" type="range" min="2" max="250" step="1"></label><label>화각<input id="fov" type="range" min="2" max="50" step=".5"></label><label>빛<select id="light"><option value="day">맑음</option><option value="overcast">흐림</option><option value="night">밤</option><option value="snow">눈</option></select></label><button id="play">멈춤</button></div>
+<script type="module" src="./js/chars/viewer.js"></script></body></html>

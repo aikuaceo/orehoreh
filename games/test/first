@@ -1,0 +1,13 @@
+#!/bin/bash
+# 먼저 가는 줄: test/first <명령...>  — 다른 사람 여럿이 기다리는 일을 맡은 작업자만 씁니다(지금은 humanoid, soldiers3d, toonchars, 그리고 게시 전 시험).
+# 동시에 도는 수는 heavy 와 모두 합쳐 3개입니다. 세 자리 가운데 1·2번만 먼저 잡습니다(3번은 heavy 의 줄이 멈추지 않도록 남겨 둡니다).
+B="$(cd "$(dirname "$0")" && pwd)"; D="$B/locks"; W=${HEAVY_WAIT:-300}; T0=$SECONDS; . "$B/lib.sh"
+while :; do
+  for i in 1 2; do
+    exec 9>"$D/$i"
+    if flock -n 9; then export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2; mem_wait 1600 120 9>&-; run_told "$@" 9>&-; exit $?; fi
+    exec 9>&-
+  done
+  if (( SECONDS-T0 > W )); then echo "first: 자리가 없어 실행하지 못했습니다 (${W}s)." >&2; exit 75; fi
+  sleep 0.06
+done

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>무명 전장 (개발용 화면)</title>
+<link rel="stylesheet" href="./shared/fonts/fonts.css">
+<style>
+html,body{margin:0;height:100%;background:#0c0a10;overflow:hidden;touch-action:none;font-family:'Noto Sans KR',sans-serif}
+#stage{background:#15121c}#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.js","three/addons/":"./shared/vendor/addons/"}}</script></head>
+<body><div id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+<script type="module">
+const q=new URLSearchParams(location.search);
+if(q.get('demo')) (await import('./js/core/demo.js')).run(q.get('demo'),q); else (await import('./js/core/devpage.js')).run(q);
+</script></body></html>

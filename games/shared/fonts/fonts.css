@@ -1,0 +1,24 @@
+/* 모두 SIL Open Font License 1.1 (상업적 사용 가능). 한글 2,350자와 기호만 추린 파일입니다. Galmuri 는 전체 글자입니다. */
+@font-face{font-family:'Noto Sans KR';font-weight:400;font-display:swap;src:url(./NotoSansKR-400.woff2) format('woff2')}
+@font-face{font-family:'Noto Sans KR';font-weight:700;font-display:swap;src:url(./NotoSansKR-700.woff2) format('woff2')}
+@font-face{font-family:'Noto Sans KR';font-weight:900;font-display:swap;src:url(./NotoSansKR-900.woff2) format('woff2')}
+@font-face{font-family:'Noto Serif KR';font-weight:700;font-display:swap;src:url(./NotoSerifKR-700.woff2) format('woff2')}
+@font-face{font-family:'Noto Serif KR';font-weight:900;font-display:swap;src:url(./NotoSerifKR-900.woff2) format('woff2')}
+@font-face{font-family:'Gowun Batang';font-weight:400;font-display:swap;src:url(./GowunBatang-400.woff2) format('woff2')}
+@font-face{font-family:'Black Han Sans';font-weight:400;font-display:swap;src:url(./BlackHanSans.woff2) format('woff2')}
+@font-face{font-family:'Do Hyeon';font-weight:400;font-display:swap;src:url(./DoHyeon.woff2) format('woff2')}
+@font-face{font-family:'Nanum Brush Script';font-weight:400;font-display:swap;src:url(./NanumBrush.woff2) format('woff2')}
+@font-face{font-family:'East Sea Dokdo';font-weight:400;font-display:swap;src:url(./EastSeaDokdo.woff2) format('woff2')}
+@font-face{font-family:'Song Myung';font-weight:400;font-display:swap;src:url(./SongMyung.woff2) format('woff2')}
+@font-face{font-family:'Galmuri9';font-weight:400;font-display:swap;src:url(./Galmuri9.woff2) format('woff2')}
+@font-face{font-family:'Galmuri11';font-weight:400;font-display:swap;src:url(./Galmuri11.woff2) format('woff2')}
+@font-face{font-family:'Galmuri11';font-weight:700;font-display:swap;src:url(./Galmuri11-Bold.woff2) format('woff2')}
+@font-face{font-family:'Galmuri14';font-weight:400;font-display:swap;src:url(./Galmuri14.woff2) format('woff2')}
+/* <record> 참전국 인사말 글꼴: Noto Serif 계열, SIL OFL 1.1. tools/record_fonts.mjs 가 만든다 */
+@font-face{font-family:'RecordNative';font-weight:400;font-display:swap;src:url(./record-latin.woff2) format('woff2');unicode-range:U+20,U+21,U+22,U+23,U+24,U+25,U+26,U+27,U+28,U+29,U+2A,U+2B,U+2C,U+2D,U+2E,U+2F,U+30,U+31,U+32,U+33,U+34,U+35,U+36,U+37,U+38,U+39,U+3A,U+3B,U+3C,U+3D,U+3E,U+3F,U+40,U+41,U+42,U+43,U+44,U+45,U+46,U+47,U+48,U+49,U+4A,U+4B,U+4C,U+4D,U+4E,U+4F,U+50,U+51,U+52,U+53,U+54,U+55,U+56,U+57,U+58,U+59,U+5A,U+5B,U+5C,U+5D,U+5E,U+5F,U+60,U+61,U+62,U+63,U+64,U+65,U+66,U+67,U+68,U+69,U+6A,U+6B,U+6C,U+6D,U+6E,U+6F,U+70,U+71,U+72,U+73,U+74,U+75,U+76,U+77,U+78,U+79,U+7A,U+7B,U+7C,U+7D,U+7E,U+A1,U+B7,U+BF,U+C0,U+C4,U+E0,U+ED,U+F1,U+F6,U+FC,U+131,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2026}
+@font-face{font-family:'RecordNative';font-weight:400;font-display:swap;src:url(./record-latin-ext.woff2) format('woff2');unicode-range:U+15F}
+@font-face{font-family:'RecordNative';font-weight:400;font-display:swap;src:url(./record-greek.woff2) format('woff2');unicode-range:U+393,U+395,U+39A,U+39C,U+3A0,U+3A3,U+3AC,U+3AD,U+3AE,U+3AF,U+3B1,U+3B3,U+3B4,U+3B5,U+3B6,U+3B7,U+3B9,U+3BB,U+3BC,U+3BD,U+3BF,U+3C0,U+3C1,U+3C2,U+3C3,U+3C4,U+3C5,U+3C7,U+3CD,U+3CE}
+@font-face{font-family:'RecordNative';font-weight:400;font-display:swap;src:url(./record-ethiopic.woff2) format('woff2');unicode-range:U+1202,U+1205,U+1208,U+120B,U+1218,U+121C,U+121D,U+1229,U+1230,U+1290,U+1293,U+1295,U+12A0,U+12A5,U+12C8,U+12DA,U+12DE,U+12ED,U+12F0,U+12F5,U+130D,U+1362,U+1363}
+@font-face{font-family:'RecordNative';font-weight:400;font-display:swap;src:url(./record-thai.woff2) format('woff2');unicode-range:U+E02,U+E04,U+E13,U+E14,U+E15,U+E19,U+E1A,U+E1B,U+E1E,U+E20,U+E21,U+E23,U+E27,U+E2A,U+E2B,U+E2D,U+E31,U+E32,U+E34,U+E35,U+E38,U+E40,U+E44,U+E47,U+E48}
+@font-face{font-family:'RecordNative';font-weight:400;font-display:swap;src:url(./record-devanagari.woff2) format('woff2');unicode-range:U+902,U+915,U+920,U+924,U+926,U+927,U+928,U+92A,U+92C,U+92E,U+92F,U+935,U+936,U+938,U+939,U+93E,U+93F,U+940,U+947,U+948,U+94D,U+964}
+/* </record> */

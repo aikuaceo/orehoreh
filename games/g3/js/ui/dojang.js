@@ -1,0 +1,25 @@
+// 「연무장」: 이야기와 상관없이 모든 기술을 바로 써 보는 곳. 저장된 기록은 건드리지 않는다. app.openDojang(자리)
+import {h,icon,tap,u} from './dom.js'; import {app,nav,sfx,toast} from './app.js'; import {putSkill} from './art.js'; import {P,save,touch} from '../data/profile.js'; import {SKILLS} from '../data/skills.js'; import {KIT} from '../data/kit.js'; import {audio} from '../../shared/audio.js';
+const GR=[['tiger','백호','서'],['dragon','청룡','동'],['bird','주작','남'],['turtle','현무','북'],['body','택견','몸']], COL={tiger:'#a9dcff',dragon:'#3fe0c0',bird:'#ff8a4a',turtle:'#86a8ff',body:'#efe3c8'};
+const SHORT={bunsin:'품밟기',ttangullim:'땅울림',godeureum:'얼음비'}; const PLACE=[['northward','들판'],['seolmari','달밤'],['jipyeongri','눈밭']], FOES=[[0,'없음'],[24,'조금'],[60,'많이']];
+let D=null; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const groupOf=id=>{ const s=SKILLS[id]?.spirit; return GR.some(g=>g[0]===s)&&s!=='body'?s:'body' };
+export async function openDojang(place=PLACE[0][0]){ if(app.busy?.()) return; const back=D?D.back:{cur:P.prog.cur,field:app.root.classList.contains('field')&&!!app.field}, keep=D?D.keep:{st:JSON.stringify(P.st),auto:P.set.auto,cam:P.set.camera,guide:P.guide,gate:P.gate}; D?.stop(); if(!P.guide) P.guide=9; await app.goField(place,{story:false,as:{top:'연습',name:'연무장',one:'이야기와 상관없이 모든 무예를 마음껏 써 봅니다. 지나온 기록은 바뀌지 않습니다.'}}); const f=app.field; if(!f?.sandbox) return; app.noRun?.(); P.prog.cur=back.cur; save(); f.setAuto?.(false,true); const hud=document.getElementById('hud'); hud.classList.add('doj','man');
+  let foes=24; const S=await f.sandbox(true,{foes,dummies:6}); if(!S) return; app.noRun?.(); f.setParty?.([],{}); { const R=f.F?.rig, H=f.F?.hero; if(R?.cuts&&H){ R.cuts.length=0; R.snap?.(H.x,H.z) } }
+  const cap=h('div.djc'), fo=h('div.dseg'), pl=h('div.dseg'); let demo=0, capT=0, cstT=0;
+  const show=id=>{ const s=SKILLS[id]; if(!s) return; cap.replaceChildren(h('b',s.name),h('span',s.desc||s.note||'좌청룡 우백호 전주작 후현무. 네 신이 차례로 내려옵니다.')); cap.classList.remove('go'); void cap.offsetWidth; cap.classList.add('go'); clearTimeout(capT); capT=setTimeout(()=>cap.classList.remove('go'),3200) };
+  const cast=id=>{ show(id); el.classList.add('cst'); clearTimeout(cstT); cstT=setTimeout(()=>el.classList.remove('cst'),id==='mumyeonggeom'?3400:1700); /* 신수가 노는 동안 단추판이 비켜선다 */ if(id==='mumyeonggeom') S.ult(); else S.cast(id); const b=el.querySelector(`[data-sk="${id}"]`); if(b){ b.classList.remove('hit1'); void b.offsetWidth; b.classList.add('hit1') } };
+  const one=id=>tap(h('button.djb',{data:{sk:id}},putSkill(h('span.gx'),id),h('small',SHORT[id]||SKILLS[id].name)),()=>{ stopDemo(); cast(id) },{sound:'none'});
+  const cols=GR.map(([k,n,d])=>{ const c=h('div.djg',h('em',h('b',n),h('span',d)),S.ids.filter(i=>groupOf(i)===k).map(one)); c.style.setProperty('--gc',COL[k]); return c });
+  const seg=(box,L,cur,fn)=>box.replaceChildren(...L.map(([v,t])=>tap(h('button'+(v===cur?'.on':''),t),()=>fn(v))));
+  const setF=n=>{ foes=n; S.foes(n); seg(fo,FOES,foes,setF) }; seg(fo,FOES,foes,setF); seg(pl,PLACE,place,v=>{ if(v!==place) openDojang(v) });
+  const dm=tap(h('button.djd',icon('play'),h('span','차례로 보기')),()=>{ if(demo){ stopDemo(); return } demo=1; dm.classList.add('on'); dm.lastChild.textContent='멈춤'; run() });
+  const stopDemo=()=>{ demo=0; dm.classList.remove('on'); dm.lastChild.textContent='차례로 보기' };
+  async function run(){ const L=[...GR.flatMap(([k])=>S.ids.filter(i=>groupOf(i)===k)),'mumyeonggeom']; for(const id of L){ if(!demo||!el.isConnected) return; cast(id); await wait(id==='mumyeonggeom'?3600:2300) } stopDemo() }
+  const el=h('div.dj',h('div.djt',tap(h('button.back',icon('back',22)),()=>leave(),{sound:'ui_back'}),h('h1','연무장'),h('p','이야기와 기록에는 남지 않습니다')),h('div.djl',h('small','적'),fo,h('small','자리'),pl,dm),h('div.dja',cols,tap(h('button.dju',{data:{sk:'mumyeonggeom'}},putSkill(h('span.gx'),'mumyeonggeom'),h('b',SKILLS.mumyeonggeom.name)),()=>{ stopDemo(); cast('mumyeonggeom') },{sound:'none'})),cap);
+  document.getElementById('hud').append(el);
+  const stop=()=>{ demo=0; clearTimeout(capT); clearTimeout(cstT); el.remove(); hud.classList.remove('doj'); try{ f.sandbox(false) }catch(e){ console.warn(e) } };
+  async function leave(){ stop(); D=null; P.st=JSON.parse(keep.st); P.set.auto=keep.auto; P.set.camera=keep.cam; P.guide=keep.guide; P.gate=keep.gate; P.prog.cur=back.cur; hud.classList.toggle('man',!P.set.auto); save(); if(back.field) app.goField(back.cur,{story:false}); else app.showTitle() }
+  if(!P.prog.seen.dojang){ P.prog.seen.dojang=1; touch('set'); setTimeout(()=>{ if(el.isConnected&&!demo) cast('mumyeonggeom') },1100) } /* 처음 들어온 때만 네 신이 한 번 내려온다 */
+  D={stop,back,keep,leave,cast,S,setF}; app.dojang=D; return D }
+if(KIT.id==='muin') app.openDojang=openDojang;

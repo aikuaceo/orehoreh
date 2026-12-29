@@ -1,0 +1,18 @@
+#!/bin/bash
+# 무거운 작업(Blender, Chromium, ffmpeg, fluidsynth)은 반드시 이 명령을 앞에 붙인다: test/heavy <명령...>
+# 컴퓨터는 4코어를 여러 작업자가 나눠 쓴다. 온 순서대로 동시에 3개까지만 돌고, 자리가 없으면 기다린다(최대 HEAVY_WAIT초, 기본 300).
+# 부르는 쪽은 명령 제한 시간을 넉넉히(420000ms) 잡는다. 자리를 못 얻으면 75로 끝난다.
+# 메모리가 1.6GB 넘게 남을 때 시작한다(최대 2분 기다림).
+B="$(cd "$(dirname "$0")" && pwd)"; D="$B/locks"; W=${HEAVY_WAIT:-300}; T0=$SECONDS; . "$B/lib.sh"
+# 문(gate) 하나를 먼저 잡은 사람만 빈자리를 찾는다. 커널이 기다린 순서대로 문을 넘겨준다.
+exec 8>"$D/gate"
+if ! flock -w "$W" 8; then echo "heavy: 자리가 없어 실행하지 못했습니다 (${W}s). 잠시 뒤 다시 하세요." >&2; exit 75; fi
+while :; do
+  for i in 1 2 3; do
+    exec 9>"$D/$i"
+    if flock -n 9; then flock -u 8; export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2; mem_wait 1600 120 8>&- 9>&-; run_told "$@" 8>&- 9>&-; exit $?; fi
+    exec 9>&-
+  done
+  if (( SECONDS-T0 > W )); then echo "heavy: 자리가 없어 실행하지 못했습니다 (${W}s). 잠시 뒤 다시 하세요." >&2; exit 75; fi
+  sleep 0.4
+done

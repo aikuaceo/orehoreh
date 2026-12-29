@@ -1,0 +1,16 @@
+// 무대를 지어 한 점 둘레의 막힘·부서지는 것·물건을 적는다: near.mjs <무대> '<변형>' x z r
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { registerHooks } from 'module';
+const HERE=path.dirname(fileURLToPath(import.meta.url)), G=path.resolve(HERE,'../../../..'), url=(p)=>pathToFileURL(path.join(G,p)).href;
+registerHooks({ resolve(sp,ctx,next){ if(sp==='three') return {url:url('shared/vendor/three.module.js'),shortCircuit:true}; if(sp.startsWith('three/addons/')) return {url:url('shared/vendor/addons/'+sp.slice(13)),shortCircuit:true}; if(sp[0]==='.'&&ctx.parentURL){ const u=new URL(sp,ctx.parentURL).href; if(u.includes('/g3/shared/')) return {url:u.replace('/g3/shared/','/shared/'),shortCircuit:true} } return next(sp,ctx) } , load(u,ctx,next){ return next(u,{...ctx,format:u.endsWith('.js')||u.endsWith('.mjs')?'module':ctx.format}) } });
+globalThis.fetch=async(u)=>{ const f=path.join(G,'g3',u); if(!fs.existsSync(f)) return {ok:false,status:404}; return {ok:true,json:async()=>JSON.parse(fs.readFileSync(f,'utf8')),arrayBuffer:async()=>fs.readFileSync(f).buffer} };
+globalThis.Image=class{ set src(v){ setTimeout(()=>this.onload&&this.onload(),0) } get width(){ return 1280 } get height(){ return 1024 } };
+globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>({drawImage(){},fillRect(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){}})}),createElementNS(){ return this.createElement() }};
+const THREE=await import('three'); THREE.TextureLoader.prototype.load=function(u,ok){ const t=new THREE.Texture(); setTimeout(()=>ok&&ok(t),0); return t };
+const a=process.argv.slice(2), opt=(k,d)=>{ const i=a.indexOf(k); return i<0?d:(a[i+1]??true) }, id=a[0]==='--file'?path.basename(a[1]||''):a[0]||'dry_valley', variant=JSON.parse(a.find(q=>q[0]==='{')||'{}');
+const FILE=opt('--file',null); let { buildEnv }=await import(url('g3/js/world/env.js')); if(FILE){ const mod=await import(pathToFileURL(path.resolve(FILE)).href),{ createKit }=await import(url('g3/js/world/kit.js')); buildEnv=async({THREE,variant,quality})=>mod.build(await createKit({THREE,quality,toon:null,base:'./assets/env/',packs:typeof mod.PACKS==='function'?mod.PACKS(variant):mod.PACKS}),{...variant}) } const t0=Date.now(); let warn=0; const cw=console.warn; console.warn=(...q)=>{ warn++; cw('[경고]',...q) };
+const env=await buildEnv({THREE,id,variant,quality:opt('--q','high')});
+const q=a.filter(t=>/^-?[\d.]+$/.test(t)).map(Number),[X,Z,R]=[q[0]??0,q[1]??0,q[2]??4]; const f=(v)=>+v.toFixed(2);
+for(const b of env.blockers){ const d=b.r!==undefined?Math.hypot(b.x-X,b.z-Z)-b.r:Math.hypot(Math.max(b.x0-X,0,X-b.x1),Math.max(b.z0-Z,0,Z-b.z1)); if(d<R) console.log('막힘',b.r!==undefined?`(${f(b.x)},${f(b.z)}) r${f(b.r)}`:`${f(b.x0)}..${f(b.x1)} × ${f(b.z0)}..${f(b.z1)}`,'거리',f(d)) }
+for(const b of env.breakables) if(Math.hypot(b.x-X,b.z-Z)<R) console.log('부서짐',b.kind,f(b.x),f(b.z));
+for(const it of env.stage.items){ const x=it.m[12],z=it.m[14]; if(Math.hypot(x-X,z-Z)<R) console.log('물건',Object.keys(env.stage.kit.pieces).find(k=>env.stage.kit.pieces[k]===it.piece)||'직접',f(x),f(it.m[13]),f(z)) }
+process.exit(0);

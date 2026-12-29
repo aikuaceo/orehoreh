@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="claude:search" content="이름을 적지 못한 광복군 노병이 1950년 여름에 다시 길을 나서, 피란길의 사람들을 지키며 6·25전쟁의 마흔다섯 싸움터를 첫날부터 정전의 밤까지 걷는 액션 역할 놀이입니다. 무예를 익히고 길에서 만난 사람들과 마을을 일구며, 장마다 그 전투에서 실제로 싸운 분들의 기록을 읽습니다. 부대와 등장인물은 지어낸 것이고, 전투의 날짜와 곳과 결과는 기록을 따랐습니다.">
+<title>무명 — 늙은 광복군이 1950년에 다시 일어섰습니다</title>
+<meta name="description" content="이름을 적지 못한 광복군 노병이 1950년 여름 길을 나섭니다. 택견의 발길에 백호와 청룡, 주작과 현무가 곁에 서고, 6·25전쟁의 처음부터 마지막 밤까지 사람들의 길을 엽니다.">
+<link rel="stylesheet" href="./shared/fonts/fonts.css">
+<link rel="stylesheet" href="./css/ui.css">
+<link rel="stylesheet" href="./css/muin.css"><!-- kit -->
+<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.js","three/addons/":"./shared/vendor/addons/"}}</script>
+<style>/* 첫 파일을 받는 동안의 표지. 제목이 나오면 걷힌다 */
+#boot{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 24px;background:linear-gradient(#141926,#252d3d 62%,#151922);color:#e9dfc9;font:400 15px/1.6 'Gowun Batang',serif;text-align:center;word-break:keep-all;transition:opacity .5s}
+#boot.off{opacity:0;pointer-events:none}#boot b{font:400 72px/1 'East Sea Dokdo','Gowun Batang',serif;letter-spacing:.06em;color:#f3ead6}
+#boot i{width:168px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#8fd0ff,transparent) no-repeat rgba(233,223,201,.18);background-size:84px 100%;animation:boot 1.4s linear infinite}@keyframes boot{from{background-position:-84px 0}to{background-position:168px 0}}
+#boot button{font:inherit;color:#17130f;background:#efe3cb;border:0;border-radius:6px;padding:9px 24px;cursor:pointer}</style>
+</head><body>
+<div id="boot"><b>무명</b><i></i><p>길을 여는 중입니다</p></div>
+<script>(function(){
+  var B=document.getElementById('boot'),P=B.querySelector('p'),t0=Date.now(),said='',S=window.HTMLScriptElement&&HTMLScriptElement.supports;
+  function say(m,again){ if(said===m) return; said=m; P.textContent=m; if(again&&!B.querySelector('button')){ var b=document.createElement('button'); b.textContent='다시 열기'; b.onclick=function(){ location.reload() }; B.appendChild(b) } }
+  function stop(m){ B.querySelector('i').style.display='none'; say(m,true); }
+  if(!S||!HTMLScriptElement.supports('importmap')){ stop('이 브라우저는 오래되어 게임을 열 수 없습니다. 크롬이나 사파리를 새 판으로 바꾸어 다시 열어 주세요.'); return }
+  window.addEventListener('error',function(e){ if(B.isConnected&&e.target&&e.target.tagName==='SCRIPT') stop('게임을 다 불러오지 못했습니다. 연결을 확인하고 다시 열어 주세요.') },true);
+  var T=setInterval(function(){ if(window.__game&&window.__game.ready){ clearInterval(T); B.className='off'; setTimeout(function(){ B.remove() },600); return } if(Date.now()-t0>25000) say('연결이 느립니다. 조금만 더 기다려 주세요.',true) },120);
+})()</script>
+<div id="stage"><canvas id="gl"></canvas><div id="hud"></div><div id="title" class="layer"></div><div id="menu" class="layer"></div><div id="scene" class="layer"></div><div id="toast"></div><canvas id="wipe"></canvas></div>
+<script type="module" src="./js/main.js"></script>
+</body></html>

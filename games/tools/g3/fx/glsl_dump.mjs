@@ -1,0 +1,13 @@
+// 효과 셰이더 22벌에 three 가 붙이는 머리말을 붙여 art/g3fx/glsl/ 에 적는다. 이어서 glsl_check.py 가 Mesa 로 컴파일·연결해 본다(브라우저 없음).
+// node tools/g3/fx/glsl_dump.mjs && LIBGL_ALWAYS_SOFTWARE=1 /opt/art/bin/python -I tools/g3/fx/glsl_check.py art/g3fx/glsl
+import { root } from '../../../art/g3engine/tool/node/env.mjs'; import fs from 'fs';
+const w0 = console.warn; console.warn = (...x) => { if (!/그림 없음/.test(String(x[0]))) w0(...x); };
+const T = await import(root + '/shared/vendor/three.module.js'), { createFX } = await import(root + '/g3/js/fx/index.js'), D = root + '/art/g3fx/glsl'; fs.mkdirSync(D, { recursive: true });
+const fx = await createFX({ THREE: T, scene: new T.Scene(), camera: new T.PerspectiveCamera(), quality: 'high', base: 'file:///none/' });
+const inc = (s) => s.replace(/^[ \t]*#include +<([\w\d./]+)>/gm, (_, n) => { if (!(n in T.ShaderChunk)) throw new Error('없는 조각 ' + n); return inc(T.ShaderChunk[n]); });
+const prec = 'precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n', al = '#define texture2D texture\n#define texture2DLodEXT textureLod\n#define texture2DGradEXT textureGrad\n'; let n = 0;
+for (const o of fx.core.meshes) { const m = o.material; if (!m?.isShaderMaterial) continue; const name = `${String(n++).padStart(2, '0')}_${(o.name || m.name || '이름없음').replace(/[^\w가-힣]/g, '_')}`, df = Object.entries(m.defines || {}).filter(([, v]) => v !== false).map(([k, v]) => `#define ${k} ${v === true ? '' : v}`).join('\n');
+  const v = '#version 300 es\n#define attribute in\n#define varying out\n' + al + prec + df + '\nuniform mat4 modelMatrix;\nuniform mat4 modelViewMatrix;\nuniform mat4 projectionMatrix;\nuniform mat4 viewMatrix;\nuniform mat3 normalMatrix;\nuniform vec3 cameraPosition;\nuniform bool isOrthographic;\n' + (o.isInstancedMesh ? 'attribute mat4 instanceMatrix;\n' : '') + 'attribute vec3 position;\nattribute vec3 normal;\nattribute vec2 uv;\n' + inc(m.vertexShader);
+  const f = '#version 300 es\n#define varying in\nlayout(location = 0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\n' + al + prec + df + '\nuniform mat4 viewMatrix;\nuniform vec3 cameraPosition;\nuniform bool isOrthographic;\n' + T.ShaderChunk.colorspace_pars_fragment + '\nvec4 linearToOutputTexel( vec4 value ) { return sRGBTransferOETF( vec4( value.rgb, value.a ) ); }\n' + inc(m.fragmentShader);
+  fs.writeFileSync(`${D}/${name}.vert`, v); fs.writeFileSync(`${D}/${name}.frag`, f); fs.writeFileSync(`${D}/${name}.uni`, Object.keys(m.uniforms).join('\n')); fs.writeFileSync(`${D}/${name}.att`, Object.entries(o.geometry?.attributes || {}).map(([k, a]) => k + ' ' + a.itemSize).join('\n')); }
+console.log('셰이더', n, '벌 →', D); process.exit(0);

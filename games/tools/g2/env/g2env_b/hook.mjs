@@ -1,0 +1,4 @@
+// Node 에서 게임 파일을 그대로 읽게 하는 길잡이: node --import tools/g2/env/g2env_b/hook.mjs tools/g2/env/g2env_d/dry.mjs <장소> '<변형>'
+import { registerHooks } from 'node:module'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+const G = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+registerHooks({ resolve(sp, ctx, next) { if (sp === 'three') return next(pathToFileURL(G + '/shared/vendor/three.module.js').href, ctx); if (sp.startsWith('three/addons/')) return next(pathToFileURL(G + '/shared/vendor/addons/' + sp.slice(13)).href, ctx); if (/^\.\.?\//.test(sp) && ctx.parentURL) { const u = new URL(sp, ctx.parentURL).href; for (const g of ['g1', 'g2', 'g3']) if (u.includes('/' + g + '/shared/')) return next(u.replace('/' + g + '/shared/', '/shared/'), ctx) } return next(sp, ctx) } });

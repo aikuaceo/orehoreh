@@ -1,0 +1,16 @@
+#!/bin/bash
+# 브라우저가 아닌 긴 계산(30초 넘게 걸리거나 메모리를 400MB 넘게 쓰는 node, python)은 이 명령을 앞에 붙인다: test/calc <명령...>
+# 온 순서대로 동시에 5개까지, 메모리가 1.5GB 넘게 남을 때 시작한다. 자리를 못 얻으면 CALC_WAIT초(기본 900) 뒤 75로 끝난다.
+# 전투 시뮬레이터를 여러 개 띄울 때는 하나로 묶거나 이 줄에 세운다. 모두 한꺼번에 돌리면 모두가 늦어지고 커널이 시험을 끈다.
+B="$(cd "$(dirname "$0")" && pwd)"; D="$B/locks"; W=${CALC_WAIT:-900}; T0=$SECONDS; . "$B/lib.sh"
+exec 8>"$D/cgate"
+if ! flock -w "$W" 8; then echo "calc: 자리가 없어 실행하지 못했습니다 (${W}s). 잠시 뒤 다시 하세요." >&2; exit 75; fi
+while :; do
+  for i in 1 2 3 4 5; do
+    exec 9>"$D/c$i"
+    if flock -n 9; then mem_wait 1500 120 8>&- 9>&-; flock -u 8; export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; run_told "$@" 8>&- 9>&-; exit $?; fi
+    exec 9>&-
+  done
+  if (( SECONDS-T0 > W )); then echo "calc: 자리가 없어 실행하지 못했습니다 (${W}s). 잠시 뒤 다시 하세요." >&2; exit 75; fi
+  sleep 0.5
+done

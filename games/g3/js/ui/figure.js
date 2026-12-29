@@ -1,0 +1,3 @@
+// 무명의 전신 그림. toonchars 의 전신 그림이 있으면 쓰고, 없으면 먹 그림을 쓴다. 바람에 붉은 띠가 흔들린다
+import {h} from './dom.js'; import {fullURL} from './art.js'; import {sashOn} from './sash.js';
+export function heroFigure({cls='',sash=true}={}){ const f=fullURL('mumyeong'), im=h('div.im',{style:{backgroundImage:`url(${f||new URL('./assets/ui/hero.webp',document.baseURI).href})`}}), el=h('div.fig'+(cls?'.'+cls:''),h('div.hill'),im); let s=null; if(!f&&sash){ const c=h('canvas.sash'); el.append(c); s=sashOn(c,{kind:'figure'}) } return {el,tick:dt=>s?.tick(dt),pulse(){ im.animate([{filter:'brightness(1)'},{filter:'brightness(1.35)'},{filter:'brightness(1)'}],{duration:260}) },remove(){ el.remove() }} }

@@ -1,0 +1,2 @@
+// 씨앗이 있는 난수(mulberry32). 전투 계산은 모두 이것만 쓴다 → 같은 씨앗이면 같은 전투.
+export function makeRng(seed=1){ let a=(seed>>>0)||1; const f=()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296 }; f.range=(lo,hi)=>lo+(hi-lo)*f(); f.int=n=>(f()*n)|0; f.pick=a_=>a_[(f()*a_.length)|0]; f.sign=()=>f()<.5?-1:1; f.state=()=>a; f.set=s=>{ a=s|0 }; return f }

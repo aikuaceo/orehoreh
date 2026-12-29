@@ -1,0 +1,3 @@
+// 메뉴 화면들을 한곳에서 등록한다
+import {app} from './app.js'; import {growthScreen} from './growth.js'; import {artsScreen} from './arts.js'; import {gearScreen} from './gear.js'; import {partyScreen} from './party.js'; import {villageScreen} from './village.js'; import {scrollScreen} from './scroll.js'; import {idlePop,featsScreen,statsPop,menuPop,archiveScreen} from './pops.js'; import {settingsPop} from './settings.js'; import {nationsScreen} from './nations.js';
+Object.assign(app.screens,{growth:growthScreen,arts:artsScreen,gear:gearScreen,party:partyScreen,village:villageScreen,scroll:scrollScreen,idle:idlePop,feats:featsScreen,stats:statsPop,menu:menuPop,archive:archiveScreen,settings:settingsPop,nations:nationsScreen});

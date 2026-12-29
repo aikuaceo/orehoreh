@@ -1,0 +1,36 @@
+// 사신강림의 하늘: 멀리 둥근 덮개를 씌워 밤하늘로 바꾸고, 네 방위의 별자리(왼쪽 용 · 오른쪽 범 · 앞 새 · 뒤 거북과 뱀)를 차례로 잇는다.
+import { ROW } from '../core.js';
+const D2R = Math.PI / 180, R0 = 118;
+const V = /* glsl */`varying vec2 vS; varying vec3 vD; uniform vec4 uSky; void main(){ float az=position.x*6.2831853,el=mix(-.12,1.5707,position.y*position.y); vec3 d=vec3(sin(az)*cos(el),sin(el),cos(az)*cos(el)); vD=d; vS=vec2(az,el); gl_Position=projectionMatrix*viewMatrix*vec4(vec3(cameraPosition.x,uSky.w,cameraPosition.z)+d*${R0 + 4}.,1.); }`;
+const F = /* glsl */`varying vec2 vS; varying vec3 vD; uniform vec4 uSky; void main(){ float el=vD.y; vec2 q=vD.xz/(1.+max(el,0.))*1.6; float n=nz(q*.9+uTime*.004).r,m=nz(q*2.3+n*.4-uTime*.006).g,br=stroke(9.,vec2(fract(q.x*.35+n*.12),fract(q.y*.55+.2))); vec3 c=mix(vec3(.050,.095,.300),vec3(.010,.016,.075),smoothstep(-.02,.55,el)); float band=abs(dot(normalize(vD),normalize(vec3(sin(uSky.z+.75),.62,cos(uSky.z+.75))))+(n-.5)*.22); float way=1.-smoothstep(.02,.50,band),wf=way*(.45+.75*m)*(.62+.55*br); c=mix(c,vec3(.050,.085,.300),smoothstep(.25,.75,wf)*.75); c=mix(c,vec3(.085,.150,.430),smoothstep(.58,.95,wf)*.70); c=mix(c,vec3(.200,.300,.640),smoothstep(.90,1.15,wf)*.45); float a=uSky.x*smoothstep(-.10,.05,el+(br-.5)*.03); if(a<.004) discard; put(c*uBright,a,1.); }`;
+const SV = /* glsl */`
+attribute vec4 aA,aB,aC; uniform vec4 uSky,uOn; varying vec4 vC; varying vec4 vK;
+vec3 dv(float az,float el){ float a=uSky.z+az; return vec3(sin(a)*cos(el),sin(el),cos(a)*cos(el)); }
+void main(){ vec3 o=vec3(cameraPosition.x,uSky.w,cameraPosition.z); float g=aC.x,on=g<-.5?1.:clamp((uSky.y-(g<.5?uOn.x:g<1.5?uOn.y:g<2.5?uOn.z:uOn.w))/.55,0.,1.); vC=vec4(aB.x,aB.y,aB.z,aC.z); vK=vec4(on,aC.y,g,0.); vec4 p;
+  if(aB.z<.5){ p=viewMatrix*vec4(o+dv(aA.x,aA.y)*${R0}.,1.); float tw=.75+.25*sin(uTime*(3.+aC.z*5.)+aC.z*40.); float pop=g<-.5?1.:smoothstep(aC.y*.7,aC.y*.7+.2,on)*(1.+.8*(1.-on)); p.xy+=aB.xy*aB.w*tw*pop*${(R0 * .01).toFixed(3)}; gl_Position=projectionMatrix*p; }
+  else { vec4 a=projectionMatrix*viewMatrix*vec4(o+dv(aA.x,aA.y)*${R0}.,1.),b=projectionMatrix*viewMatrix*vec4(o+dv(aA.z,aA.w)*${R0}.,1.); float s=aB.y*.5+.5,len=clamp((on-aC.y*.75)/.25,0.,1.); vec4 e=mix(a,b,s*len); vec2 dd=(b.xy/b.w-a.xy/a.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.); vec2 nr=normalize(vec2(-dd.y,dd.x)+1e-6); e.xy+=nr*aB.x*aB.w*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.)*e.w*(a.w>0.&&b.w>0.?1.:0.); gl_Position=e; if(a.w<=0.||b.w<=0.||len<=0.) { HIDE; } } }`;
+const SF = /* glsl */`
+uniform vec4 uSky; varying vec4 vC; varying vec4 vK;
+void main(){ vec3 col=vK.z<-.5?vec3(.75,.85,1.):vK.z<.5?vec3(.42,1.,.82):vK.z<1.5?vec3(.72,.90,1.):vK.z<2.5?vec3(1.,.55,.26):vec3(.52,.68,1.); float a; if(vC.z<.5){ float d=length(vC.xy); if(d>1.) discard; float cr=max(1.-smoothstep(0.,.10,abs(vC.x)),1.-smoothstep(0.,.10,abs(vC.y)))*(1.-d); a=st(d,vK.z<-.5?.34:.30)+cr*.8*step(-.5,vK.z)+(1.-d)*(1.-d)*.30*step(-.5,vK.z); vec3 c=mix(col*1.2,vec3(1.8),st(d,.26)); if(a<.01) discard; put(c*uBright,min(1.,a)*uSky.x,0.); } else { float e=1.-abs(vC.x); a=smoothstep(0.,.75,e)*.9; put(mix(col*1.05,vec3(1.35),smoothstep(.55,1.,e))*uBright,a*uSky.x,.4); } }`;
+// 별자리: [이음 목록]. 점은 [가로 각, 높이 각](도). 가로 +는 왼쪽
+const DRAGON = [[[54, 13], [48, 19], [41, 21], [34, 17], [29, 11], [23, 9], [17, 12], [14, 18], [18, 24], [24, 27], [20, 31], [13, 30], [9, 26]], [[13, 30], [15, 36], [19, 38]], [[13, 30], [10, 35], [7, 37]], [[9, 26], [5, 27]], [[9, 26], [6, 22]], [[41, 21], [43, 13]], [[23, 9], [20, 4]]];
+const TIGER = [[[-9, 21], [-12, 26], [-15, 24], [-18, 25], [-27, 22], [-36, 24], [-41, 21], [-46, 27], [-51, 25], [-53, 19]], [[-9, 21], [-7, 18], [-11, 16], [-17, 15]], [[-17, 15], [-13, 9], [-9, 7]], [[-17, 15], [-19, 7], [-16, 4]], [[-17, 15], [-28, 14], [-37, 15]], [[-37, 15], [-35, 8], [-38, 4]], [[-41, 21], [-43, 11], [-47, 6]]];
+const BIRD = [[[0, 20], [0, 29], [2, 35], [0, 39], [-3, 38]], [[0, 29], [-7, 34], [-15, 38], [-24, 38], [-17, 33], [-19, 30], [-11, 28], [-12, 25], [0, 23]], [[0, 29], [7, 34], [15, 38], [24, 38], [17, 33], [19, 30], [11, 28], [12, 25], [0, 23]], [[0, 20], [-6, 12], [-8, 7]], [[0, 20], [0, 11], [0, 5]], [[0, 20], [6, 12], [8, 7]]];
+const TURTLE = [[[180 - 14, 14], [180 - 9, 23], [180 + 3, 26], [180 + 14, 22], [180 + 18, 14], [180 - 14, 14]], [[180 - 9, 23], [180 - 3, 14]], [[180 + 3, 26], [180 + 5, 14]], [[180 - 14, 14], [180 - 21, 19], [180 - 25, 18]], [[180 - 9, 14], [180 - 11, 7]], [[180 + 12, 14], [180 + 14, 7]], [[180 + 24, 8], [180 + 27, 17], [180 + 20, 26], [180 + 6, 33], [180 - 8, 33], [180 - 18, 27], [180 - 20, 31]]];
+
+export function createSky(core) {
+  const T = core.THREE, uSky = { value: new T.Vector4(0, 0, 0, 0) }, uOn = { value: new T.Vector4(9, 9, 9, 9) }, uniforms = { uSky, uOn };
+  const g = new T.BufferGeometry(), p = [], ix = [], NU = 40, NV = 12; for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) p.push(i / NU, j / NV, 0); for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; ix.push(a, b, d, a, d, c); } g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+  const dome = core.addMesh(g, core.mat(V, F, { uniforms, side: T.DoubleSide }), 2); dome.name = 'fx:sky';
+  const A = [], B = [], C = [], I = []; const quad = (a, kind, size, gr, ord, seed) => { const n = A.length / 4; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { A.push(...a); B.push(x, y, kind, size); C.push(gr, ord, seed, 0); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  let s = 11; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 260; i++) quad([r() * Math.PI * 2, (2 + 62 * r() * r() + 10 * r()) * D2R, 0, 0], 0, .16 + .34 * r() ** 4, -1, 0, r());
+  [DRAGON, TIGER, BIRD, TURTLE].forEach((L, gi) => { let n = 0, tot = L.reduce((q, l) => q + l.length - 1, 0); const seen = new Set(); for (const l of L) for (let i = 0; i < l.length; i++) { const [x, y] = l[i]; if (i < l.length - 1) { const [x1, y1] = l[i + 1]; quad([x * D2R, y * D2R, x1 * D2R, y1 * D2R], 1, .0052, gi, n / tot, r()); n++; } const key = x + ',' + y; if (!seen.has(key)) { seen.add(key); quad([x * D2R, y * D2R, 0, 0], 0, 1.05 + r() * .75, gi, Math.max(0, n - 1) / tot, r()); } } });
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(A.length / 4 * 3), 3)); q.setAttribute('aA', new T.Float32BufferAttribute(A, 4)); q.setAttribute('aB', new T.Float32BufferAttribute(B, 4)); q.setAttribute('aC', new T.Float32BufferAttribute(C, 4)); q.setIndex(I);
+  const stars = core.addMesh(q, core.mat(SV, SF, { uniforms, side: T.DoubleSide }), 2.1); stars.name = 'fx:stars'; let own = 0;
+  const S = {
+    dome, stars,
+    /** 하늘을 바꾼다. on=[용,범,새,거북 별자리가 이어지기 시작하는 때] */
+    open(c, { dur = 3.1, up = .4, out = .5, on = [.6, 1.0, 1.4, 1.8], y = 0 } = {}) { own = c.uid; uOn.value.set(...on); const put = (k, t) => { uSky.value.set(k, t, c.dir, y); dome.visible = stars.visible = k > .003; }; c.during(0, dur, (u, dt, t) => put(Math.min(1, t / up) * (1 - Math.max(0, (t - dur + out) / out)), t), () => put(0, 0)); },
+    off() { uSky.value.x = 0; dome.visible = stars.visible = false; },
+  }; S.off(); return S;
+}

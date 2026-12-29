@@ -1,0 +1,6 @@
+// 45장이 부르는 무대 모습(시작 + 싸움 중에 바뀌는 때)을 views.json 으로 적는다: node mkviews.mjs <나올 파일>
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const G=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../../..'); const { CHAPTERS }=await import(pathToFileURL(G+'/g3/js/data/chapters.js'));
+const str=(o,d=0)=>{ if(typeof o==='function') return o.toString()+'\n'; if(o&&typeof o==='object'&&d<7) return Object.values(o).map(q=>str(q,d+1)).join(''); return '' };
+const out=[]; for(const c of CHAPTERS){ const v=c.env?.variant||{},T=[]; let t=v.time||'day',w=v.weather||'clear'; const s=str(c); for(const m of s.matchAll(/turn\(F,'(\w+)',\s*[\d.]+(?:,\s*'(\w+)')?/g)){ const nw=m[2]||w; if(m[1]===t&&nw===w) continue; t=m[1]; w=nw; const k=t+' '+w; if(!T.includes(k)&&k!==(v.time||'day')+' '+(v.weather||'clear')) T.push(k) } const nm=c.id; const zs=[10,2,14,6]; out.push({n:nm,id:c.env.id,v,hx:0,hz:10}); T.forEach((k,i)=>out.push({n:nm+'_'+(i+1),id:c.env.id,v,hx:[-3,4,0,2][i%4],hz:zs[(i+1)%4],turn:k.split(' ')})); }
+fs.writeFileSync(process.argv[2],JSON.stringify(out,null,0).replace(/\},\{"n"/g,'},\n{"n"')); console.log(out.length); for(const q of out) console.log(q.n,q.id,JSON.stringify(q.v),q.turn?.join(' ')||'');

@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>소리 시험</title><style>body{font:14px sans-serif;background:#222;color:#eee}</style><body>소리 시험
+<script type="module">
+// audio.js 로 목록의 모든 소리를 실제로 내 보고, 출력 크기와 오류를 잰다
+import {audio} from '/shared/audio.js';
+window.R={sfx:{},music:{},ambient:{},bad:[]}; const nap=ms=>new Promise(r=>setTimeout(r,ms));
+// 컴퓨터가 바쁘면 소리 시계가 실제 시간보다 늦게 간다. 그래서 소리 시계로 기다린다
+const sleep=async ms=>{ const c=audio.context; if(!c) return nap(ms); const t=c.currentTime+ms/1000, z=performance.now(); while(c.currentTime<t&&performance.now()-z<15000) await nap(8) };
+addEventListener('unhandledrejection',e=>R.bad.push('rej '+e.reason)); addEventListener('error',e=>R.bad.push('err '+e.message));
+const man=await (await fetch('/shared/audio.json')).json(); const only=new URLSearchParams(location.search).get('only');
+audio.set({master:1,music:1,sfx:1}); audio.init(); const ctx=audio.context; await sleep(200); R.state=ctx.state;
+const an=ctx.createAnalyser(); an.fftSize=16384; an.smoothingTimeConstant=0; audio.bus.out.connect(an); const d=new Float32Array(16384); const peak=()=>{ an.getFloatTimeDomainData(d); let m=0; for(const x of d) m=Math.max(m,Math.abs(x)); return +m.toFixed(3) };
+// ?only=sfx&names=kick_hit,sasin : 고른 이름만, 변주 수만큼 끝까지 내 보고 가장 큰 값을 적는다
+const want=(new URLSearchParams(location.search).get('names')||'').split(',').filter(Boolean);
+if(want.length){ const t0=performance.now(); await audio.preload(want.filter(n=>man.sfx[n])); R.preloadMs=Math.round(performance.now()-t0); R.gotMs=[];
+  for(const n of want){ const s=man.sfx[n]; if(!s){ R.bad.push('목록에 없는 이름 '+n); continue } R.sfx[n]=[]; for(const c of s.cuts||[[0,1]]){ const a=performance.now(); await audio.sfx(n); R.gotMs.push(Math.round(performance.now()-a)); const t=ctx.currentTime+c[1]+.06, z=performance.now(); let m=0; while(ctx.currentTime<t&&performance.now()-z<20000){ m=Math.max(m,peak()); await nap(15) } R.sfx[n].push(m) } } }
+else if(!only||only==='sfx'){ const names=Object.keys(man.sfx), t0=performance.now(); await audio.preload(names); R.preloadMs=Math.round(performance.now()-t0); let peakAll=0;
+  for(const n of names){ if(man.sfx[n].loopEnd){ const h=audio.loop(n,{vol:1}); await sleep(300); h.rate(1.2); h.pan(.3); await sleep(60); R.sfx[n]=peak(); h.stop(.05); await sleep(120); continue }
+    audio.sfx(n,{pan:.1}); await sleep(130); R.sfx[n]=peak(); await sleep(110) }
+  for(const n of ['rifle','tank_gun','explosion_big']){ audio.sfx(n,{dist:.9}); await sleep(700); R.sfx[n+'@far']=peak() }
+  for(let i=0;i<60;i++){ audio.sfx(['rifle','mg','smg','explosion_small','mg50'][i%5],{pan:Math.random()*2-1}); await sleep(18) } R.crowdPeak=peak() }
+if(!only||only==='music'){ for(const n of Object.keys(man.ambient)){ audio.ambient(n,{fade:.05}); for(let i=0;i<40&&peak()<.001;i++) await sleep(60); await sleep(250); R.ambient[n]=peak(); } audio.ambient(null,{fade:.05}); await sleep(200);
+  for(const n of Object.keys(man.music)){ const t0=performance.now(); await audio.music(n,{fade:.05}); R.music[n]=[Math.round(performance.now()-t0)]; await sleep(500); R.music[n].push(peak()) } audio.stopMusic(.05) }
+const most=async ms=>{ const t=ctx.currentTime+ms/1000, z=performance.now(); let m=0; while(ctx.currentTime<t&&performance.now()-z<15000){ m=Math.max(m,peak()); await nap(15) } return m };
+// 브라우저가 푼 소리로 되풀이 이음매를 잰다: [길이 차이(초), 이음 뒤 20ms 의 어긋남(dB), 이음에서 튀는 값, 보통 때 가장 큰 한 칸 변화]
+if(only==='player'||only==='loops'){ R.loops={}; for(const [k,d] of [...Object.entries(man.music),...Object.entries(man.ambient),...Object.entries(man.sfx).filter(([,d])=>d.loopEnd)]){
+    const b=await ctx.decodeAudioData(await (await fetch('/shared/'+(d.file||d.files[0]))).arrayBuffer()), sr=b.sampleRate, o=d.len&&b.duration-d.len>.0125?.0251:0, r=[+(b.duration-d.len).toFixed(4)];
+    if(d.loopEnd){ const a=Math.round((d.loopStart+o)*sr), e=Math.round((d.loopEnd+o)*sr), n=Math.min(Math.round(.02*sr),b.length-e-1); let er=1e-12,en=1e-12,j=0,st=0; for(let c=0;c<b.numberOfChannels;c++){ const x=b.getChannelData(c); for(let i=0;i<n;i++){ er+=(x[a+i]-x[e+i])**2; en+=x[a+i]**2 } j=Math.max(j,Math.abs(x[a]-x[e-1])); for(let i=a;i<a+n*10;i++) st=Math.max(st,Math.abs(x[i+1]-x[i])) } r.push(Math.round(10*Math.log10(er/en)),+j.toFixed(3),+st.toFixed(3)) }
+    R.loops[k]=r } }
+if(only==='player'){ const rms=(lo,hi)=>{ const f=new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(f); let e=0,n=0; for(let i=0;i<f.length;i++){ const h=i*ctx.sampleRate/an.fftSize; if(h>=lo&&h<hi){ e+=Math.pow(10,f[i]/10); n++ } } return Math.round(10*Math.log10(e/n+1e-20)) };
+  const t0=performance.now(); await audio.music('battle_full',{fade:.05}); R.musicMs=Math.round(performance.now()-t0); await sleep(1500); R.before=[rms(100,400),rms(3000,8000)]; audio.muffle(.8,1.2,.5); await sleep(700); R.muffled=[rms(100,400),rms(3000,8000)]; await sleep(2200); R.after=[rms(100,400),rms(3000,8000)];
+  audio.stopMusic(.05); await sleep(1500); const t1=performance.now(); await audio.sfx('rifle',{}); R.rifleMs=+(performance.now()-t1).toFixed(1); R.rifle=await most(400); await sleep(900);
+  const h=audio.loop('tank_engine',{vol:.8}); await sleep(500); const a=rms(60,2000); h.vol(.1); await sleep(500); R.loop=[a,rms(60,2000)]; h.stop(.1); await sleep(400); R.stopped=peak();
+  audio.music('battle_tension',{fade:.1}); await sleep(30); audio.music('memorial',{fade:.1}); await sleep(2500); R.now=audio.now; audio.music('battle_full'); audio.music('story_sad'); audio.music(null,{fade:.1}); await sleep(2500); R.nowNull=audio.now; audio.sfx('no_such'); audio.music('no_such'); audio.loop('no_such').stop(); await sleep(200); R.saved=localStorage.getItem('jikyeo.sounds');
+  // 잠시 멈춤: 엔진 고리와 싸움 소리는 멎고, 음악은 반으로, 화면 소리는 그대로
+  audio.stopMusic(.05); audio.ambient(null,{fade:.05}); await sleep(1200); const e=audio.loop('tank_engine',{vol:.8}); await sleep(700); const p0=rms(60,2000); audio.pause(true); await sleep(900); const p1=rms(60,2000); await sleep(500); await audio.sfx('rifle',{}); const p2=await most(400); await sleep(500); await audio.sfx('stamp',{}); const p3=await most(400); await sleep(700); audio.pause(false); await sleep(900); R.pause={engine:[p0,p1,rms(60,2000)],rifleWhilePaused:p2,stampWhilePaused:p3}; e.stop(.1); await sleep(500);
+  await audio.music('memorial',{fade:.05}); await sleep(2500); const q0=rms(60,2000); audio.pause(true); await sleep(1200); const q1=rms(60,2000); audio.pause(true,{music:1}); await sleep(1200); R.pause.music=[q0,q1,rms(60,2000)]; audio.pause(true); await audio.music('map',{fade:.05}); await sleep(800); await audio.sfx('rifle',{}); R.pause.rifleAfterNewScreen=await most(400);
+  // 번갈아 나오는 곡과 이어지는 곡
+  R.alt={}; for(const [n,d] of Object.entries(man.music)) if(d.alt){ await audio.music(n,{fade:.05}); await sleep(200); R.alt[n]=[audio.now,audio.track]; await audio.music(d.alt[0],{fade:.05,exact:true}); await sleep(200); R.alt[n].push(audio.track) }
+  audio.stopMusic(.05); await sleep(500); for(const n of ['sniper','sniper_bolt','power_up','ult_charge']){ await audio.sfx(n,{}); (R.fresh||={})[n]=await most(900); await sleep(2000) }
+  R.decoded=performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):null }
+R.zero=[...Object.entries(R.sfx),...Object.entries(R.ambient)].filter(([k,v])=>v<.0005).map(x=>x[0]); window.DONE=true;
+</script>

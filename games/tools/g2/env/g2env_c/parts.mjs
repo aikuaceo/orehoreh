@@ -1,0 +1,8 @@
+// 모형 묶음 속 한 모형을 이어진 덩어리마다 재질·상자·평균색으로 적는다: node parts.mjs <묶음> <모형>
+import fs from 'node:fs';
+const G = new URL('../../../../', import.meta.url).pathname, [pack, id] = process.argv.slice(2), j = JSON.parse(fs.readFileSync(`${G}g2/assets/env/kit/${pack}.json`, 'utf8')), bin = await import(G + 'shared/bin.js');
+const u8 = bin.fromB64(j.data), buf = u8.buffer, m = j.models[id]; if (!m) { console.log(Object.keys(j.models).join(' ')); process.exit() }
+const U = new Uint16Array(buf, m.p, m.n * 3), I = new Uint16Array(buf, m.i, m.ni), L = new Uint8Array(buf, m.l, m.n), C = new Uint8Array(buf, m.c, m.n * 4), P = i => [0, 1, 2].map(d => m.lo[d] + U[i * 3 + d] * m.sc[d]);
+const par = [...Array(m.n).keys()], f = a => { while (par[a] !== a) a = par[a] = par[par[a]]; return a }, key = new Map(); for (let i = 0; i < m.n; i++) { const p = P(i).map(v => v.toFixed(3)).join() + L[i]; if (key.has(p)) par[f(i)] = f(key.get(p)); else key.set(p, i) } for (let i = 0; i < I.length; i += 3) { par[f(I[i])] = f(I[i + 1]); par[f(I[i + 1])] = f(I[i + 2]) }
+const S = new Map(); for (let i = 0; i < I.length; i += 3) { const r = f(I[i]); let s = S.get(r); if (!s) S.set(r, s = { n: 0, l: j.layers[L[I[i]]], lo: [9e9, 9e9, 9e9], hi: [-9e9, -9e9, -9e9], c: [0, 0, 0] }); s.n++; for (const q of [I[i], I[i + 1], I[i + 2]]) { const p = P(q); for (let d = 0; d < 3; d++) { s.lo[d] = Math.min(s.lo[d], p[d]); s.hi[d] = Math.max(s.hi[d], p[d]); s.c[d] += C[q * 4 + d] / 127.5 } } }
+for (const s of [...S.values()].sort((a, b) => b.hi[1] - a.hi[1])) console.log(s.l.padEnd(9), String(s.n).padStart(5), 'x', s.lo[0].toFixed(2), s.hi[0].toFixed(2), ' y', s.lo[1].toFixed(2), s.hi[1].toFixed(2), ' z', s.lo[2].toFixed(2), s.hi[2].toFixed(2), ' 색', s.c.map(v => (v / s.n / 3).toFixed(2)).join(' '));
