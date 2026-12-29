@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 「지켜낸 사람들」 시험 앱: 세 게임과 대문이 모두 들어 있어 설치한 뒤에는 더 받는 것이 없다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.orehoreh.keepers.test">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
+  <application android:label="@string/name" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:hardwareAccelerated="true" android:allowBackup="true" android:appCategory="game" android:resizeableActivity="true" android:usesCleartextTraffic="false">
+    <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true"/>
+    <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false"/>
+    <!-- configChanges: 접고 펴고 돌려도 창을 새로 만들지 않는다. 그래서 싸우다가 펴도 싸움이 이어진다 -->
+    <activity android:name="com.orehoreh.keepers.MainActivity" android:exported="true" android:launchMode="singleTask"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|layoutDirection|locale|mcc|mnc|colorMode|fontWeightAdjustment|grammaticalGender">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
