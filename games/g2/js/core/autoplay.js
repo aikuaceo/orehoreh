@@ -68,6 +68,7 @@ export class AutoPlayer {
   zonePoint(v, name) {
     const z = v.m.zones?.find(z => z.name === name);
     if (z) z.box.getCenter(_p); else _p.set(0, v.size[1] * (name === 'top' ? .82 : .5), 0);
+    v.group.updateWorldMatrix(true, false);                    // 화면을 그리지 않는 시험에서도 차의 지금 자리를 쓴다
     return _p.applyMatrix4(v.group.matrixWorld);
   }
   // 바라던 곳(탄약, 엔진)이 언덕 턱에 가렸으면 드러난 곳을 겨눈다

@@ -15,7 +15,7 @@ export function target(gl, tex) { const f = gl.createFramebuffer(); gl.bindFrame
 const GRADE = `uniform vec4 u_gm;uniform vec4 u_ga;vec3 grade(vec3 c,float a){float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,u_gm.w)*u_gm.rgb;c+=(c-.42*a)*u_ga.w+u_ga.rgb*a;return clamp(c,0.,a);}`;
 
 // 빛의 천장: 불빛이 아무리 겹쳐도 u_amb.a 만큼만 더 밝아진다. 밝은 것(눈밭·흰 연기)은 더 적게 받는다 — 여럿이 쏘고 터질 때 화면이 하얗게 비지 않게
-const SOFTL = `vec3 soft(vec3 L,float g){vec3 d=max(L-u_amb.rgb,0.);float q=dot(d,vec3(.333));if(q<.004)return L;float m=u_amb.a*mix(1.,.38,smoothstep(.5,.82,g));return min(L,u_amb.rgb)+d*(m*(1.-exp(-q/m))/q);}`;
+const SOFTL = `vec3 soft(vec3 L,float g){vec3 d=max(L-u_amb.rgb,0.);float q=dot(d,vec3(.333));if(q<.004)return L;float m=u_amb.a*mix(.42,1.,smoothstep(.08,.32,g))*mix(1.,.40,smoothstep(.5,.82,g));m=min(m,max(.06,.74/max(g,.05)-dot(u_amb.rgb,vec3(.333))));return min(L,u_amb.rgb)+d*(m*(1.-exp(-q/m))/q);}`;
 
 // ── 그림(병사·소품·효과) ── u_cam: 카메라 x,y, 배율(세계 1px 이 화면 몇 px), 시간
 export const SPR_V = `layout(location=0)in vec2 c;layout(location=1)in vec4 a;layout(location=2)in vec4 b;layout(location=3)in vec4 t;layout(location=4)in vec4 tint;layout(location=5)in vec4 misc;layout(location=6)in vec4 fl;

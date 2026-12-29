@@ -23,6 +23,8 @@ export function makeSprites(A) {
   // 예광탄·불똥
   make('tra', 22, 3, 21, 1.5, (x, y) => { const k = x / 21; if (y !== 1 && x < 13) return null; const a = y === 1 ? k * k : k * k * .45; return a > .04 ? [255, Math.round(170 + 85 * k), Math.round(90 + 165 * k * k), a] : null; }); make('trh', 14, 5, 12, 2.5, (x, y) => { const k = x / 13, a = Math.max(0, k - Math.abs(y - 2) * .3); return a > .05 ? [255, 225, 170, a] : null; });
   make('spk', 9, 1, 8, .5, x => [255, 220 + x * 4, 150 + x * 12, .2 + x / 10]); make('ray', 26, 5, 0, 2.5, (x, y) => { const k = 1 - x / 26, a = k * (1 - Math.abs(y - 2) * .36); return a > .05 ? [255, 235, 190, a] : null; });
+  // 빛살: 기술을 쓰는 순간 부챗살로 뻗는 빛줄기. 뿌리는 좁고 끝은 넓고 옅다(도트 결이 보이게 단을 둔다)
+  make('beam', 96, 24, 0, 12, (x, y) => { const k = x / 95, hw = 1.4 + k * 10.4, d = Math.abs(y + .5 - 12) / hw; if (d >= 1) return null; const a = Math.pow(1 - k, 1.1) * (1 - d * d) * Math.min(1, .35 + x / 9), l = Math.floor(a * 8 + dith(x, y)) / 8; return l > 0 ? [255, 246, 226, l] : null; });
   // 총구 불꽃(옆모습 세 장), 위아래 대칭
   const muz = (n, w, h, len, th) => { for (let f = 0; f < 3; f++) make(n + f, w, h, 1, h / 2, (x, y) => { const k = x / (len * (1 - f * .22)), dy = Math.abs(y + .5 - h / 2), t = th * (1 - f * .3) * Math.sin(Math.min(1, k) * Math.PI * .9 + .25) * (x % 3 === f ? .72 : 1); if (k > 1 || dy > t) return null; const c = dy / t; return c < .45 && k < .7 ? [255, 252, 224, 1] : c < .75 ? [255, 214, 104, 1] : [240, 128, 48, .9]; }); }; muz('muS', 16, 9, 13, 3.6); muz('muM', 24, 13, 21, 5.4); muz('muL', 44, 25, 40, 10.5);
   // 연기·흙먼지 뭉치: 둥근 덩어리 몇 개를 겹쳐 위는 밝고 아래는 어둡게. 색은 그릴 때 입힌다

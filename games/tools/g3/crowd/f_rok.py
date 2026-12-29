@@ -1,0 +1,24 @@
+"""f_rok.py: Republic of Korea soldiers and the student volunteers of 1950"""
+from ours import *
+YOUNG = (dict(brow_w=.040, eye_w=.0970, lo=(.4165,), blush=.30, brow_in=(.060, .520), brow_mid=(.152, .550), brow_out=(.240, .536), mouth_w=.058), dict(brow_w=.052, eye_w=.0920, blush=.16, brow_in=(.054, .512), brow_mid=(.150, .546), brow_out=(.250, .534), mouth_w=.064))
+def rok():
+    b = CBody('rok', dict(head=1.62)); Y = lambda t: float(b.Y(t)); T_, T2, WEB = '#8f9b60', '#66734a', '#b3a677'
+    b.skull(); b.fists('rh', 'support', 'grip'); utility(b, 'top', T_, pockets=((.62, .088, .048, .052),), low=((-.03, .098, .050, .050),)); b.g('legs', 1, *LG(1.50)).trousers(T2, 1.14, 1.50, bag=.012, gather=.74, C=12); legging(b, 'boot', '#c0b286', '#5f3c28')
+    cartbelt(b, 'belt', '#a99c6b'); m1hel(b, 'hel', '#66753f'); m1hel(b, 'net', '#5f6c3c', net=True); fieldcap(b, 'cap', '#7f8b56', high=.02); sprigs(b, 'leaf')
+    cottonband(b, 'bando', '#b9ad7c', off=.016); bottle(b, 'can', '#8a8656', -112); hipbag(b, 'bag', '#a99d6c'); fieldpack(b, 'pack', '#98905e', '#74805a', tool=True); neckcloth(b, 'scarf', '#3f78c9'); bluearm(b, 'arm')
+    gar(b, 'm1'); blade(b, 'bayo', .66, .98); carb(b, 'carb'); autor(b, 'bar')
+    # student volunteers
+    K, W_ = '#3d404f', '#eceadd'
+    b.g('stk', 1, TP0, TP1).coat('top', [(-.22, .044, .046, .042), (-.11, .036, .038, .036), (.02, .028, .031, .030), (.17, .017, .021, .020), (.33, .027, .030, .028), (.50, .033, .036, .032), (.62, .032, .033, .028)], K, 20, 1., fx=jacket_fx(b, K, btn='#e0b95a', pockets=(), low=(), n=5, y0=.10, y1=.95), neck=.062); b.q((4, 9), (2, 5), hull=False).standcollar(K, .050, .068, .062, white='#f2eee2'); b.q(SL0, SL1).sleeves(K, 1.10, 1.88, C=12)
+    utility(b, 'stw', W_, 1.02, vee=.86, vcol=None, pockets=((.62, -.082, .044, .048),) if False else (), end=1.32, btn='#c9c4b0', roll=1., hem=-.20)
+    b.g('stl', 1, *LG(1.50)).trousers('#464858', 1.10, 1.50, bag=.010, gather=.76, C=12); legging(b, 'stb', '#c8bc94', '#3b3a40')
+    cottonband(b, 'bandos', '#b9ad7c', off=.016); share(b, 'bandos', 'bando'); bluearm(b, 'arms', 'stk'); schoolcap(b, 'scap', K); headband(b, 'band'); crophair(b, 'crop'); satchel(b, 'book', '#c6b98e', 74, -.02, (.180, .150, .060), True, 1)
+    parka(b, 'park', '#7b8a62'); mitts(b, 'mit', '#59664a'); cartbelt(b, 'beltw', '#a99c6b'); share(b, 'beltw', 'belt'); cottonband(b, 'bandow', '#b9ad7c', off=.014); share(b, 'bandow', 'bando'); neckcloth(b, 'scarfw', '#3f78c9', .098, .050); share(b, 'scarfw', 'scarf'); furhat(b, 'pile', '#7f8b56', CREAM, 'pileu', 'piled'); earflaps(b, 'flap')
+    F_ = F6(KR, MEN[:4] + YOUNG); man_ = 'head top legs boot belt rh '; boy = 'head stl stb belt rh '
+    return b, F_, ['head top legs boot belt rh m1 bayo net leaf', 'head top legs boot carb hel scarf bando', 'top legs pack can cap', 'top legs bag arm bar', 'head stk stl stb rh m1 scap book arms', 'head stw stl stb carb band crop', 'head park legs boot beltw mit hel flap m1 bandow scarfw', 'head park pile piled pileu'], dict(
+        rok_rifle=dict(base=man_, opts=dict(m1='m1', carb='carb', bar='bar', hel='hel', net='net', leaf='leaf', cap='cap', scarf='scarf', arm='arm', bando='bando', can='can', bag='bag', pack='pack', bayo='bayo'), faces=dict(hel=[0, 1, 2, 3], net=[1, 3, 0, 2], cap=[2, 1, 0]),
+                       variants=[['m1', 'net', 'scarf', 'can', 'bayo'], ['m1', 'hel', 'arm', 'bando', 'bayo'], ['carb', 'net', 'leaf', 'scarf', 'pack'], ['bar', 'hel', 'arm', 'bag', 'can'], ['m1', 'cap', 'scarf', 'bando', 'can'], ['m1', 'net', 'leaf', 'arm', 'pack', 'bayo'], ['carb', 'hel', 'scarf', 'bag', 'can'], ['m1', 'hel', 'leaf', 'scarf', 'bayo'], ['bar', 'net', 'arm', 'pack']]),
+        rok_rifle_winter=dict(base='head park legs boot beltw mit ', opts=dict(hel='hel', flap='flap', pile='pile pileu', piled='pile piled', scarf='scarfw', bando='bandow', can='can', m1='m1', carb='carb', bayo='bayo'), faces=dict(hel=[0, 1, 2, 3], pile=[1, 3, 0, 2], piled=[2, 0, 3, 1]), variants=[['hel', 'flap', 'scarf', 'm1', 'bayo'], ['pile', 'bando', 'm1', 'can'], ['piled', 'scarf', 'm1', 'bayo'], ['hel', 'flap', 'carb', 'scarf', 'can'], ['pile', 'scarf', 'carb'], ['piled', 'bando', 'm1', 'bayo']]),
+        student_rifle=dict(base=boy, h=1.66, opts=dict(k='stk', w='stw', scap='scap', band='band crop', hel='hel', arm='arms', bando='bandos', book='book', can='can', scarf='scarf', m1='m1', carb='carb', bayo='bayo'), faces=dict(k=[4, 3, 5, 0], w=[5, 4, 3]),
+                           variants=[['k', 'scap', 'm1', 'bando', 'arm'], ['w', 'band', 'carb', 'book', 'can'], ['k', 'band', 'm1', 'scarf', 'bayo'], ['w', 'scap', 'm1', 'bando', 'arm'], ['k', 'hel', 'carb', 'book', 'arm'], ['k', 'scap', 'carb', 'scarf', 'can'], ['w', 'band', 'm1', 'bando', 'scarf', 'bayo'], ['w', 'hel', 'carb', 'can', 'arm']]))
+FAM = dict(rok=rok)

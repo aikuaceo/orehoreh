@@ -5,8 +5,8 @@
 //   ⑤ 장소의 결 그림 assets/env/**/*_n.jpg 는 webp 로 바꿔 담고(tools/g2/env/normals_webp.py, 4할쯤 줄어든다) js 안의 '_n.jpg' 도 같이 바꾼다
 //   ④ 소품 모형: 큰 묶음 일곱 대신 장소가 쓰는 것만 담은 작은 묶음들(tools/g2/env/kit_usage.json 의 기록대로). 장소 코드가 기록 뒤에 바뀌었으면 그 장소는 안전하게 통째로 담고 알린다
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import crypto from 'node:crypto'; import {spawnSync} from 'node:child_process'; import {fileURLToPath} from 'node:url';
-import {slimJS, same, crush} from '../slimjs.mjs'; import {slimJSON} from '../slimjson.mjs';
-const G = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), rd = f => fs.readFileSync(path.join(G, f), 'utf8'), say = [];
+import {slimJS, same, crush} from '../slimjs.mjs'; import {slimJSON, seal, FT} from '../slimjson.mjs';
+const G = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), rd = f => fs.readFileSync(path.join(G, f), 'utf8'), say = [], STORE = path.join(G, 'art/g2lead/zstore');   // STORE: 눌러 둔 모형 자료의 곳간(지워도 다시 만든다)
 export const notes = () => say;
 
 // ---------- 담지 않는 것 ----------
@@ -61,13 +61,23 @@ function groups() {
   L.sort((a, b) => b.size - a.size).forEach((g, i) => _g.set('p' + String(i).padStart(2, '0'), g)); groups.P = P; groups.owner = owner; groups.want = want; return _g;
 }
 function packOf(g) {   // 여러 묶음에서 모형을 골라 새 묶음 하나로(자리와 층·재질 번호를 다시 매긴다)
+  // 같은 종류의 줄(자리, 결의 자리, 색인, …)끼리 모아 놓고 종류마다 알맞은 거름을 씌운다: 흩어 놓고 그냥 누른 것보다 4할 작다. 종류는 4096 바이트 칸의 처음에서 시작한다
+  const {P, owner} = groups, layers = [], mats = [], models = {}, parts = [], B = 4096, K = []; let at = 0;
+  const put = (b, al) => { const pad = (al - at % al) % al; if (pad) { parts.push(Buffer.alloc(pad)); at += pad } parts.push(b); const p = at; at += b.length; return p };
+  const cut = (id, k) => { const {j, buf} = P[owner[id]], m = j.models[id], n = {p: m.n * 6, t: m.n * 4, cp: m.cn * 6, i: m.ni * 2, cx: m.ci * 2, o: m.n * 3, c: m.n * 4, l: m.n, cm: m.ci / 3}[k], b = Buffer.from(buf.subarray(m[k], m[k] + n)), re = (from, to) => { for (let i = 0; i < b.length; i++) { const s = from[b[i]]; let q = to.indexOf(s); if (q < 0) q = to.push(s) - 1; b[i] = q } return b }; return k === 'l' ? re(j.layers, layers) : k === 'cm' ? re(j.mats, mats) : b };
+  for (const id of g.ids) models[id] = {...P[owner[id]].j.models[id]};
+  for (const [k, al, f] of [['p', 2, '2,3,1'], ['cp', 2, '2,3,1'], ['t', 2, '2,2,1'], ['i', 2, '2,2,1'], ['cx', 2, '2,1,1'], ['o', 1, '1,3,1'], ['c', 1, '1,4,1'], ['l', 1, '1,0,0'], ['cm', 1, '1,0,0']]) { put(Buffer.alloc(0), B); const b0 = at / B; for (const id of g.ids) models[id][k] = put(cut(id, k), al); const b1 = Math.ceil(at / B); for (let b = b0; b < b1; b++) K[b] = FT.findIndex(x => x.join() === f) }
+  return JSON.stringify({layers, mats, models, z: {data: seal(Buffer.concat(parts), B, K)}});
+}
+function packOld(g) {   // 거름을 쓰지 않던 때의 꼴(견주어 볼 때만)
   const {P, owner} = groups, layers = [], mats = [], models = {}, parts = []; let at = 0;
   const put = (b, al) => { const pad = (al - at % al) % al; if (pad) { parts.push(Buffer.alloc(pad)); at += pad } parts.push(b); const p = at; at += b.length; return p };
   for (const id of g.ids) { const {j, buf} = P[owner[id]], m = j.models[id], cut = (o, n) => Buffer.from(buf.subarray(o, o + n)), re = (b, from, to) => { for (let i = 0; i < b.length; i++) { const s = from[b[i]]; let k = to.indexOf(s); if (k < 0) k = to.push(s) - 1; b[i] = k } return b };
     models[id] = {...m, p: put(cut(m.p, m.n * 6), 2), t: put(cut(m.t, m.n * 4), 2), cp: put(cut(m.cp, m.cn * 6), 2), i: put(cut(m.i, m.ni * 2), 2), cx: put(cut(m.cx, m.ci * 2), 2), o: put(cut(m.o, m.n * 3), 1), c: put(cut(m.c, m.n * 4), 1), l: put(re(cut(m.l, m.n), j.layers, layers), 1), cm: put(re(cut(m.cm, m.ci / 3), j.mats, mats), 1)} }
   return JSON.stringify({layers, mats, models, data: Buffer.concat(parts).toString('base64')});
 }
-export function extra() { const r = [...normals()].map(([as, f]) => ({as, data: fs.readFileSync(f)})); for (const [n, g] of groups()) { const t = packOf(g); r.push({as: `assets/env/kit/${n}.json`, data: Buffer.from(slimJSON(t) || t)}) } return r }
+export function extra() { const r = [...normals()].map(([as, f]) => ({as, data: fs.readFileSync(f)})); for (const [n, g] of groups()) r.push({as: `assets/env/kit/${n}.json`, data: Buffer.from(packOf(g))}); return r }
+export const _test = {groups, packOf, packOld};
 
 // ---------- 파일마다 ----------
 export function slim(as, file) {
@@ -76,6 +86,6 @@ export function slim(as, file) {
   if (as === 'js/world/kit/groups.js') { const by = {}; for (const [n, g] of groups()) for (const p of g.places) (by[p] ||= []).push(n); return Object.keys(by).length ? Buffer.from(`export const GROUPS = ${JSON.stringify(by)};\n`) : null }
   if (/^shared\/vendor\/three\..*\.js$/.test(as)) { const t = crush(file); if (t) return Buffer.from(t) }   // three.js 는 이름까지 짧게(1204KB → 787KB)
   if (/\.m?js$/.test(as)) { const s = fs.readFileSync(file, 'utf8'), t = slimJS(s); if (!same(s, t)) { say.push('줄이면 뜻이 달라져 그대로 둠: ' + as); return null } if (/^js\/(world|fx)\//.test(as) && t.includes('_n.jpg') && normals().size) return Buffer.from(t.replaceAll('_n.jpg', '_n.webp')); return t.length < s.length * .97 ? Buffer.from(t) : null }
-  if (/^assets\/.*\.json$/.test(as)) { const t = slimJSON(fs.readFileSync(file, 'utf8')); return t && Buffer.from(t) }
+  if (/^assets\/.*\.json$/.test(as)) { const t = slimJSON(fs.readFileSync(file, 'utf8'), {store: STORE}); return t && Buffer.from(t) }
   return null;
 }

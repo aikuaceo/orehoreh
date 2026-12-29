@@ -2,6 +2,7 @@
 import {h, U, btn, audio, clamp, drag} from './kit.js';
 import {hill} from './hill.js';
 import {dotDate} from './camp.js';
+import {bed} from './air.js';
 import {ALL_SOLDIERS, leaderOf} from '../data/roster.js';
 export async function open(app) {
   const {save, camp, stage} = app, el = h('div.scr.end'), cv = h('canvas.field'), S = await hill(app, cv, {night: true}), roll = h('div.ein'), box = h('div.eroll', roll);
@@ -12,5 +13,5 @@ export async function open(app) {
   // 지나간 줄 수만큼 불빛이 켜진다
   const lit = () => { const top = box.clientHeight * .78 + y; let n = 0; for (const r of rows) if (r.offsetTop < top) n++; return n; };
   drag(box, {start() { hold = true; y0 = y; }, move(p, d) { y = clamp(y0 - d.ty, 0, max); put(); }, end() { hold = false; }}, {slop: 4});
-  return {el, frame(dt) { S.frame(dt); if (!hold && y < max) { y = Math.min(max, y + dt * 21 * stage.u); put(); } }, resize() { S.resize(); measure(); }, shown() { audio.music('armistice'); audio.ambient('night', {vol: .3}); measure(); setTimeout(measure, 600); put(); S.draw(); }, key(e) { if (e.key === 'Escape') app.go('map'); }};
+  return {el, frame(dt) { S.frame(dt); if (!hold && y < max) { y = Math.min(max, y + dt * 21 * stage.u); put(); } }, resize() { S.resize(); measure(); }, shown() { audio.music('armistice'); bed('night', .3); measure(); setTimeout(measure, 600); put(); S.draw(); }, key(e) { if (e.key === 'Escape') app.go('map'); }};
 }

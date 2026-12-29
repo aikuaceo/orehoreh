@@ -1,0 +1,8 @@
+// 우리 편 머리 위의 푸른 방패(2안과 같은 표시). 한 무리에 하나, 화면에서 늘 같은 크기. 테두리 색은 chars_crowd.js sideOf
+import * as THREE from 'three';
+let tex=null;
+const shield=()=>{ if(tex) return tex; if(typeof Path2D==='undefined') return null; /* 브라우저 없이 돌리는 시험 */ const c=document.createElement('canvas'); c.width=c.height=96; const g=c.getContext('2d'), p=new Path2D('M48 8 78 17V45C78 65 66 79 48 88 30 79 18 65 18 45V17Z'); g.lineJoin='round'; g.strokeStyle='#0a1520'; g.lineWidth=13; g.stroke(p); g.fillStyle='#2f86e6'; g.fill(p); g.strokeStyle='#eef6ff'; g.lineWidth=5; g.stroke(p); g.fillStyle='#ffffff'; g.beginPath(); g.arc(48,37,8.5,0,7); g.fill(); g.beginPath(); g.moveTo(31,66); g.quadraticCurveTo(32,49,48,49); g.quadraticCurveTo(64,49,65,66); g.closePath(); g.fill(); tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=1; return tex };
+export function sideMark(F,h=2.55){
+  const m=new THREE.SpriteMaterial({map:shield(),transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false,sizeAttenuation:false}), s=new THREE.Sprite(m); s.name='우리 편 방패'; s.renderOrder=30; s.visible=false; s.scale.setScalar(.044); F.scene.add(s); let on=false,t=0;
+  return {at(x,z,show,dt=1/60){ t+=dt; const want=show&&!F.rig?.inCut?.()&&!F.rig?.hush?1:0; if(want&&!on){ s.position.x=x; s.position.z=z; on=true } const k=1-Math.exp(-7*dt); m.opacity+=(want-m.opacity)*k; if(show){ s.position.x+=(x-s.position.x)*k; s.position.z+=(z-s.position.z)*k } s.position.y=F.world.heightAt(s.position.x,s.position.z)+h+Math.sin(t*2.2)*.05; s.visible=m.opacity>.02; if(!s.visible) on=false },
+    dispose(){ s.removeFromParent(); m.dispose() }} }

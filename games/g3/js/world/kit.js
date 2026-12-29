@@ -97,12 +97,12 @@ export class Stage{
     const L=pal.light||{}; const sun=new V3(...(L.dir||[-.45,.78,.42])).normalize(); const sunC=col(L.color,'#fff0d2').multiplyScalar(L.intensity??1.12), shC=col(L.shadowTint,'#6f62a0').multiplyScalar(L.amb??1);
     U.uSunDir.value.copy(sun); U.uSunCol.value.copy(sunC); U.uShade.value.copy(shC); U.uSkyCol.value.copy(col(pal.sky,'#9aa0d8')).multiplyScalar(pal.skyK??.5); const F=pal.fog||{}; U.uFogNear.value.copy(col(F.near,'#a58fb0')); U.uFogFar.value.copy(col(F.far,'#b9b0d0')); U.uFogP.value.set(F.d0??24,F.d1??150,F.h??.02,F.max??.95); U.uGlow.value.copy(col(pal.glow,'#000000')); { const dd=pal.sky2?.discDir; U.uDiscDir.value.set(...(dd||[sun.x*.7,.10,-1])).normalize() } U.uWind.value.set(...(pal.wind||[.8,.6,.32,.8])); U.uCloud.value.set(...(pal.cloudShadow||[.012,.16,1.1,.5])); U.uPool.value.set(...(pal.pool||[7,29,13,1])); U.uPoolC.value.copy(col(pal.poolC,'#9d86a0')); const cv=pal.cover||{}; U.uCover.value.set(cv.k||0,cv.a??.35,cv.b??.75,0); U.uCovA.value.copy(col(cv.col,'#f4f6ff')); U.uCovB.value.copy(col(cv.col2,'#c3cdee')); { const f=this.spawn||{x:0,z:0}; U.uFocus2.value.set(f.x,f.z,0,0) }
     this._contactAO(); this._groundMesh(); this._statics(); if(this._rods&&this._rods.p.length) this._late(this._rods.done(),false); this._breaks(); this._decalMesh(); this._waterMesh(); this._prints(); this._grass(); this._flags(); this._foliage(); this._sky(); this._hills(); this._softs(); this._motes(); this._press();
-    const self=this; let t0=0, baked=false; const bake=(r)=>{ if(baked) return; baked=true; try{ self._bakeShadow(r,sun) }catch(e){ console.warn('[env] 그림자 굽기 실패',e) } };
+    const self=this; let t0=0, baked=false; const bake=(r)=>{ if(baked) return; baked=true; try{ self._bakeShadow(r,U.uSunDir.value) }catch(e){ console.warn('[env] 그림자 굽기 실패',e) } };
     this.ground.onBeforeRender=(r)=>bake(r);
     const seen=new WeakSet(), waves=[];
     const env={id:this.id,group:this.group,bounds:this.bounds,heightAt:(x,z)=>self.H(x,z),blockers:this.blockers,breakables:this.breakables,gates:this.gates,
       light:{dir:sun.clone(),color:L.color||'#fff0d2',intensity:L.intensity??1.12,shadowTint:L.shadowTint||'#6f62a0',amb:L.amb??1,rim:L.rim||'#ffe9c4'}, fog:{color:F.near||'#a58fb0',near:(F.d0??24)+4,far:(F.d1??150)*1.05}, sky:null, spawn:this.spawn||{x:0,z:this.bounds.z1-10}, camera:this.camera||null, pal, stage:this,
-      prepare:bake,
+      prepare:bake, again(){ baked=false }, /* 그림 기억이 끊겼다가 돌아오면 땅 그림자를 다시 굽는다 */
       surfaceAt:(x,z)=>self.at('snow',x,z)>.35?'snow':self.at('wet',x,z)>.5?'mud':self.at('grass',x,z)>.4?'grass':'dirt',
       press:(x,z,r=.5,dx=0,dz=0,a=.8)=>self._pressAt(x,z,r,dx,dz,a),
       breakIt:(b,o)=>self._break(typeof b==='object'?b:self.breakables.find(q=>q.id===b),o),

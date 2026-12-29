@@ -4,7 +4,7 @@ from rig import *
 import anim, grips
 from anim import *
 from moves import *
-from clips import clip, idle_base, arms_follow, ready_pose, kneel_base, prone_base, prone_arms, walk_core, aim_arms, KN_CARRY
+from clips import clip, idle_base, arms_follow, ready_pose, kneel_base, prone_base, prone_arms, walk_core, aim_arms, rest_kneel, KN_CARRY
 from clips2 import gun_path, hands_at, seated
 RD = ('chest', (-.1447, -.0060, .2004), (35.5, 21.2, 10.3))         # where the rifle is in the 'ready' pose
 def ready_gun(s):
@@ -60,9 +60,9 @@ def fall_front(R):
 @clip('fall_side', 'g2', 'g3')
 def fall_side(R):
     """from kneeling behind cover: slumps over to the right and lies on the side"""
-    s = start(R, 'fall_side', 1.35); s.guard = 0; t = s.t; kneel_base(s, t, 1., 0); L = -s.R.P[1][1] / s.h; s.pel_r[:, 0] = -22; s.chest[:] = (-16, 13, 1.5); kneel(s, 'r', (-.235, .235), back=-12, roll=76, pel=(-.030, -.045)); s.clav['r'][:] = 0; p0 = s.pel[0] / s.h
+    s = start(R, 'fall_side', 1.35); s.guard = 0; t = s.t; kneel_base(s, t, 1., 0); L = -s.R.P[1][1] / s.h; s.pel_r[:, 0] = -22; s.chest[:] = (-16, 13, 1.5); rest_kneel(s); s.clav['r'][:] = 0; p0 = s.pel[0] / s.h
     seq(s, [(0, dict(pel=tuple(p0), pr=(-22, 5, 0), ch=(-16, 13, 1.5), hd=(-4, 4, 0), cl=(0, 0), cr=(0, 0))), (.07, dict(pel=(p0[0], p0[1] - .006, p0[2] - .025), pr=(-24, 0, 2), ch=(-30, -4, 6), hd=(-12, 14, -4), cl=(8, 6), cr=(10, 0))), (.24, dict(pel=(p0[0] - .035, p0[1] - .040, p0[2] - .055), pr=(-28, 2, 14), ch=(-34, 6, 24), hd=(-18, 14, 14))), (.48, dict(pel=(p0[0] - .140, L + .290, p0[2] - .07), pr=(-28, 6, 42), ch=(-34, 14, 56), hd=(-24, 22, 38))), (.68, dict(pel=(p0[0] - .205, L + .180, p0[2] - .075), pr=(-30, 8, 74), ch=(-36, 14, 80), hd=(-30, 24, 66), cl=(8, 6), cr=(16, 6)), 'a'), (.80, dict(pel=(p0[0] - .215, L + .172, p0[2] - .08), pr=(-30, 8, 80), ch=(-36, 16, 79), hd=(-30, 24, 92)), 'a'), (.94, dict(hd=(-32, 24, 98))), (1.10, dict(pel=(p0[0] - .220, L + .170, p0[2] - .08), pr=(-34, 8, 82), ch=(-40, 17, 81), hd=(-36, 26, 100), cl=(4, 6), cr=(14, 8)), 'f'), (1.35, dict(pel=(p0[0] - .220, L + .170, p0[2] - .08), pr=(-34, 8, 82), ch=(-40, 17, 81), hd=(-37, 26, 101)), 'f')])
-    legs_free(s, [(0, (86, 8, 4, 84, 0, 0, 0)), (.40, (84, 4, 4, 92, 0, 0, 0)), (.70, (70, -6, 0, 86, -16, 0, 0)), (.92, (56, -10, 0, 74, -24, 0, 0), 'a'), (1.2, (54, -12, 0, 72, -26, 0, 0), 'f')], [(0, (24, 4, 0, 120, -30, 0, 0)), (.40, (34, 2, 0, 112, -30, 0, 0)), (.72, (28, 4, 0, 84, -34, 0, 0)), (1.0, (20, -4, 0, 60, -38, 0, 0)), (1.25, (18, -4, 0, 56, -38, 0, 0), 'f')], [(0, 1), (.20, 1), (.52, 0), (3, 0)])
+    legs_free(s, [(0, (86, 8, 4, 84, 0, 0, 0)), (.40, (100, 4, 4, 116, 14, 0, 0)), (.70, (70, -6, 0, 86, -16, 0, 0)), (.92, (56, -10, 0, 74, -24, 0, 0), 'a'), (1.2, (54, -12, 0, 72, -26, 0, 0), 'f')], [(0, (24, 4, 0, 120, -30, 0, 0)), (.40, (34, 2, 0, 112, -30, 0, 0)), (.72, (28, 4, 0, 84, -34, 0, 0)), (1.0, (20, -4, 0, 60, -38, 0, 0)), (1.25, (18, -4, 0, 56, -38, 0, 0), 'f')], dict(l=[(0, 1), (.32, 1), (.56, 0), (3, 0)], r=[(0, 1), (.20, 1), (.52, 0), (3, 0)]))
     s.hand['l'].fk[:] = K(t, [(0, (30, 10, 20, 70, 0, 0, 0)), (.12, (58, 24, 16, 74, 0, -10, 0)), (.42, (66, 10, 30, 66, 10, -16, 0)), (.76, (62, -14, 40, 58, 20, -14, 0), 'a'), (.98, (54, -20, 44, 62, 20, 10, 0)), (1.2, (52, -20, 44, 64, 20, 12, 0), 'f')]); s.fingers('l', [(0, 'support'), (.16, 'open*.6+relax*.4'), (.9, 'relax')])
     gp, gq = KN_CARRY; F0 = s.frame('spine_03'); I = (np.zeros((s.T, 3)), np.tile([0, 0, 0, 1.], (s.T, 1))); ks = [(0, *F0, np.array(gp) * s.h, ypr(*gq), 's'), (.16, *F0, np.array((-.17, -.05, .20)) * s.h, ypr(40, -10, 16), 's'), (.44, *I, np.array((-.44, .30, .30)) * s.h, ypr(6, 10, 50), 's'), (.66, *I, np.array((-.56, .060, .36)) * s.h, ypr(-6, 0, 86), 'a'), (3, *I, np.array((-.56, .055, .36)) * s.h, ypr(-8, 0, 90), 's')]; p, q = path(ks, t, None); s.grip = 'rifle'; s.weapon(p, q=q); s.hand['l'].w = np.clip(K(t, [(0, 1), (.03, 1), (.14, 0), (3, 0)]), 0, 1); s.hand['r'].pole[:] = (-.5, -.6, .3); s.fingers('r', [(0, 'trigger'), (.7, 'trigger'), (1.1, 'relax*.5+grip*.5')]); s.meta.update(end='side', events=[[.68, 'thud']], start='crouch_idle'); return s
 

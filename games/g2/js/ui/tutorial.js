@@ -2,9 +2,9 @@
 import {h} from './dom.js';
 import {icon, chevronSVG, keepSVG} from './icons.js';
 const STEPS=[
-  { t:'빨간 화살표만 쏜다', legend:1, p:'화면을 끌어 둘러봐라.', at:'mid', check:(s,h0,c)=>c.look>60&&c.age>2.6 },
+  { t:'빨간 화살표만 쏜다', legend:1, p:'화면을 끌어 둘러봐라.', at:'mid', check:(s,h0,c)=>c.look>60&&c.age>2.6||s.phase==='scope' },
   { t:'조준판을 누르고 있기', p:'누르고 있는 동안 조준경을 들여다본다. 그대로 끌어서 겨눈다.', at:'pad', check:s=>s.phase==='scope' },
-  { t:'손을 떼면 발사', p:'가운데 점을 적의 몸통에 놓고 손을 뗀다. 한 발이면 멈춘다. 쏘지 않으려면 X 위에서 떼면 된다.', at:'low', check:(s,h0,c)=>c.shot },
+  { t:'손을 떼면 발사', p:'붉은 네모 안에 가운데 점을 넣는다. ‘지금 쏘기’가 뜨면 손을 뗀다. 쏘지 않으려면 X 위에서 떼면 된다.', at:'low', check:(s,h0,c)=>c.shot },
   { t:'위험하면 숙이기', p:'적이 우리를 보면 숙여라. 숙이고 있는 동안 장전도 할 수 있다.', at:'duck', check:s=>s.cover===true||s.cover>.5||s.ducked },
 ];
 /** 표시 두 가지의 뜻. 안내와 브리핑이 함께 쓴다 */
@@ -14,11 +14,14 @@ export function createTutorial({hud, stage, mission, done}){
   const lk=mission.look; mission.look=(x,y)=>{ c.look+=Math.abs(x)+Math.abs(y); return lk.call(mission,x,y) };
   function show(){ const s=STEPS[i], u=stage.u, W=stage.w, H=stage.h; box.hidden=false; const rect=el=>{ const r=el.getBoundingClientRect(), a=stage.toLocal(r.left,r.top); return {x:a.x+r.width/2,y:a.y+r.height/2,r:r.width/2+10*u} };
     let hole=null, y; if(s.at==='pad'||s.at==='low'){ hole=s.at==='pad'?rect(hud.q.pad):null; y=s.at==='pad'?H-330*u:H*.13 } else if(s.at==='duck'){ hole=rect(hud.q.duck); y=H-330*u } else y=H*.60;
-    box.innerHTML=''; if(hole) box.append(h('div.ring',{style:{left:hole.x+'px',top:hole.y+'px',width:hole.r*2+'px',height:hole.r*2+'px'}})); if(s.at==='mid') box.append(h('div.finger.drag',{style:{left:W*.42+'px',top:H*.44+'px'},html:icon('tap')}));
+    box.innerHTML=''; if(hole) box.append(h('div.ring',{style:{left:hole.x+'px',top:hole.y+'px',width:hole.r*2+'px',height:hole.r*2+'px'}})); if(s.at==='mid') box.append(h('div.finger.drag',{style:{left:W*.64+'px',top:H*.53+'px'},html:icon('tap')}));
     box.append(h('div.say.paper'+(s.at==='mid'?'.side':''),{style:{top:y+'px'}},h('small','노을 하사'),h('b',s.t),s.legend?legend():null,h('p',s.p),h('div.dots',STEPS.map((_,k)=>h('i'+(k<=i?'.on':'')))))) }
   function hide(){ box.hidden=true; box.innerHTML='' }
-  function next(){ i++; if(i>=STEPS.length){ hide(); alive=false; mission.look=lk; off.forEach(f=>f()); done(); return } show() }
-  return { update(dt){ if(!alive) return; const s=mission.state||{}; if(s.phase==='intro') return; if(s.phase==='end'){ hide(); alive=false; done(); return } if(i<0){ wait+=dt; if(wait>.8){ wait=0; next() } return } if(wait>0){ wait-=dt; if(wait<=0) next(); return } c.age+=dt; if(STEPS[i].check(s,hud,c)){ hide(); wait=.55 } },
+  function next(){ i++; while(i<2&&mission.state?.phase==='scope'||i===2&&c.shot) i++; /* 이미 해 본 걸음은 건너뛴다 */ if(STEPS[i]?.at==='duck'&&mission.state?.phase==='scope'){ c.hid=true; return } if(i>=STEPS.length){ hide(); alive=false; mission.look=lk; off.forEach(f=>f()); done(); return } show() }
+  return { update(dt){ if(!alive) return; const s=mission.state||{}; if(s.phase==='intro') return; if(s.phase==='end'){ hide(); alive=false; done(); return } if(i<0){ wait+=dt; if(wait>.8){ wait=0; next() } return } if(wait>0){ wait-=dt; if(wait<=0) next(); return } c.age+=dt;
+    // 숙이기 안내: 조준경을 들여다보는 동안에는 숙이기 단추가 없으니 감추고, 모두 9초가 지나면 스스로 접는다
+    if(STEPS[i].at==='duck'){ const inS=s.phase==='scope'||s.phase==='bulletcam'; if(inS!==!!c.hid){ c.hid=inS; if(inS) hide(); else show() } if(inS) return; if((c.dt=(c.dt||0)+dt)>9){ next(); return } }
+    if(STEPS[i].check(s,hud,c)){ hide(); wait=.55 } },
     get step(){ return i }, skip(){ i=STEPS.length-1; next() }, destroy(){ alive=false; off.forEach(f=>f()); mission.look=lk } };
 }
 

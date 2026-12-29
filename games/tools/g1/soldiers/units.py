@@ -424,3 +424,4 @@ def in_medic():
     """인도 제60공수야전의무대: 적갈색 베레모, 영국식 전투복, 의무 가방"""
     m=ally('uk','uk2','b',None,'ukweb','ukweb',pack=False,pouch=False); hats.beret(m,'bmar',1); medic_kit(m,3.25,'ukweb'); return medicu('in_medic',m,mark={'S':(2,-12,['WW','WW']),'SE':(6,-12,['WW','WW']),'E':(7,-12,['W','W'])},shine=None)
 
+import looks      # 같은 병과의 다른 사람들(_b _c _d _w)

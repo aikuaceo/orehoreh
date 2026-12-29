@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import {REF,GAIN} from './skin.js';
 // 부품 가운데 살(정점 알파 0, skin.js)은 REF 에 맞춘 뒤 살빛을 곱하고, 얼굴 그림에 구워진 그늘을 절반만 남긴다(눈·눈썹은 그대로)
 export const SLOT=58*16, SNOW={value:0};
+// 조준경을 들여다볼 때만 사람 가장자리에 도는 옅은 빛(밤에 배경에 묻히지 않게). 세기는 mission.js 의 setRim 이 정한다
+export const RIM={value:new THREE.Vector3()};
 const VP=`
 flat varying vec4 vPa; flat varying vec4 vPb; flat varying vec4 vPc; flat varying vec4 vPd; varying vec3 vPp; varying vec3 vPn;`;
 const FN=`
@@ -12,7 +14,8 @@ float pHash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
 vec3 pGlove(float g){ return vec3(mod(g,64.),mod(floor(g/64.),64.),floor(g/4096.))/31.; }
 float pNoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(pHash(i),pHash(i+vec2(1,0)),f.x),mix(pHash(i+vec2(0,1)),pHash(i+1.),f.x),f.y); }`;
 const AO=THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity','* aoMapIntensity*(1.-.6*gSk)')+'\n reflectedLight.indirectDiffuse*=1.+.18*gSk;';                       // 살에는 그늘 그림을 덜 먹인다(모자 밑 얼굴이 숯처럼 까매지지 않게)
-export function person(m,{part='body',hand=null}={}){ const kit=part!=='body'; const U={uHand:{value:hand?new THREE.Vector4(...hand):new THREE.Vector4(2,2,3,3)},uSnow:SNOW}; m.userData.u=U; const prev=m.onBeforeCompile;
+export function person(m,{part='body',hand=null}={}){ if(m.userData.person) return m; m.userData.person=true;      // 같은 재질을 두 번 고치면 셰이더가 깨진다
+  const kit=part!=='body'; const U={uHand:{value:hand?new THREE.Vector4(...hand):new THREE.Vector4(2,2,3,3)},uSnow:SNOW,uRim:RIM}; m.userData.u=U; const prev=m.onBeforeCompile;
   m.onBeforeCompile=function(s,r){ prev?.call(this,s,r); Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>'+VP).replace('#include <begin_vertex>',`#include <begin_vertex>
  vPp=position; vPn=normal;
@@ -21,7 +24,7 @@ export function person(m,{part='body',hand=null}={}){ const kit=part!=='body'; c
  #else
   vPa=vec4(1.); vPb=vec4(1.,.2,0.,.5); vPc=vec4(1.); vPd=vec4(1.);
  #endif`);
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 uHand; uniform float uSnow; float gSk=0.;'+VP+FN).replace('#include <map_fragment>',`#include <map_fragment>
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 uHand; uniform float uSnow; uniform vec3 uRim; float gSk=0.;'+VP+FN).replace('#include <map_fragment>',`#include <map_fragment>
  if(vPb.x<.999){ float dz=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); if(dz>=vPb.x) discard; }
  float pMud=0., pDust=0.;
  {
@@ -48,7 +51,7 @@ export function person(m,{part='body',hand=null}={}){ const kit=part!=='body'; c
  else { diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.235,.185,.125),pMud*.80); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.31,.235),pDust*.42); }
  }`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  roughnessFactor=min(1.,roughnessFactor+.25*pMud+.15*pDust);`).replace('#include <aomap_fragment>',`${AO}
- { float pf=1.-saturate(dot(normal,normalize(vViewPosition))); pf*=pf*pf; vec3 pc=max(diffuseColor.rgb,vec3(.03)); reflectedLight.indirectDiffuse+=min(reflectedLight.indirectDiffuse/pc,vec3(2.))*pf*${kit?'.045':'.085'}; reflectedLight.directDiffuse+=min(reflectedLight.directDiffuse/pc,vec3(3.))*pf*${kit?'.03':'.06'}; }`) }; const k0=m.customProgramCacheKey; m.customProgramCacheKey=function(){ return (k0?k0.call(this):'')+'|사람'+part }; return m }
+ { float pf=1.-saturate(dot(normal,normalize(vViewPosition))), rm=smoothstep(.15,1.,pf); pf*=pf*pf; vec3 pc=max(diffuseColor.rgb,vec3(.03)); reflectedLight.indirectDiffuse+=min(reflectedLight.indirectDiffuse/pc,vec3(2.))*pf*${kit?'.045':'.085'}; reflectedLight.directDiffuse+=min(reflectedLight.directDiffuse/pc,vec3(3.))*pf*${kit?'.03':'.06'}; vec3 rt=diffuseColor.rgb/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.06); reflectedLight.indirectDiffuse+=uRim*(rt*rt*(.62+.5*rm)+.3*rm*rm); }`) }; const k0=m.customProgramCacheKey; m.customProgramCacheKey=function(){ return (k0?k0.call(this):'')+'|사람'+part }; return m }
 export function bodyMaterial({map,normalMap,orm=null,hand,quality}){ map.colorSpace=THREE.SRGBColorSpace; for(const t of [map,normalMap,orm]) if(t){ t.flipY=false; t.anisotropy=quality==='low'?2:4; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter } const m=new THREE.MeshStandardMaterial({name:'person',map,normalMap,normalScale:new THREE.Vector2(1.15,-1.15),roughness:orm?1:.94,metalness:0,aoMap:orm,aoMapIntensity:1,roughnessMap:orm}); m.defines={...m.defines,CHAR_KEY:1}; return person(m,{part:'body',hand}) }
 // 발밑 그늘: 모든 사람이 InstancedMesh 하나를 나눠 쓴다
 export function blobMesh(n){ const g=new THREE.PlaneGeometry(2,2); g.rotateX(-Math.PI/2); const a=new THREE.InstancedBufferAttribute(new Float32Array(n),1); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aK',a);

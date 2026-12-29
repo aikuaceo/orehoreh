@@ -145,8 +145,8 @@ export const Aiming = {
     _e.set(this.player.pitch + s.offPitch * k, this.player.yaw + s.offYaw * k, 0);
     return out.set(0, 0, -1).applyEuler(_e);
   },
-  fireDir() {
-    const d = this.aimDir(_v), m = this.w.moa * .000291 * .5;
+  fireDir(spread = 1) {
+    const d = this.aimDir(_v), m = this.w.moa * .000291 * .5 * spread;
     const a = Math.atan2(-d.x, -d.z) + this.R.norm() * m, b = Math.asin(clamp(d.y, -1, 1)) + this.zeroA + this.R.norm() * m;
     return [-Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)];
   },
@@ -191,7 +191,7 @@ export const Aiming = {
     if (this.def.noFire) { this.refused(this.def.noFire); return false }
     const bl = this.blockedBy();
     if (bl) { this.refused(bl); return false }
-    const dir = this.fireDir(), from = [P.pos.x, P.pos.y - .045, P.pos.z];
+    const from = [P.pos.x, P.pos.y - .045, P.pos.z], dir = this.shotDir(from);
     P.mag--; this.tally.shots++;
     const r = this.shots.fire({from, dir, ammo: this.ammo, owner: 'player'});
     r.main = true; this.lastShot = r;
@@ -220,8 +220,18 @@ export const Aiming = {
     this.emit('refuse', {reason}); audio.sfx('ui_deny', {vol: .5});
     if (reason === 'civilian' && this.once('refCiv')) this.radio('노을 하사', '잠깐, 사람들이 선 위에 있다. 지나가면 쏴.', ['사람들']);
   },
-  // 지금 쏘면 무엇을 맞힐지 미리 날려 본다(표적은 지금 속도로 움직인다고 본다)
-  predict(from, dir) {
+  // '지금 쏘기'가 떠 있으면 약속대로 맞아야 한다(쉬움·보통). 총구가 튀는 폭을 빼고, 이대로 닿지 않으면 관측수가 셈해 둔 방향(네모)으로 쏜다
+  shotDir(from) {
+    const A = this.state.scope?.aim, o = this._aimAt;
+    if (!A?.hot || !o || A.of !== o.id || !this.aimHelp()) return this.fireDir();
+    const d = this.fireDir(0), veh = !!(o.def && o.size), D = o.pos.distanceTo(this.player.pos);
+    if (!(veh && Math.abs(o.speed || 0) > 1.5)) { const r = this.predict(from, d, D + 60); if (veh ? r?.meta?.vehicle === o : r?.actor && !/arm|leg/.test(r.part)) return d }
+    // 방금 숨었거나 방패에 가렸으면 드러난 다른 곳으로. 어디에도 닿지 않으면 겨눈 그대로 쏜다
+    for (const k of veh ? [A.part] : [A.part, 'chest', 'head', 'belly']) { this.aimSpot(o, k, _w); this.aimSolve(o, A, _w.toArray(), true); if (A.dir) return A.dir }
+    return d;
+  },
+  // 지금 쏘면 무엇을 맞힐지 미리 날려 본다(표적은 지금 속도로 움직인다고 본다). far 를 주면 그 거리(m)를 넘은 자리에서 그만둔다
+  predict(from, dir, far = 0) {
     const r = new Round(this.ammo, from, dir.map(x => x * this.ammo.v0), this.atm), a = [0, 0, 0];
     for (let i = 0; i < 700 && r.t < 3; i++) {
       a[0] = r.p[0]; a[1] = r.p[1]; a[2] = r.p[2];
@@ -230,12 +240,13 @@ export const Aiming = {
       let who = null, k = 2;
       for (const o of this.actors) {
         if (o.side !== 'enemy' || !o.alive || o.safe) continue;
-        const vx = -Math.sin(o.yaw) * o.speed * r.t, vz = -Math.cos(o.yaw) * o.speed * r.t;
-        const h = o.hitTest([a[0] - vx, a[1], a[2] - vz], [r.p[0] - vx, r.p[1], r.p[2] - vz]);
+        const vx = -Math.sin(o.yaw) * o.speed * r.t, vz = -Math.cos(o.yaw) * o.speed * r.t, vy = o.speed > .1 ? (o.vy || 0) * r.t : 0;
+        const h = o.hitTest([a[0] - vx, a[1] - vy, a[2] - vz], [r.p[0] - vx, r.p[1] - vy, r.p[2] - vz]);
         if (h && h.k < k) { k = h.k; who = o; who._part = h.part }
       }
       const w = this.phys.ray(a, [(r.p[0] - a[0]) / D, (r.p[1] - a[1]) / D, (r.p[2] - a[2]) / D], D);
       if (w && (!who || w.t / D < k)) return {point: w.point, wall: true, meta: w.meta, t: r.t};
+      if (far && !who && Math.hypot(r.p[0] - from[0], r.p[2] - from[2]) > far) return null;
       if (who) return {point: [lerp(a[0], r.p[0], k), lerp(a[1], r.p[1], k), lerp(a[2], r.p[2], k)], actor: who, part: who._part, t: r.t};
     }
     return null;

@@ -56,6 +56,7 @@ const KEEP = ['id', 'yaw', 'wantYaw', 'speed', 'hp', 'state', 't', 'alert', 'wna
 
 export class Actor {
   static create(M, def, spawn) {
+    if (M.cast && !M.cast.has(def.type)) { M.cast.add(def.type); console.error('[사람] 미리 받지 않은 종류 ' + def.type + ' (' + M.def.battle + '): 임무 자료의 cast 에 적어 주세요. 옷과 장비가 맞지 않게 보입니다') }
     const c = M.pool.spawn(def.type, spawn);
     shadowPerson(c.body); shadowPerson(c.gear);
     M.scene.add(c.group); M.gfx.keyMaterials?.(c.group);

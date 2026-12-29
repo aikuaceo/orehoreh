@@ -11,7 +11,7 @@ function studio(R){ // 금속에 비칠 방: 왼쪽 위 천막 틈으로 드는 
   box(5,2.2,[-5,6,-4],'#ffe2b4',7); box(1.2,6,[-7,3,2],'#cfe0ea',2.2); box(2.6,1.2,[5,5,3],'#ffb060',3.2); box(6,.6,[1,7,5],'#dfe8ea',2.4); const p=new THREE.PMREMGenerator(R), t=p.fromScene(s,.03).texture; p.dispose(); return t }
 const lathe=(pts,m,seg=20)=>{ const me=new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),seg),m); me.castShadow=me.receiveShadow=true; return me };
 export async function createBench({canvas, quality='high', onEvent=()=>{}}){
-  const low=quality==='low', R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}); R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap; R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.06;
+  const low=quality==='low', R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}); R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFShadowMap; R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.06;
   const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(26,1,.05,12); scene.background=new THREE.Color('#14110b'); scene.environment=studio(R); scene.environmentIntensity=.85;
   const sun=new THREE.DirectionalLight('#ffe0b0',3.4); sun.position.set(-1.1,1.7,-.75); sun.castShadow=true; sun.shadow.mapSize.set(low?1024:2048,low?1024:2048); Object.assign(sun.shadow.camera,{left:-.85,right:.85,top:.85,bottom:-.85,near:.3,far:4}); sun.shadow.bias=-.0004; sun.shadow.normalBias=.0015; sun.shadow.radius=3; const lamp=new THREE.PointLight('#ff9a44',.75,3,1.6); lamp.position.set(.75,.55,.75); scene.add(sun,lamp,new THREE.HemisphereLight('#a9bcc4','#4a3a22',.55));
   // 작업대와 천
@@ -41,6 +41,7 @@ export async function createBench({canvas, quality='high', onEvent=()=>{}}){
     update(dt){ idleT+=dt; if(!S.drag){ S.rollTo*=Math.exp(-dt*2.6); S.yawTo*=Math.exp(-dt*3) } const k=1-Math.exp(-dt*9); S.roll+=(S.rollTo-S.roll)*k; S.yaw+=(S.yawTo-S.yaw)*k; const up=clamp(Math.abs(S.roll)*.9,0,1)*.075+(S.drag?.012:0); S.lift+=(up-S.lift)*k; S.slide+=(S.slideTo-S.slide)*(1-Math.exp(-dt*(S.slideTo?14:7)));
       if(cur){ cur.idle(dt,{}); const g=cur.gun; tmpQ.setFromAxisAngle(axis,S.roll); g.quaternion.setFromAxisAngle(V(0,1,0),S.yaw).multiply(tmpQ).multiply(base); g.position.copy(mid).applyQuaternion(g.quaternion).multiplyScalar(-1); g.position.y+=.034+S.lift+S.slide*.10; g.position.addScaledVector(axis,S.slide*(S.slideTo?1.5:-1.5)); g.updateMatrixWorld(true) }
       const c=1-Math.exp(-dt*6); C.x+=(W.x-C.x)*c; C.z+=(W.z-C.z)*c; C.d+=(W.d-C.d)*c; const pitch=1.24; cam.position.set(C.x,Math.sin(pitch)*C.d,C.z+Math.cos(pitch)*C.d); cam.lookAt(C.x,.01,C.z); cam.updateMatrixWorld(); glow*=Math.exp(-dt*2.2); if(part&&cur){ toWorld(PART[part],glowL.position); glowL.position.y+=.16 } glowL.intensity=glow*1.4; R.render(scene,cam) },
+    again(){ scene.environment=studio(R) },   // 그림 기억을 돌려받은 뒤
     still(){ return canvas.toDataURL('image/png') }, destroy(){ token++; cur?.dispose?.(); scene.environment?.dispose(); scene.traverse(o=>{ o.geometry?.dispose(); [].concat(o.material||[]).forEach(m=>{ m.map?.dispose(); m.normalMap?.dispose(); m.dispose() }) }); R.dispose(); R.forceContextLoss?.() }, scene, cam, R };
   return T;
 }

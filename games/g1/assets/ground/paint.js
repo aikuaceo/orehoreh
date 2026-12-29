@@ -25,6 +25,7 @@ function redist(f, nx, ny) {
   for (let k = 0; k < N; k++) if (D[k] === -6) f[k] = -6;
 }
 const blend = (a, b, t) => ({px: a.px.map((c, i) => mix(c, b.px[i], t)), pal: a.pal.map((c, i) => mix(c, b.pal[i], t))});
+const tone3 = (t, r, g, b) => { const f = c => pack(Math.min(255, (c & 255) * r), Math.min(255, (c >> 8 & 255) * g), Math.min(255, (c >> 16 & 255) * b)); return {px: t.px.map(f), pal: t.pal.map(f)}; };      // 결은 두고 빛깔만 옮긴다
 const NIGHTISH = pack(38, 36, 62), shade = (c, k) => k < 1 ? mix(mul(c, k), NIGHTISH, (1 - k) * .28) : mul(c, k);      // 어두워질 때 살짝 푸른 보랏빛
 
 let TEX = null;
@@ -53,14 +54,16 @@ const SOFT = {snow: 255, mud: 180, paddy: 170, beach: 160, sand: 150, trench: 12
 
 export async function createGround(map, {assets = null, M = null, season = M?.season || map.season || 'summer'} = {}) {
   M ||= buildMap(map); const X = await loadTex(), seed = M.seed, W0 = M.w, H0 = M.h, nx = Math.ceil(W0 / C8) + 2, ny = Math.ceil(H0 / C8) + 2;
-  const f0 = M.base === 'paddy' ? 'grass' : M.base, snowy = f0 === 'snow', texOf = k => X[k === 'grass' ? 'grass_' + season : k] || X.dirt;
-  const base = texOf(f0), grassT = snowy ? X.snow : f0 === 'grass' ? base : X['grass_' + season], soil = X.soil, lip = snowy ? X.snow.pal : f0 === 'grass' ? base.pal : f0 === 'beach' ? X.beach.pal : f0 === 'city' ? X.city.pal : grassT.pal;
+  const f0 = M.base === 'paddy' ? 'grass' : M.base, snowy = f0 === 'snow', dim = (t, k) => t.dim ||= tone3(t, k, k, k + .02), texOf = k => k === 'grass' ? dim(X['grass_' + season], .915) : k === 'mud' || !X[k] || k === 'dirt' ? dim(X[k] || X.dirt, .94) : X[k];      // 바탕 풀과 흙은 한 단 어둡게: 사람이 땅에서 또렷이 떠오른다(기준 화면의 땅 밝기 0.31, 우리 0.37 → 0.34)
+  const base = texOf(f0), grassT = snowy ? X.snow : f0 === 'grass' ? base : texOf('grass'), soil = X.soil, lip = snowy ? X.snow.pal : f0 === 'grass' ? base.pal : f0 === 'beach' ? X.beach.pal : f0 === 'city' ? X.city.pal : grassT.pal;
   const faceP = {rock: X.rock.pal, city: X.city.pal, snow: X.rock.pal}[f0] || soil.pal, s0 = seed * 13, buf = new Uint32Array(64), dep = new Uint8Array(64), G = [0, 0], o = {};
   const DRY = hx({summer: '#8d8657', spring: '#8f9458', autumn: '#94804c', winter: '#8b8468'}[season] || '#8d8657'), water = X.water0, shallowC = hx('#6d9aa0'), foam = hx('#c3dcd8'), rime = hx('#e9f2f5');
 
   // 칸 가운데 값(안쪽 음수) → 격자점 값(안쪽 양수)
   const F = {}, node = name => { const S = M.sds[name]; if (!S) return null; const {gw, gh} = M, f = new Float32Array(nx * ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = Math.max(0, Math.min(gw - 1, i - 1)), b = Math.min(gw - 1, i), c = Math.max(0, Math.min(gh - 1, j - 1)) * gw, d = Math.min(gh - 1, j) * gw; f[j * nx + i] = -(S[c + a] + S[c + b] + S[d + a] + S[d + b]) / 4; } return f; };
   for (const [k, n] of Object.entries({forest: 'forest', ash: 'crater', paddy: 'paddy', road: 'road', rail: 'rail', river: 'river', sea: 'sea', stream: 'stream', ford: 'ford', ice: 'ice', h1: 'hill1', h2: 'hill2', h3: 'hill3'})) { const f = node(n); if (f) F[k] = f; }
+  // 여울의 거리장은 띠 바로 곁까지만 재어 두었으므로(그 밖은 '아주 멀다'), 부드러운 끝을 그리도록 여기서 넉넉히 다시 잰다
+  if (F.ford) for (const l of M.lines) if (l.t === 'ford') { const [[ax, ay], [bx, by]] = [l.pts[0], l.pts[l.pts.length - 1]], ux = bx - ax, uy = by - ay, q = ux * ux + uy * uy || 1, R = l.w / 2 + 110; for (let j = Math.max(0, (Math.min(ay, by) - R) / C8 | 0), j1 = Math.min(ny - 1, (Math.max(ay, by) + R) / C8 + 1 | 0); j <= j1; j++) for (let i = Math.max(0, (Math.min(ax, bx) - R) / C8 | 0), i1 = Math.min(nx - 1, (Math.max(ax, bx) + R) / C8 + 1 | 0); i <= i1; i++) { const X = i * C8 - ax, Y = j * C8 - ay, t = Math.max(0, Math.min(1, (X * ux + Y * uy) / q)), d = l.w / 2 - Math.hypot(X - ux * t, Y - uy * t); if (d > F.ford[j * nx + i] && F.ford[j * nx + i] < -8) F.ford[j * nx + i] = d; } }
   if (M.base === 'paddy' && !F.paddy) F.paddy = new Float32Array(nx * ny).fill(400);                    // 바탕이 논이면 전체를 논으로
   const hill0 = F.h1 || F.h2 || F.h3;
   // 얼음: 되풀이되지 않는 큰 얼룩(IT), 바람에 쓸려 쌓인 눈(IS), 이리저리 갈라진 금(IC)
@@ -77,13 +80,13 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   // 눈 덮인 길: 바퀴 사이와 가장자리에 남은 눈
   const RN = f0 === 'snow' && F.road ? new Float32Array(nx * ny) : null; if (RN) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (F.road[k] > -12) RN[k] = vnoise(i / 7, j / 6, s0 + 51) * .8 + vnoise(i / 2.2, j / 2, s0 + 52) * .4; }
   // 닳은 자리: 풀밭의 맨흙, 눈밭에 드러난 땅, 흙밭에 남은 풀, 부서진 포장 + 집 앞마당. 너무 고른 바탕을 깨 준다
-  const HOUSE = /^(choga|giwa|shop|office|church|school|hut)/, yards = M.props.filter(p => HOUSE.test(p.id)), wearK = {grass: .43, snow: .6, dirt: .4, city: .5}[f0];
+  const HOUSE = /^(choga|giwa|shop|office|church|school|hut)/, yards = M.props.filter(p => HOUSE.test(p.id)), wearK = {grass: .5, snow: .64, dirt: .47, city: .54}[f0];
   if (wearK && f0 === M.base) {
     const f = F.wear = new Float32Array(nx * ny).fill(-99); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, x = i * 8 + vnoise(i / 7, j / 7, s0 + 23) * 26, y = j * 8 + vnoise(i / 7, j / 7, s0 + 24) * 20, rd = F.road ? Math.max(0, 1 + F.road[k] / 80) : 0, n = vnoise(x / 150, y / 88, s0 + 21) * .8 + vnoise(x / 46, y / 30, s0 + 22) * .26 + rd * .16 * (f0 === 'city' ? 0 : 1); f[k] = (n - wearK) * 76; }
     if (f0 !== 'city') for (const p of yards) { const w = (p.def?.hw || 50) * 1.35 + 10, h = (p.def?.hh || 30) * 1.25 + 22, cy = p.y + 16; for (let j = Math.max(0, (cy - h * 1.6) / 8 | 0); j < Math.min(ny, (cy + h * 1.6) / 8); j++) for (let i = Math.max(0, (p.x - w * 1.6) / 8 | 0); i < Math.min(nx, (p.x + w * 1.6) / 8); i++) { const q = Math.hypot((i * 8 - p.x) / w, (j * 8 - cy) / h) + vnoise(i / 3, j / 3, s0 + 5) * .16, k = j * nx + i; f[k] = Math.max(f[k], (1 - q) * h * .9); } }
     redist(f, nx, ny); const op = f0 === 'grass' ? 9 : 12; for (let k = 0; k < f.length; k++) f[k] -= op; redist(f, nx, ny); for (let k = 0; k < f.length; k++) f[k] += op;      // 가는 꼬리는 지우고 둥근 자리만 남긴다
   }
-  const WT = f0 === 'dirt' ? blend(X['grass_' + season], X.dirt, .45) : f0 === 'city' ? blend(X.soil, X.city, .35) : f0 === 'snow' ? blend(X.dirt, X.snow, .3) : blend(X.dirt, base, .4);
+  const WT = f0 === 'dirt' ? blend(X['grass_' + season], X.dirt, .45) : f0 === 'city' ? blend(X.soil, X.city, .35) : f0 === 'snow' ? blend(X.dirt, X.snow, .42) : blend(X.dirt, base, .56);
   const areas = Object.keys(M.sds).filter(k => k.startsWith('area_') && (F[k] = node(k))), beach = f0 === 'beach' || areas.includes('area_beach'), hill = ['h1', 'h2', 'h3'].filter(k => F[k]);
   // 다른 바탕 위의 도시 구역: 돌판이 빠져 흙이 드러난 자리(눈 온 곳은 쌓인 눈)
   const WTC = snowy ? X.snow : blend(X.soil, X.city, .35);
@@ -99,9 +102,23 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
     for (let j = Math.max(0, (y0 - 96) / 8 | 0); j < Math.min(ny, (y1 + 96) / 8); j++) for (let i = Math.max(0, (x0 - 96) / 8 | 0); i < Math.min(nx, (x1 + 96) / 8); i++) { nearest(i * 8, j * 8, l.pts, l.cum, l.all, q); if (q.d > 92 || q.u < 2 || q.u > l.len - 2) continue; const k = j * nx + i; F.sea[k] = crossOf(l, q) * bal > 0 ? Math.max(F.sea[k], q.d) : Math.min(F.sea[k], -q.d - .01); }
   }
   for (const l of LC) { let rx = 0, ry = 0; for (let n = 0; n < l.pts.length - 1; n++) { rx -= l.pts[n + 1][1] - l.pts[n][1]; ry += l.pts[n + 1][0] - l.pts[n][0]; } l.low = l.l.f?.low === 'left' ? -1 : l.l.f?.low === 'right' ? 1 : Math.abs(ry) > .25 * l.len ? Math.sign(ry) : Math.sign(rx) || 1; }      // 벼랑의 낮은 쪽: 남쪽(거의 세로면 동쪽)
-  const paved = M.lines.some(l => l.t === 'road' && /paved|city|cobble/.test(l.kind)), roadT = paved ? X.cobble : snowy ? X.dirt : f0 === 'grass' || f0 === 'beach' ? X.sand : X.dirt, roadW = M.lines.find(l => l.t === 'road')?.w || 72;
+  const paved = M.lines.some(l => l.t === 'road' && /paved|city|cobble/.test(l.kind)), roadT = paved ? X.cobble : snowy ? X.dirt : f0 === 'grass' || f0 === 'beach' ? tone3(X.sand, .87, .94, 1.17) : X.dirt,      // 흙길은 햇빛을 받으면 주황으로 뜨므로 한 단 차분하게(카키 옷이 묻히지 않게)
+     roadW = M.lines.find(l => l.t === 'road')?.w || 72;
   const Rw = rng(seed * 5 + 11), LW = []; if (f0 !== 'city' && M.base !== 'paddy') for (let k = 0; k < W0 * H0 / 1.1e6 + 1; k++) { const rp = M.lines.filter(l => l.t === 'road'), r = rp.length ? rp[Rw() * rp.length | 0] : null, a = r ? r.pts[Rw() * r.pts.length | 0] : [Rw() * W0, Rw() * H0]; let x = a[0], y = a[1], h = Rw() * 6.28; const pts = []; for (let i = 0; i < 26; i++) { pts.push([x, y]); h += (Rw() - .5) * .3; x += Math.cos(h) * 20; y += Math.sin(h) * 15; if (M.sd('river', x, y) < 22 || M.sd('hill1', x, y) < 24 && M.sd('hill1', x, y) > -24 || M.sd('paddy', x, y) < 8) break; } if (pts.length > 6) LW.push({...polyline(pts), half: 0}); }
   const BR = M.bridges.map(b => ({ax: b.ax, ay: b.ay, dx: Math.cos(b.ang), dy: Math.sin(b.ang), L: b.len, half: b.w / 2, kind: b.kind, f: b.f, gap: b.broken ? b.f?.gap || [.38, .64] : null}));
+
+  // 들판 한가운데서 끊기는 길: 잘린 듯 둥글게 끝나지 않고 가늘어지며 풀 속으로 사라진다(지도 끝·다른 길·다리·물가로 이어지는 끝은 그대로 둔다)
+  if (F.road) {
+    const RD = M.lines.filter(l => l.t === 'road'), foot = [0, 0], segD = (x, y, P) => { let m = 1e9; for (let i = 0; i + 1 < P.length; i++) { const [ax, ay] = P[i], bx = P[i + 1][0] - ax, by = P[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1))), d = Math.hypot(x - ax - bx * t, y - ay - by * t); if (d < m) { m = d; foot[0] = ax + bx * t; foot[1] = ay + by * t; } } return m; };
+    for (const l of RD) for (const P of [l.pts, [...l.pts].reverse()]) {
+      const [ax, ay] = P[0], h = l.w / 2; if (ax < 48 || ay < 48 || ax > W0 - 48 || ay > H0 - 48 || RD.some(m => m !== l && segD(ax, ay, m.pts) < m.w / 2 - 6) || M.bridges.some(b => segD(ax, ay, [[b.ax, b.ay], [b.bx, b.by]]) < b.w / 2 + 70) || ['ford', 'river', 'sea', 'stream', 'ice'].some(k => F[k] && sample(F[k], ax, ay) > -64)) continue;
+      let to = null, gap = 76; for (const m of RD) if (m !== l) { const d = segD(ax, ay, m.pts) - m.w / 2; if (d < gap) { gap = d; to = [[ax, ay], [foot[0], foot[1]]]; } }
+      if (to) { for (let j = Math.max(0, (Math.min(ay, to[1][1]) - 60) / 8 | 0); j < Math.min(ny, (Math.max(ay, to[1][1]) + 60) / 8); j++) for (let i = Math.max(0, (Math.min(ax, to[1][0]) - 60) / 8 | 0); i < Math.min(nx, (Math.max(ax, to[1][0]) + 60) / 8); i++) { const k = j * nx + i; F.road[k] = Math.max(F.road[k], h - segD(i * 8, j * 8, to)); } continue; }      // 큰길 코앞에서 끊긴 오솔길은 큰길까지 잇는다
+      const others = (x, y) => { let v = -99; for (const m of RD) if (m !== l) v = Math.max(v, m.w / 2 - segD(x, y, m.pts)); return v; };
+      let q = P[1] || P[0]; for (const p of P) if (Math.hypot(p[0] - ax, p[1] - ay) > 60) { q = p; break; } const L = Math.hypot(q[0] - ax, q[1] - ay) || 1, dx = (q[0] - ax) / L, dy = (q[1] - ay) / L, R = 150;
+      for (let j = Math.max(0, (ay - R) / 8 | 0); j < Math.min(ny, (ay + R) / 8); j++) for (let i = Math.max(0, (ax - R) / 8 | 0); i < Math.min(nx, (ax + R) / 8); i++) { const k = j * nx + i; if (F.road[k] < -24) continue; const u = (i * 8 - ax) * dx + (j * 8 - ay) * dy, t = Math.max(0, Math.min(1, (u + 6) / 124)); if (t < 1 && Math.hypot(i * 8 - ax, j * 8 - ay) < R) { const o = others(i * 8, j * 8); if (o < F.road[k] - 1) F.road[k] = Math.max(o, F.road[k] - (h + 7) * (1 - t * t * (3 - 2 * t)) - (vnoise(i / 1.9, j / 1.5, s0 + 181) * .5 + .5) * 21 * (1 - t)); } }
+    }
+  }
 
   // 기울기(부드럽게 보간) → 바깥으로 향하는 방향
   const grads = {}, gradOf = name => { if (grads[name]) return grads[name]; const f = F[name], g = new Float32Array(f.length * 2); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i; if (f[k] < -90 || f[k] > 90) continue; const x = f[k - 1] - f[k + 1], y = f[k - nx] - f[k + nx], l = Math.hypot(x, y) || 1; g[k * 2] = x / l; g[k * 2 + 1] = y / l; } return grads[name] = g; };
@@ -113,6 +130,12 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   // ── 바위 바닥: 물결치는 높낮이를 네 톤으로 끊고, 꺼지는 모서리에 그늘, 솟는 모서리에 빛. 되풀이되지 않는다 ──
   const ROKP = X.rock.pal, ROKT = [ROKP[1], mix(ROKP[1], ROKP[2], .5), ROKP[2], mix(ROKP[2], ROKP[3], .4)], rockL = (x, y) => { const u = x + (vnoise(x / 37, y / 29, s0 + 91) - .5) * 34, v = y + (vnoise(x / 31, y / 33, s0 + 92) - .5) * 24, t = vnoise(u / 64, v / 40, s0 + 93) * .62 + vnoise(u / 22, v / 15, s0 + 94) * .38; return t < .36 ? 0 : t < .52 ? 1 : t < .67 ? 2 : 3; };
   function rocky(x, y) { const a = rockL(x, y), b = rockL(x - 1, y - 2); if (b > a && js(x >> 1, y) > -.35) return b - a > 1 || js(x >> 2, y >> 2) > .05 ? ROKP[0] : ROKP[4]; if (a > b && a > 1 && js(x >> 2, y >> 1) > 0) return ROKP[3]; return hash2(x >> 1, y, 78) > .995 ? ROKP[0] : ROKT[a]; }
+  // ── 여울: 곧은 띠가 아니라 들쭉날쭉한 자갈 여울목. fordAt 은 안쪽일수록 큰 값(-99 = 멀다), peb 은 물 밑 자갈 하나하나(0 없음 1 그늘 2 바탕 3 빛) ──
+  const GV = X.gravel.pal, SD = X.sand.pal, PB = [mix(GV[1], SD[1], .55), hx('#4d5a58'), mix(GV[2], SD[2], .45), mix(GV[3], SD[3], .6)];
+  const fordAt = (x, y) => { const q = sample(F.ford, x + vnoise(y / 41, 3.7, s0 + 178) * 36 + vnoise(y / 15, 9.1, s0 + 179) * 9, y + vnoise(x / 47, 5.3, s0 + 180) * 16); return q < -74 ? -99 : q - 12 + vnoise(x / 66, y / 30, s0 + 171) * 34 + vnoise(x / 19, y / 13, s0 + 172) * 9; };
+  const peb = (x, y) => { let r = 0; const i0 = Math.floor(x / 13 - .5), j0 = Math.floor(y / 8 - .5); for (let j = j0; j < j0 + 2; j++) for (let i = i0; i < i0 + 2; i++) { const h = hash2(i, j, 173); if (h > .7) continue; const rx = 1.7 + h * h * 9, u = (x - (i + .3 + hash2(i, j, 174) * .4) * 13) / rx, v = (y - (j + .3 + hash2(i, j, 175) * .4) * 8) / (rx * .6); if (u * u + v * v < 1) r = v < -.28 && u < .45 ? 3 : v > .5 ? 1 : 2; else if (!r && u * u + (v - .55) * (v - .55) < 1) r = 1; } return r; };
+  // 여울로 내려가는 물가: 젖은 흙과 모래가 부채꼴로 퍼진다
+  function ramp(bx, by) { eachPx('ford', bx, by, -64, (i, d0, x, y) => { let w = -99; for (const k of ['river', 'sea', 'stream']) if (F[k]) w = Math.max(w, sample(F[k], x, y)); if (w < -66 || w > 6) return; const q = Math.min(fordAt(x, y) + 14 - Math.max(0, -w) * 1.05, (w + 56) * .8) + js(x, y) * 4 + jg(x, y) * 2; if (q < -8) return; const n = tx(snowy ? X.dirt : paved ? X.sand : roadT, x, y), c = w > -8 ? mix(X.soil.pal[0], SD[0], .3) : w > -19 + js(x >> 2, y >> 2) * 4 ? mix(n, X.soil.pal[1], .52) : n; buf[i] = q > 3 ? c : mix(buf[i], c, q > -1 ? .76 : q > -4.5 ? .48 : .22); }); }
   // ── 도시 포석: 크기가 조금씩 다른 돌판을 어긋나게 깔았다. 금 간 것, 빠져서 흙이 드러난 것도 있다 ──
   const CP = X.city.pal; function slab(x, y) {
     const r = Math.floor(y / 26), xx = x + hash2(r, 3, s0 + 71) * 60, c2 = Math.floor(xx / 72), fx = xx - c2 * 72, sp = 29 + (hash2(c2, r, s0 + 72) * 15 | 0), q = fx < sp ? 0 : 1, lx = q ? fx - sp : fx, ly = y - r * 26, h = hash2(c2 * 2 + q, r, s0 + 73);
@@ -126,9 +149,11 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
     if (clip) { const q = sample(F.area_city, bx * 8 + 4, by * 8 + 4) * clip; if (q < -11) return; if (q > 11) clip = 0; }      // 한 겹을 도시 안(1) 또는 밖(-1)에만
     eachPx(name, bx, by, opt.soft ? -13 : -6, (i, d0, x, y) => {
       if (clip && (sample(F.area_city, x, y) + js(x, y) * 3) * clip <= 0) return;
-      if (opt.soft && d0 < -1) { const q = (d0 + 12) / 12 + js(x, y) * .34 + jg(x, y) * .16; if (q > .34) buf[i] = mix(buf[i], opt.soft, q > .86 ? .34 : q > .6 ? .22 : .11); }
+      if (opt.soft) {                                         // 스미는 가장자리: 짙은 테 없이 네 걸음으로 옅어진다
+        const q = d0 + jg(x, y) * 1.3 + js(x, y) * 3.4; if (q < -10) return; const c = tx(tex, x, y); buf[i] = q > 3 ? c : mix(buf[i], c, q > -1 ? .8 : q > -4.5 ? .54 : q > -7.5 ? .3 : .13); return;
+      }
       const d = d0 + jg(x, y) * amp + js(x, y) * (hard ? .3 : 1.2); if (opt.curb && d < 0 && d > -5) { const P = X.city.pal; buf[i] = d > -1 ? shade(P[0], .62) : d < -4.2 ? shade(P[0], .8) : ((x + y * 2) % 22 + 22) % 22 < 2 ? P[0] : d < -3.2 ? P[3] : P[2]; return; } if (d < -2.2) return;
-      if (d < 0) { if (opt.soft && (G[0] * .72 + G[1] * .5 > -.1 || js(x >> 1, y >> 1) > .3)) { if (d > -1.1) buf[i] = shade(buf[i], .9); return; } buf[i] = d > -1.1 ? (hard ? shade(buf[i], .78) : shade(lip[0], snowy ? .86 : .82)) : shade(buf[i], G[0] * .7 + G[1] * .6 < -.1 ? 1.06 : .94); return; }
+      if (d < 0) { buf[i] = d > -1.1 ? (hard ? shade(buf[i], .78) : shade(lip[0], snowy ? .86 : .82)) : shade(buf[i], G[0] * .7 + G[1] * .6 < -.1 ? 1.06 : .94); return; }
       let c = own ? own(x, y) : tx(tex, x, y); const sh = -(G[0] * .72 + G[1] * .5);
       if (d < 2.6 && sh > .15) c = shade(c, d < 1.3 ? .78 : .88); else if (d < 1.4) c = shade(c, 1.07);
       if (half > 22) { const r = Math.abs(half * .46 - (half - d0)) + js(x, y) * .9; if (r < 2.1) c = shade(c, .9); else if (r < 3.1 && jg(x + 9, y) > .1) c = shade(c, 1.045); }     // 바퀴 자국
@@ -142,7 +167,7 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   function waterPx(kind, bx, by) {
     const sandy = kind === 'sea' && beach, ice = kind === 'ice', ford = kind === 'stream', W = ice ? X.ice : water, P = faceP, CR = ice && IC ? IC.get(by * 4096 + bx) : null, IP = X.ice.pal, SP1 = X.snow.pal;
     eachPx(kind, bx, by, -20, (i, d0, x, y) => {
-      const gx = G[0], gy = G[1], d = d0 + js(x, y) * 1.6, down = Math.max(0, -gy), face = sandy ? 0 : ford ? 1 + 3.5 * down : 1.5 + 6.5 * down;      // down: 북쪽 둑
+      const gx = G[0], gy = G[1], d = d0 + js(x, y) * 1.6, down = Math.max(0, -gy), fq = F.ford && !ice ? fordAt(x, y) + js(x, y) * 4 : -99, face = sandy ? 0 : fq > 0 ? 1.2 : ford ? 1 + 3.5 * down : 1.5 + 6.5 * down;      // down: 북쪽 둑
       if (d < 0) {
         if (sandy) { if (d > -15 + jg(x, y) * 1.5) buf[i] = shade(buf[i], d > -7 ? .84 : .92); return; }
         if (d < -face - 1.6) return; if (d < -face) { buf[i] = shade(lip[0], .74); return; }
@@ -155,11 +180,14 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
         if (w > 0) { c = mix(IP[3], SP1[1], w < 2 ? .35 : .7); if (w < 4) { const g = sample(IS, x + 3, y + 4) - sample(IS, x - 3, y - 4); if (w < 1.7) c = g > 0 ? SP1[3] : mix(IP[0], SP1[0], .45); } } else if (w > -2.4 && !q) c = shade(c, .955);
       }
       if (ice) { if (d < 3 + 7 * down) c = shade(c, .86); if (d < 1.2) c = shade(c, .82); else if (d < 3.4 && js(x, y) > -.5) c = mix(c, rime, .6); buf[i] = c; dep[i] = 0; return; }
-      if (F.ford) { const q = sample(F.ford, x, y) + js(x, y) * 4; if (q > 0) { c = mix(c, X.sand.pal[1], q > 5 ? .42 : .25); if (hash2(x >> 2, y >> 1, 8) > .9) c = mix(c, X.sand.pal[3], .4); } }
       if (d < sh) c = mix(c, shallowC, d < sh - 5 ? .5 : .26); if (ford && hash2(x >> 2, y >> 1, 8) > .93) c = mix(c, X.sand.pal[2], .35);
+      if (fq > -31) {                                         // 여울: 바깥은 옅은 물빛, 안쪽은 자갈 바닥이 비치고 잔물결이 인다
+        c = mix(c, shallowC, fq > -4 ? .5 : fq > -12 ? .34 : fq > -21 ? .2 : .1); if (fq > 1) { const p = peb(x, y); c = mix(c, PB[p ? (p === 1 ? 1 : p) : 0], fq > 10 ? (p ? .74 : .56) : p ? .46 : .3); }
+        if (fq > -9) { const r = Math.sin((y + vnoise(x / 26, y / 16, s0 + 176) * 11) * .56), z = vnoise(x / 15, y / 5, s0 + 177); if (r > .9 && z > .1) c = mix(c, foam, z > .34 ? .7 : .42); else if (r < -.88 && z > .2) c = shade(c, .9); }
+      }
       if (d < 3 + 7 * down) c = shade(c, .84); if (d < 1.2) c = shade(c, .8);
       const e = d - 2.4 - 5 * down - js(x >> 1, y) * .8; if (e > 0 && e < 1.15 && js(x >> 2, (y >> 2) + 7) > -.32) c = foam; else if (sandy && d > 9 && d < 10.4 && js(x >> 3, y >> 3) > -.1) c = mix(c, foam, .8); else if (d > 7 && d < 8.1 && js((x >> 2) + 3, y >> 2) > .34) c = mix(c, foam, .55);
-      buf[i] = c; dep[i] = ford ? 60 + 22 * Math.min(1, d / 14) : Math.min(255, 62 + Math.max(0, d) * (kind === 'sea' ? 3.4 : 6));
+      buf[i] = c; dep[i] = ford ? 60 + 22 * Math.min(1, d / 14) : Math.min(255, 62 + Math.max(0, d) * (kind === 'sea' ? 3.4 : 6)); if (fq > -28) dep[i] = Math.min(dep[i], fq > 6 ? 42 : 42 + (6 - fq) * 6);
     });
   }
   // ── 논 ── 여름은 물 댄 논, 가을은 벼, 겨울은 언 논. 봄(3~4월)은 아직 모내기 전이라 그루터기와 갈아엎은 흙, 눈 녹은 물이 고인 배미
@@ -192,9 +220,9 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
     eachPx(name, bx, by, -12, (i, d0, x, y) => {
       const gx = G[0], gy = G[1], d = d0 + js(x, y) * 1.3, cut = F.road ? sample(F.road, x, y) : -99, H = cut > 3 ? 0 : cut > -8 ? 15 * (3 - cut) / 11 : 15, down = Math.max(0, gy), side = Math.abs(gx) * (1 - down), sw = side > .1 ? sample(SW, x, y) : 0, th = (1.6 + (H - 1.6) * down + side * (6 + 6.5 * sw)) * (H ? 1 : .35);
       if (d < 0) { const s = Math.max(0, gx * .7 + gy * .75); if (H && d > -8 * s - 1) buf[i] = shade(buf[i], d > -1.2 ? (down > .25 ? .6 : .8) : d > -4.5 * s ? .78 : .88); return; }
+      if (!H) { if (d < 1.4) buf[i] = shade(buf[i], .95); else if (d > 3) buf[i] = mul(buf[i], 1.03); return; }      // 길 위에서는 단이 끊긴다(풀빛 띠가 길을 가로지르지 않게)
       if (d > th + 2.4) { buf[i] = mul(buf[i], 1.03); return; }
       if (d > th) { buf[i] = down > .15 || gx < -.2 ? shade(lip[2], snowy ? 1.05 : 1.08) : shade(buf[i], down < .05 && gy < -.3 ? 1.1 : 1.03); return; }
-      if (!H) { buf[i] = shade(buf[i], .96); return; }
       const v = d / Math.max(th, .1);
       if (down < .05 && side < .55) { buf[i] = shade(lip[0], d < 1 ? .9 : 1.02); return; }                      // 북쪽 능선: 흙벽이 보이지 않는다
       if (d > th - 1.8 - jg(x, 5) * 1.8 * (down > .2 ? 1 : .6) && th > 3) { buf[i] = shade(lip[0], snowy ? 1 : .92); return; }              // 풀이 늘어진 끝
@@ -308,16 +336,20 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   const PT = ['#2c302f', '#4d5450', '#5f6761', '#7f8880'].map(hx), PF = ['#23271c', '#3b412c', '#4d553a', '#5f6848', '#7f8862'].map(hx);
   function bridge(b, ox, oy) {
     const cx = ox + 4 - b.ax, cy = oy + 4 - b.ay, uc = cx * b.dx + cy * b.dy, vc = -cx * b.dy + cy * b.dx; if (uc < -12 || uc > b.L + 12 || Math.abs(vc) > b.half + 48) return;
-    const hw = b.half, stone = /stone|concrete/.test(b.kind), railb = b.kind === 'rail', pont = b.kind === 'pontoon', H = railb ? 15 : stone ? 13 : pont ? 4 : 10, C = X.city.pal, cut = (u, v) => { if (!b.gap) return false; const k = u + js(v * 1.5 | 0, 3) * 9; return k > b.gap[0] * b.L && k < b.gap[1] * b.L; };
+    const hw = b.half, stone = /stone|concrete/.test(b.kind), railb = b.kind === 'rail', pont = b.kind === 'pontoon', H = railb ? 15 : stone ? 13 : pont ? 4 : 10, C = stone ? (X.city.dk ||= tone3(X.city, .80, .86, .95).pal) : X.city.pal, cut = (u, v) => { if (!b.gap) return false; const k = u + js(v * 1.5 | 0, 3) * 9; return k > b.gap[0] * b.L && k < b.gap[1] * b.L; };
     for (let i = 0; i < 64; i++) {
       const x = ox + (i & 7) + .5, y = oy + (i >> 3) + .5, u = (x - b.ax) * b.dx + (y - b.ay) * b.dy, v = -(x - b.ax) * b.dy + (y - b.ay) * b.dx;
       if (u >= 0 && u <= b.L && Math.abs(v) <= hw && !cut(u, v)) {
         const q = hw - Math.abs(v), un = u / 6 | 0; let c; dep[i] = 0;
         if (stone) {                                                                              // 콘크리트 다리: 이음매, 바퀴에 닳은 두 줄, 흙먼지, 실금, 난간 기둥
-          const jt = ((u % 52) + 52) % 52, W2 = hw - 8, a = Math.abs(v), nn = vnoise(x / 34, y / 22, s0 + 71) * .7 + vnoise(x / 9, y / 8, s0 + 72) * .45; c = C[nn > .42 ? 3 : nn < -.38 ? 1 : 2];
+          const jt = ((u % 52) + 52) % 52, W2 = hw - 8, a = Math.abs(v), nn = vnoise(x / 34, y / 22, s0 + 71) * .7 + vnoise(x / 9, y / 8, s0 + 72) * .45; c = mix(C[2], C[nn > .42 ? 3 : nn < -.38 ? 1 : 2], .42);
           if (jt < 1) c = C[0]; else if (jt < 2) c = shade(C[3], .97); const wh = Math.abs(a - W2 * .42); if (wh < 6.5) c = mix(c, C[1], wh < 4 ? .5 : .28); const ds = Math.max(0, 1 - Math.min(u, b.L - u) / 46) + (a > W2 - 8 ? .32 : 0) + nn * .3; if (ds > .42 + js(x, y) * .16) c = mix(c, roadT.pal[2], Math.min(.62, ds * .6));
-          if (Math.abs(vnoise(x / 26, y / 26, s0 + 73)) < .018 && hash2(x >> 5, y >> 5, 8) > .55) c = shade(C[0], .92);
-          if (q < 8) { const ps = ((u % 26) + 26) % 26, pst = ps < 5; c = q > 7 ? shade(C[0], .62) : v < 0 ? (q < 5 ? (pst ? C[3] : shade(C[3], .92)) : shade(C[1], pst ? .92 : .74)) : (q > 3 ? (pst ? shade(C[3], 1.03) : C[3]) : shade(C[1], pst ? .84 : .7)); if (ps < 1 && q <= 7) c = shade(C[0], .9); if (q < 1) c = shade(C[0], .56); } else if (q < 13 && v < 0) c = shade(c, q < 10 ? .72 : .86);
+          if (Math.abs(vnoise(x / 26, y / 26, s0 + 73)) < .016 && hash2(x >> 5, y >> 5, 8) > .8) c = shade(C[0], .92);
+          const sd = (v > 0 ? 1 : -1) * (b.dy * .8 - b.dx * .5) > 0, ue = Math.min(u, b.L - u), end = ue < 17, pw = end ? 15 : 11;      // sd: 햇빛을 등진 난간(다리 위로 그늘이 진다)
+          if (q < pw) {                                                                          // 난간: 윗면은 밝고 안쪽 벽은 그늘. 44px 마다 낮은 기둥, 네 귀퉁이에 굵은 기둥
+            const ps = ((u % 44) + 44) % 44, pst = end || ps < 9, top = pst ? pw - 3 : 7, cap = mix(C[3], WHT, pst ? .26 : .1); c = q < 1.1 ? shade(C[0], .5) : q < top ? (q < 2.2 || (sd ? q > top - 1.2 : q < 3.2) ? mul(cap, 1.06) : cap) : sd ? shade(C[0], q > pw - 1.2 ? .5 : .7) : shade(C[1], q > pw - 1.2 ? .62 : .88);
+            if (end ? ue < 1.2 || (ue > 15.8) : ps < 1 || (ps > 8 && ps < 9)) c = shade(C[0], .62); else if (!pst && q > 1.1 && q < top && ((u | 0) % 11 === 0)) c = shade(cap, .9);
+          } else if (sd && q < pw + 9) c = shade(c, q < pw + 6 ? .68 : .84); else if (q < pw + 13 && q > pw + 11.6) c = shade(C[0], .96);
         }
         else if (pont) {
           const m = ((u % 14) + 14) % 14, a = Math.abs(v), tr = a > hw * .30 && a < hw * .80; c = tr ? PT[m < 1.2 ? 0 : m < 2.4 ? 3 : hash2(u / 14 | 0, v > 0 ? 1 : 0, 4) > .6 ? 2 : 1] : WP[(u % 7 + 7) % 7 < 1 ? 4 : hash2(u / 7 | 0, 5, 2) < .3 ? 3 : 2];
@@ -353,17 +385,17 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   function block(bx, by) {                                   // 8x8 조각 하나: 아래 겹부터 차례로
     const ox = bx * 8, oy = by * 8; let i; dep.fill(0);
     const own = f0 === 'city' ? slab : f0 === 'rock' ? rocky : null; if (own) for (i = 0; i < 64; i++) buf[i] = own(ox + (i & 7), oy + (i >> 3)); else for (i = 0; i < 64; i++) buf[i] = tx(base, ox + (i & 7), oy + (i >> 3));
-    const n = vnoise(ox / 170, oy / 130, s0 + 1) * .7 + vnoise(ox / 64, oy / 50, s0 + 2) * .3; if (Math.abs(n) > .2) for (i = 0; i < 64; i++) { const x = ox + (i & 7), y = oy + (i >> 3), m = vnoise(x / 170, y / 130, s0 + 1) * .7 + vnoise(x / 64, y / 50, s0 + 2) * .3 + js(x, y) * .05; if (m > .3) buf[i] = f0 === 'grass' ? mix(mul(buf[i], m > .44 ? 1.075 : 1.045), DRY, m > .44 ? .2 : .11) : mul(buf[i], 1.04); else if (m < -.3) buf[i] = mul(buf[i], m < -.46 ? .915 : .955); }      // 넓고 옅은 얼룩(풀밭은 마른 풀빛)
+    const n = vnoise(ox / 170, oy / 130, s0 + 1) * .7 + vnoise(ox / 64, oy / 50, s0 + 2) * .3; if (Math.abs(n) > .2) for (i = 0; i < 64; i++) { const x = ox + (i & 7), y = oy + (i >> 3), m = vnoise(x / 170, y / 130, s0 + 1) * .7 + vnoise(x / 64, y / 50, s0 + 2) * .3 + js(x, y) * .05; if (m > .3) buf[i] = f0 === 'grass' ? mix(mul(buf[i], m > .44 ? 1.075 : 1.045), DRY, m > .44 ? .13 : .07) : mul(buf[i], 1.035); else if (m < -.3) buf[i] = mul(buf[i], m < -.46 ? .915 : .955); }      // 넓고 옅은 얼룩(풀밭은 마른 풀빛)
     if (F.wear) patch('wear', WT, bx, by, f0 === 'city' ? {hard: 1, amp: 1.2} : {amp: 3.2, soft: f0 === 'snow' ? shade(X.snow.pal[1], .97) : mix(WT.pal ? WT.pal[2] : DRY, DRY, .5)});
     if (LW.length) for (const [l, s] of near(LW, bx, by, 16)) wheels(l, s, ox, oy);
     for (const a of areas) { const k = a.slice(5), h = k === 'city'; patch(a, texOf(k), bx, by, {hard: h, amp: h ? .3 : 1.7}); }
     if (F.wearC) patch('wearC', WTC, bx, by, snowy ? {amp: 2.4} : {hard: 1, amp: 1.2});
     if (F.forest) eachPx('forest', bx, by, -4, (i, d, x, y) => { const e = d + js(x, y) * 3 + jg(x, y) * 2; if (e > 0) buf[i] = snowy ? shade(buf[i], e < 9 ? .98 : .96) : shade(buf[i], e < 9 ? .955 : .91); });
-    if (F.ash) eachPx('ash', bx, by, -10, (i, d, x, y) => { const e = d + js(x, y) * 5 + js(x >> 2, y >> 2) * 9; if (e > 0) { const c = tx(snowy ? X.dirt : X.soil, x, y); buf[i] = e < 5 ? mix(buf[i], c, .55) : e < 26 + js(x >> 3, y >> 3) * 20 ? c : mix(c, X.ash.pal[1], .45); } });
+    if (F.ash) eachPx('ash', bx, by, -44, (i, d, x, y) => { const e = d + vnoise(x / 84, y / 62, s0 + 191) * 26 + vnoise(x / 27, y / 21, s0 + 192) * 9 + js(x, y) * 5 + js(x >> 2, y >> 2) * 9; if (e > 0) { const c = tx(snowy ? X.dirt : X.soil, x, y); buf[i] = e < 5 ? mix(buf[i], c, .55) : e < 26 + js(x >> 3, y >> 3) * 20 ? c : mix(c, X.ash.pal[1], .45); } });
     if (F.paddy) paddy(bx, by);
     if (F.road) { const town = !paved && F.area_city; patch('road', roadT, bx, by, paved ? {hard: 1, amp: 0, curb: f0 === 'city'} : {half: roadW / 2, snow: RN, clip: town ? -1 : 0}); if (town) patch('road', X.cobble, bx, by, {hard: 1, amp: 0, curb: 1, clip: 1}); }
     if (F.rail && LRR.length) eachPx('rail', bx, by, -3, (i, d0, x, y) => { if (LTR.length && sample(F.road, x, y) > 20) return; const d = d0 + js(x, y) * 2.2; if (d < -1.4) return; buf[i] = d < 0 ? shade(F.area_city && sample(F.area_city, x, y) > 0 ? CP[0] : lip[0], .8) : d < 3 ? shade(tx(X.gravel, x, y), G[1] > .2 ? .82 : 1.05) : tx(X.gravel, x, y); });
-    for (const k of ['stream', 'river', 'sea', 'ice']) if (F[k]) waterPx(k, bx, by);
+    if (F.ford) ramp(bx, by); for (const k of ['stream', 'river', 'sea', 'ice']) if (F[k]) waterPx(k, bx, by);
     hill.forEach((k, q) => ledge(k, bx, by, q));
     if (LC.length) for (const [l, s] of near(LC, bx, by, 48)) cliff(l, s, ox, oy);
     if (LS.length) for (const [l, s] of near(LS, bx, by, 26)) seawall(l, s, ox, oy);
@@ -377,15 +409,15 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   const stamps = [], Rd = rng(seed * 3 + 1), has = id => !!assets?.index?.props?.[id], add = (id, x, y) => { if (has(id)) stamps.push([id, Math.round(x), Math.round(y)]); };
   const DEC = {grass: {summer: ['tuft_a', 'tuft_b', 'tuft_a', 'tuft_c', 'flower_w', 'flower_y', 'pebble_a', 'clover'], spring: ['tuft_a', 'tuft_c', 'flower_p', 'flower_w', 'flower_y', 'clover'], autumn: ['tuft_au_a', 'tuft_au_b', 'leaf_a', 'leaf_b', 'pebble_a', 'tuft_au_a', 'tuft_au_b', 'leaf_a', 'pebble_b', 'tuft_au_a', 'pampas'], winter: ['tuft_wi_a', 'tuft_wi_b', 'pebble_a']}[season], dirt: ['pebble_a', 'pebble_b', 'crack_a'], road: ['pebble_a', 'pebble_b'], snow: ['tuft_sn_a', 'tuft_sn_b', 'pebble_sn', 'dent_a'], mud: ['puddle_a', 'pebble_b'], rock: ['pebble_b', 'pebble_a', 'crack_a'], beach: ['shell_a', 'pebble_a', 'driftwood'], sand: ['pebble_a'], city: ['litter_a', 'litter_b', 'crack_a'], ice: ['crack_i']};
   const den = map.decor ?? 1; for (let y = 0; y < H0; y += 44) for (let x = 0; x < W0; x += 44) {
-    const px = x + Rd() * 40, py = y + Rd() * 40, t = M.typeAt(px, py), list = DEC[t], q = Rd(), clump = vnoise(px / 130, py / 130, seed + 40) * .5 + .5, id = list && list[Rd() * list.length | 0]; if (!list || q > (t === 'grass' || t === 'snow' ? .22 + clump * .5 : .3) * den || (F.paddy && sample(F.paddy, px, py) > -6) || M.sd('trench', px, py) < 16 || M.sd('river', px, py) < 12 || M.sd('road', px, py) < (t === 'road' ? -99 : 8)) continue;
-    add(id, px, py); if (Rd() < .3) add(id, px + 9 + Rd() * 10, py + Rd() * 12 - 6);
+    const px = x + Rd() * 40, py = y + Rd() * 40, t = M.typeAt(px, py), list = DEC[t], q = Rd(), clump = vnoise(px / 130, py / 130, seed + 40) * .5 + .5, id = list && list[Rd() * list.length | 0]; if (!list || q > (t === 'grass' || t === 'snow' ? .06 + clump * clump * .42 : .16) * den || (F.paddy && sample(F.paddy, px, py) > -6) || M.sd('trench', px, py) < 16 || M.sd('river', px, py) < 12 || M.sd('road', px, py) < (t === 'road' ? -99 : 8)) continue;
+    add(id, px, py); if (Rd() < .22) add(id, px + 9 + Rd() * 10, py + Rd() * 12 - 6);
   }
   const free = (x, y, m = 14) => x > 8 && y > 8 && x < W0 - 8 && y < H0 - 8 && M.sd('river', x, y) > m && M.sd('sea', x, y) > m && M.sd('ice', x, y) > m && M.sd('trench', x, y) > 18 && M.sd('road', x, y) > 5 && M.sd('rail', x, y) > 8 && !(F.paddy && sample(F.paddy, x, y) > -8);
   const CL = {grass: [['flower_w', 6], ['flower_y', 6], ['tuft_a', 5], ['tuft_au_a', 4], ['pebble_a', 4], ['pebble_c', 3], [season === 'autumn' ? 'leaf_a' : 'clover', 5]], dirt: [['tuft_au_a', 4], ['pebble_b', 5], ['pebble_c', 3], ['litter_a', 2]], snow: [['tuft_sn_a', 4], ['pebble_sn', 4], ['pebble_c_snow', 3]], city: [['litter_a', 3], ['pebble_b', 5], ['litter_b', 3]]}[f0];
-  if (CL && den) for (let y = 0; y < H0; y += 150) for (let x = 0; x < W0; x += 190) { const cx = x + Rd() * 180, cy = y + Rd() * 140, [id, n] = CL[Rd() * CL.length | 0], m = n + (Rd() * 3 | 0); for (let k = 0; k < m; k++) { const a = Rd() * 6.28, r = Math.sqrt(Rd()) * (12 + n * 4), qx = cx + Math.cos(a) * r * 1.2, qy = cy + Math.sin(a) * r * .8; if (free(qx, qy) && !(F.area_city && sample(F.area_city, qx, qy) > -8)) add(id, qx, qy); } }
-  if (F.wear && f0 !== 'city') for (let k = 0; k < W0 * H0 / 5200; k++) { const x = Rd() * W0, y = Rd() * H0, d = sample(F.wear, x, y); if (d > -5 && d < 4 && free(x, y)) add(Rd() < .55 ? (f0 === 'snow' ? 'tuft_sn_a' : Rd() < .5 ? 'tuft_au_a' : 'tuft_b') : Rd() < .6 ? 'pebble_a' : 'pebble_b', x, y); else if (d > 12 && Rd() < .16 && free(x, y)) add(Rd() < .7 ? 'pebble_b' : 'crack_a', x, y); }      // 닳은 자리 둘레의 마른 풀과 자갈
+  if (CL && den) for (let y = 0; y < H0; y += 150) for (let x = 0; x < W0; x += 190) { const cx = x + Rd() * 180, cy = y + Rd() * 140, [id, n] = CL[Rd() * CL.length | 0], m = Rd() < .4 ? 0 : n * .6 + Rd() * 2.4 | 0; for (let k = 0; k < m; k++) { const a = Rd() * 6.28, r = Math.sqrt(Rd()) * (12 + n * 4), qx = cx + Math.cos(a) * r * 1.2, qy = cy + Math.sin(a) * r * .8; if (free(qx, qy) && !(F.area_city && sample(F.area_city, qx, qy) > -8)) add(id, qx, qy); } }
+  if (F.wear && f0 !== 'city') for (let k = 0; k < W0 * H0 / 9500; k++) { const x = Rd() * W0, y = Rd() * H0, d = sample(F.wear, x, y); if (d > -5 && d < 4 && free(x, y)) add(Rd() < .55 ? (f0 === 'snow' ? 'tuft_sn_a' : Rd() < .5 ? 'tuft_au_a' : 'tuft_b') : Rd() < .6 ? 'pebble_a' : 'pebble_b', x, y); else if (d > 12 && Rd() < .16 && free(x, y)) add(Rd() < .7 ? 'pebble_b' : 'crack_a', x, y); }      // 닳은 자리 둘레의 마른 풀과 자갈
   for (const c of M.craters || []) add('decal_crater_' + (c.r < 17 ? 's' : c.r < 28 ? 'm' : 'l') + (snowy ? '_snow' : ''), c.x, c.y);
-  if ((F.river || F.stream) && !beach) for (let k = 0; k < W0 * H0 / 5200; k++) { const x = Rd() * W0, y = Rd() * H0, d = Math.max(F.river ? sample(F.river, x, y) : -99, F.stream ? sample(F.stream, x, y) : -99); if (d > -7 && d < 3 && !BR.some(b => inBridge(b, x, y) || inBridge(b, x, y - 20))) add((season === 'winter' || season === 'autumn' ? 'reed_au_' : 'reed_') + 'ab'[Rd() * 2 | 0], x, y); }
+  if ((F.river || F.stream) && !beach) for (let k = 0; k < W0 * H0 / 5200; k++) { const x = Rd() * W0, y = Rd() * H0, d = Math.max(F.river ? sample(F.river, x, y) : -99, F.stream ? sample(F.stream, x, y) : -99); if (d > -7 && d < 3 && !BR.some(b => inBridge(b, x, y) || inBridge(b, x, y - 20))) add((season === 'winter' || season === 'autumn' ? 'reed_au_' : 'reed_') + 'ab'[Rd() * 2 | 0], x, y + (Math.max(F.river ? sample(F.river, x, y - 12) : -99, F.stream ? sample(F.stream, x, y - 12) : -99) > d ? 9 : 0)); }      // 가까운 둑(물이 북쪽): 강이 9px 낮으므로 둑 위로 내려 심는다
   stamps.sort((a, b) => a[2] - b[2]);
   if (assets?.add) await assets.add({props: [...new Set(stamps.map(s => s[0]))]});
   // 눈 덮인 싸움터에서는 소품도 눈 쌓인 그림으로 바꾼다(엔진이 따로 할 일 없음). 다음 전투가 눈 없는 땅이면 되돌린다
@@ -394,7 +426,7 @@ export async function createGround(map, {assets = null, M = null, season = M?.se
   const softAt = (x, y) => SOFT[M.typeAt(x, y)] ?? 60;
   const GR = {
     w: W0, h: H0, M, type: M.type, level: M.level, TYPES, props: M.props, stamps, typeAt: M.typeAt, levelAt: M.levelAt,
-    decalPal: t => { const p = (texOf(t === 'road' ? 'sand' : t)).pal; return {dark: p[0], mid: p[1], light: p[2]}; },
+    decalPal: t => { const p = (t === 'road' ? roadT : texOf(t)).pal; return {dark: p[0], mid: p[1], light: p[2]}; },
     paint(ctx, X0, Y0, W, H, {mask = null} = {}) {
       const im = ctx?.createImageData(W, H), out = im && new Uint32Array(im.data.buffer), mm = mask?.createImageData(W, H), mo = mm && new Uint32Array(mm.data.buffer), bx0 = Math.floor(X0 / 8), by0 = Math.floor(Y0 / 8), bx1 = Math.floor((X0 + W - 1) / 8), by1 = Math.floor((Y0 + H - 1) / 8);
       for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {

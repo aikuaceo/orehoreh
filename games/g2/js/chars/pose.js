@@ -34,7 +34,7 @@ const LEG=[['thigh_l','calf_l','foot_l','ball_l'],['thigh_r','calf_r','foot_r','
 const T=new Float32Array(3), qa=new Float32Array(4), qb=new Float32Array(4);
 const pre=(Q,o,q)=>{ const ax=q[0],ay=q[1],az=q[2],aw=q[3],bx=Q[o],by=Q[o+1],bz=Q[o+2],bw=Q[o+3]; Q[o]=aw*bx+ax*bw+ay*bz-az*by; Q[o+1]=aw*by-ax*bz+ay*bw+az*bx; Q[o+2]=aw*bz+ax*by-ay*bx+az*bw; Q[o+3]=aw*bw-ax*bx-ay*by-az*bz };
 const rot=(q,x,y,z,o)=>{ const tx=2*(q[1]*z-q[2]*y), ty=2*(q[2]*x-q[0]*z), tz=2*(q[0]*y-q[1]*x); o[0]=x+q[3]*tx+q[1]*tz-q[2]*ty; o[1]=y+q[3]*ty+q[2]*tx-q[0]*tz; o[2]=z+q[3]*tz+q[0]*ty-q[1]*tx };
-export function legs(p){ const F=p.ft, up=1-p.tilt, sl=p.sl*up, sf=p.sf*up; const yaw=p.group.rotation.y, lag=p.lag; if(abs(lag)<.002&&!F.on&&abs(sl)+abs(sf)<.012&&abs(p.sink)<.004) return; const R=p.S.rig, L=R.legs||(R.legs=LEG.map(l=>l.map(n=>R.I[n]))), Q=p.Q, P=p.P, lp=R.lp, px=P[3], pz=P[5];
+export function legs(p){ const F=p.ft, up=(1-p.tilt)*(1-Math.min(.75,Math.max(0,-p.sink)*2.5)), sl=p.sl*up, sf=p.sf*up; const yaw=p.group.rotation.y, lag=p.lag; if(abs(lag)<.002&&!F.on&&abs(sl)+abs(sf)<.012&&abs(p.sink)<.004) return; const R=p.S.rig, L=R.legs||(R.legs=LEG.map(l=>l.map(n=>R.I[n]))), Q=p.Q, P=p.P, lp=R.lp, px=P[3], pz=P[5];
   // 비탈에 맞춘 발바닥
   const n=1/sqrt(1+sl*sl+sf*sf); let nx=-sf*n, nz=sl*n, nw=1+n; const ns=1/sqrt(nx*nx+nz*nz+nw*nw); nx*=ns;nz*=ns;nw*=ns;
   for(let s=0;s<2;s++){ const [th,ca,fo,ba]=L[s], h=th*3,k=ca*3,f=fo*3; const own=wrap(yaw-(s?F.r:F.l)), lift=s?F.ur:F.ul; let x=P[f]-px,z=P[f+2]-pz; let c=cos(lag),q=sin(lag); const x0=x*c+z*q+px, z0=-x*q+z*c+pz; c=cos(-own); q=sin(-own); const tx=x0*c+z0*q, tz=-x0*q+z0*c+(p.sink>0?p.sink*.10:0), ty=P[f+1]+sl*tx+sf*tz+lift*.075+(p.drop>.002?p.drop:0)+p.sink;

@@ -59,7 +59,7 @@ export function applyMuinGrowth({TRAIN,STARS,STAR,EFF,ARTS,SLOTS,GEAR,PARTNERS,B
   for(const g of GEAR) if(G[g.id]){ g.name=G[g.id][0]; g.txt=G[g.id][1] }
   for(const [id,o] of Object.entries(ART)) set(ARTS[id],o);
   set(by(SLOTS,'sword'),{name:'손띠',ic:'hand'}); set(by(SLOTS,'robe'),{name:'저고리'}); set(by(SLOTS,'hat'),{name:'행전',ic:'swift'}); set(by(SLOTS,'amulet'),{name:'품속'});
-  set(by(TRAIN,'atk'),{ic:'hand',note:'한 번 찰 때의 힘'}); set(by(TRAIN,'haste'),{note:'숨을 고르고 다시 부르기까지의 시간을 줄인다'});
+  set(by(TRAIN,'atk'),{ic:'hand',note:'한 번 찰 때의 힘'}); set(by(TRAIN,'haste'),{note:'무예를 더 자주 부른다'});
   // 별: 원소 이름 대신 신의 이름으로
   // (28수는 네 신이 일곱씩 맡는다: 익수=주작, 허수=현무, 심수=청룡, 묘수(좀생이별)=백호)
   const star={hw:['익수','남쪽 하늘, 날개라는 이름의 별. 주작의 불길을 키운다.'],mw:['허수','북쪽 하늘의 별. 현무의 얼음을 단단하게 한다.'],br:['심수','붉은 별이 가운데 있다. 동쪽 하늘, 청룡의 벼락을 부른다.'],gs:['좀생이별','한데 모인 작은 별들. 서쪽 하늘, 백호의 바람을 돕는다.'],bd:[null,'길 잃은 이가 올려다보는 별. 무예의 위력을 키운다.']};

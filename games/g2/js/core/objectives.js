@@ -104,6 +104,7 @@ export class Script {
         if (n > max) { if (o.main && D.noFail) this.comfort(o); else { o.fail = true; M.emit('objective', {...pub(o), fail: true}); if (o.main) return this.end(false, o.o.failText || (o.type === 'protect' ? '지켜야 할 사람들을 지키지 못했습니다' : '방어선이 뚫렸습니다')) } }
         continue;
       }
+      if (o.type === 'reach' && !o.done && (D.noFail || (o.main && !D.timeWins)) && this.fewer(o)) return;
       const n = Math.min(o.of, COUNT[o.type]?.(M, o.o, o) ?? 0);        // 화면에 '22/13' 처럼 넘치지 않게
       if (n !== o.n) { o.n = n; if (!o.done) M.emit('objective', pub(o)) }
       if (!o.done && o.n >= o.of) { o.done = true; M.emit('objective', pub(o)) }
@@ -116,7 +117,7 @@ export class Script {
   }
   timeUp() {
     const late = this.obj.filter(o => o.main && !o.done && !LIMIT[o.type]);
-    this.M.unfinished = late.length > 0 && !this.def.timeWins;            // 지지 않는 임무를 다 못 끝낸 채 시간이 다 된 판: 별은 하나만(mission.js summary)
+    this.M.unfinished ||= late.length > 0 && !this.def.timeWins;            // 지지 않는 임무를 다 못 끝낸 채 시간이 다 된 판: 별은 하나만(mission.js summary)
     this.end(!late.length || !!this.def.timeWins || !!this.def.noFail, late.length ? '시간 안에 임무를 끝내지 못했습니다' : undefined);
   }
   // 막힘 막기: 남은 적도, 나올 적도 없는데 '저지' 목표가 남아 있으면 6초 뒤 그 목표를 이룬 것으로 본다
@@ -125,6 +126,17 @@ export class Script {
     const more = this.aliveOf() || M.pending.length || this.items.some(s => !s.fired && /spawn|call/.test(s.do)) || M.vehicles.list.some(v => v.side === 'enemy' && !v.dead && !v.gone && !v.bailed && !v.stopped);
     this.idle = more ? 0 : this.idle + dt;
     return this.idle > 6;
+  }
+  // 쓰러진 사람이 많아 '건넌 사람' 목표에 닿을 수 없게 되면, 시간이 다 되기를 멍하니 기다리지 않게 한다. 지지 않는 임무(noFail)에서는 남은 사람이 다 건너는 것으로 목표를 낮추고(별은 하나),
+  // 다른 임무에서는 거기서 물러난다(20초 앞에서 다시 할 수 있다). 사람 수를 자료로 알 수 있는 무리만 센다. 끝냈으면 true
+  fewer(o) {
+    const M = this.M, D = this.def, gs = list(o.o.group), all = [...(D.allies || []), ...(D.civilians || []), ...(D.script || []).flatMap(s => [].concat(s.groups || [], s.group && typeof s.group === 'object' ? s.group : []))];
+    if ((D.script || []).some(s => s.repeat && [].concat(s.groups || [], s.group || []).some(g => gs.includes(g?.id)))) return;      // 되풀이해 나오는 무리는 모두 몇인지 알 수 없다
+    let left = 0; for (const g of gs) { const n = all.filter(x => x?.id === g).reduce((a, x) => a + (x.n || 1), 0); if (!n) return; left += n - (M.lost[g] || 0) }
+    if (left >= o.of) return;
+    if (!D.noFail) { o.fail = true; M.emit('objective', {...pub(o), fail: true}); this.end(false, o.o.failText || '지켜야 할 사람들을 지키지 못했습니다'); return true }
+    if (left < 1) return; o.of = left; M.unfinished = true; M.emit('objective', pub(o));
+    if (M.t - (this.comfortT ?? -99) >= 14) { this.comfortT = M.t; M.radio('노을 하사', '괜찮다. 남은 사람을 끝까지 지키자.', ['괜찮']) }
   }
   // 지지 않는 임무(noFail): 한도를 넘어도 끝나지 않고 노을 하사가 다독인다
   comfort(o) {

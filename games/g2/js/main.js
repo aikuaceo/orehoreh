@@ -1,12 +1,13 @@
 // 저격수 — 시작점. 화면을 바꾸고, 소리·저장·시험용 고리(window.__game)를 맡는다.
 import {createStage} from '../shared/orient.js';
 import {audio} from '../shared/audio.js';
-import {profile, save, onProfile, setMissions, setOrder, session} from './data/profile.js';
+import {profile, save, onProfile, setMissions, setOrder, session, nextMission} from './data/profile.js';
 import {$, h, toast, ask, sleep} from './ui/dom.js';
 import {loadWar} from './ui/war.js';
 import {loadArt} from './ui/photo.js';
+import {ahead, hush} from './ui/ahead.js';
 
-const Q=new URLSearchParams(location.search), stage=createStage($('#stage'),{mode:'portrait'}), ui=$('#ui'), over=$('#over'), canvas=$('#gl');
+const Q=new URLSearchParams(location.search), stage=createStage($('#stage'),{mode:'portrait'}), ui=$('#ui'), over=$('#over'), canvas=$('#gl'); stage.onResize(s=>s.el.style.setProperty('--sh',(s.h/s.u).toFixed(1)));   // --sh = 화면 높이(--u 로 몇 칸). 낮은 화면에서 사진을 줄이는 데 쓴다
 const SCREENS={ title:()=>import('./ui/title.js'), map:()=>import('./ui/map.js'), brief:()=>import('./ui/brief.js'), mission:()=>import('./ui/play.js'), result:()=>import('./ui/result.js'), armory:()=>import('./ui/armory.js'), town:()=>import('./ui/townscreen.js'), archive:()=>import('./ui/archive.js'), settings:()=>import('./ui/settings.js') };
 const MUSIC={ title:'title', map:'map', brief:'briefing', armory:'briefing', town:'village', settings:null, archive:'memorial', result:null, mission:null };
 // 첫 임무를 치르기 전에는 첫 화면의 노래를 지도와 브리핑까지 잇는다(처음 받는 양이 노래 두 곡만큼 준다)
@@ -23,8 +24,10 @@ async function go(name, params={}, {replace=false}={}){
   if(old&&oldName==='mission'&&name==='mission'){ old.leave?.(); old.destroy?.(); old.destroy=old.leave=old.update=old.step=null }
   const s=await mod.default(ctx,params); if(token!==busy){ s.destroy?.(); return }
   if(old){ old.leave?.(); const e=old.el; e.classList.remove('in'); e.classList.add('out'); setTimeout(()=>{ old.destroy?.(); e.remove() },220) }
-  ctx.screen=s; ctx.name=name; ctx.params=params; s.el.classList.add('in'); ui.append(s.el); if(songOf(name)) audio.music(songOf(name),{fade:1.6}); if(name!=='mission'&&name!=='title') audio.ambient(null); await s.enter?.(); return s;
+  ctx.screen=s; ctx.name=name; ctx.params=params; s.el.classList.add('in'); ui.append(s.el); if(songOf(name)) audio.music(songOf(name),{fade:1.6}); if(name!=='mission'&&name!=='title') audio.ambient(null); readAhead(); await s.enter?.(); return s;
 }
+// 읽고 고르는 동안 다음 임무의 파일을 미리 받는다('시작' 을 누른 뒤부터: 첫 화면만 보고 가는 사람의 데이터를 쓰지 않는다). 화면이 제 것을 받을 틈을 주고 시작하고, 임무를 열면 멈춘다
+let aheadT=0; function readAhead(){ clearTimeout(aheadT); if(ctx.name==='mission'){ hush(); return } if(!['map','brief','result','armory','town'].includes(ctx.name)) return; aheadT=setTimeout(()=>{ const m=ctx.name==='brief'?ctx.war.mission(ctx.params?.id):nextMission(); if(m) ahead(m.battle) },1500) }
 function back(){ if(ctx.screen?.back?.()) return; const p=history.pop(); audio.sfx('ui_back'); if(p){ const n=history.length; go(p[0],p[1],{replace:true}).then(()=>history.length=Math.min(history.length,n)) } else go(ctx.name==='map'?'title':'map',{},{replace:true}) }
 
 // 매 프레임

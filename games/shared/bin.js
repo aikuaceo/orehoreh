@@ -8,7 +8,15 @@ export function loadBin(url){ if(!cache.has(url)){ const p=(async()=>fromB64((aw
 export async function loadGLB(loader,url){ const u=await loadBin(url); const ab=u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength); return await new Promise((ok,no)=>loader.parse(ab,'',ok,no)) }
 export function forget(url){ url?cache.delete(url):cache.clear() }
 // 묶을 때 줄여 담은 자료(tools/slimjson.mjs): {"…":…, "z":{"칸":"gzip 한 것의 base64"}} → 그 칸이 풀린 바이트(Uint8Array)로 바뀐다. 안쪽 칸은 "parts/hull/p" 처럼 / 로 잇는다. 줄이지 않은 자료는 그대로 돌려준다.
-export async function unz(j){ if(j?.z&&typeof j.z==='object'){ const z=j.z; delete j.z; await Promise.all(Object.keys(z).map(async k=>{ const p=k.split('/'), e=p.pop(); let o=j; for(const q of p) o=o[q]; o[e]=await gunzip(fromB64(z[k])) })) } return j }
+export async function unz(j){ if(j?.z&&typeof j.z==='object'){ const z=j.z; delete j.z; await Promise.all(Object.keys(z).map(async k=>{ const p=k.split('/'), e=p.pop(); let o=j; for(const q of p) o=o[q]; const m=/^~(\d+)\./.exec(z[k].slice(0,14)); o[e]=m?unfilt(await gunzip(fromB64(z[k].slice(m[0].length))),+m[1]):await gunzip(fromB64(z[k])) })) } return j }
+// 거름(tools/slimjson.mjs): 앞의 수와의 차이만, 바이트 자리끼리 모아 적은 것을 되돌린다. 맨 끝에 칸마다 갈래 번호가 하나씩 붙어 있다. FT 의 차례는 slimjson.mjs 와 같아야 한다
+const FT=[[1,0,0],...[1,2,4].flatMap(e=>[1,2,3,4,6,8].filter(c=>e*c<=16).map(c=>[e,c,1])),[2,0,0],[4,0,0]];
+export function unfilt(u,B){ const nb=Math.ceil(u.length/(B+1)), N=u.length-nb, o=new Uint8Array(N);
+  for(let b=0,s=0;b<nb;b++,s+=B){ const m=Math.min(B,N-s), [e,c,d]=FT[u[N+b]], n=Math.floor(m/e), k=e*c; for(let i=n*e;i<m;i++) o[s+i]=u[s+i];
+    if(e===1) for(let i=0,p=s;i<n;i++,p++) o[p]=d&&p>=k?u[p]+o[p-k]:u[p];
+    else if(e===2) for(let i=0,p=s;i<n;i++,p+=2){ let v=u[s+i]|u[s+n+i]<<8; if(d){ v=v>>>1^-(v&1); if(p>=k) v+=o[p-k]|o[p-k+1]<<8 } o[p]=v; o[p+1]=v>>8 }
+    else for(let i=0,p=s;i<n;i++,p+=4){ let v=u[s+i]|u[s+n+i]<<8|u[s+2*n+i]<<16|u[s+3*n+i]<<24; if(d){ v=v>>>1^-(v&1); if(p>=k) v=v+(o[p-k]|o[p-k+1]<<8|o[p-k+2]<<16|o[p-k+3]<<24)|0 } o[p]=v; o[p+1]=v>>8; o[p+2]=v>>16; o[p+3]=v>>24 } }
+  return o }
 export async function gunzip(u){ if(globalThis.DecompressionStream) try{ return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) }catch{ /* 아래의 손으로 푸는 길로 */ } return inflate(u) }
 // DecompressionStream 이 없는 옛 브라우저(iOS 16.3 이하)용 작은 풀개. gzip 하나만 푼다.
 const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258], LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0], DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577], DE=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];

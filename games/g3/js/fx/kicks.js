@@ -40,7 +40,7 @@ void main(){ float u=vA.x,row=vA.z,seed=vA.w,big=vB.x,ink=vB.y,d=length(vP),an=a
 
 const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
-export const AURA = { none: ['#ffffff', '#a9dcff', '#3f97f2'], tiger: ['#ffffff', '#a9dcff', '#3f97f2'], dragon: ['#fffbe0', '#5ff0cf', '#0f8f86'], bird: ['#fff4c0', '#ff9a34', '#e8321a'], turtle: ['#ffffff', '#8fb8ff', '#2f55c8'] };
+export const AURA = { none: ['#e4f4ff', '#74bffc', '#2b7fee'], tiger: ['#e4f4ff', '#74bffc', '#2b7fee'], dragon: ['#fffbe0', '#5ff0cf', '#0f8f86'], bird: ['#fff4c0', '#ff9a34', '#e8321a'], turtle: ['#ffffff', '#8fb8ff', '#2f55c8'] };
 export const STROKE = { none: 'kick', tiger: 'kick', dragon: 'dragon', bird: 'bird', turtle: 'turtle' };
 
 export function createKicks(k, { scene = null } = {}) {
@@ -95,10 +95,10 @@ export function createKicks(k, { scene = null } = {}) {
   }
 
   // ── 손발에 감기는 불꽃 ──
-  const anchors = []; for (const s of ['r', 'l']) { const e = s === 'r' ? -1 : 1; for (const [p, n, w, l] of [[[0, .02, .02], [e * .5, .8, -.2], .25, .44], [[0, .06, .05], [e * -.6, .7, .2], .21, .36], [[0, -.03, .02], [e * .9, .2, .1], .20, .38]]) anchors.push({ bone: 'hand_' + s, p, n, s: w, l }); for (const [p, n, w, l] of [[[0, .02, .10], [e * .5, .8, -.1], .22, .34], [[0, .07, -.02], [e * .9, .5, -.3], .20, .32], [[0, .02, .02], [e * -.8, .6, -.4], .18, .30]]) anchors.push({ bone: 'foot_' + s, p, n, s: w, l }); }
+  const anchors = []; for (const s of ['r', 'l']) { const e = s === 'r' ? -1 : 1; for (const [p, n, w, l] of [[[0, .02, .02], [e * .5, .8, -.2], .21, .40], [[0, .06, .05], [e * -.6, .7, .2], .18, .33], [[0, -.03, .02], [e * .9, .2, .1], .17, .34]]) anchors.push({ bone: 'hand_' + s, p, n, s: w, l }); for (const [p, n, w, l] of [[[0, .02, .10], [e * .5, .8, -.1], .22, .34], [[0, .07, -.02], [e * .9, .5, -.3], .20, .32], [[0, .02, .02], [e * -.8, .6, -.4], .18, .30]]) anchors.push({ bone: 'foot_' + s, p, n, s: w, l }); }
   const own = spiritUniforms({}); let fire = null; const au = { kind: null, want: 0, k: 0, t: 0, base: 0 };
-  try { fire = spiritFlame({ anchors, own, rows: 9, rise: 1.7, push: 1.0, turb: .5, order: 33, core: AURA.none[0], mid: AURA.none[1], edge: AURA.none[2] }); fire.mesh.visible = false; core.group.add(fire.mesh); } catch (e) { console.warn('손발 불꽃을 만들지 못했습니다', e?.message); }
-  function paint(kind) { if (!fire) return; const c = AURA[kind] || AURA.none, u = fire.mat.uniforms; u.uCore.value.set(c[0]).multiplyScalar(1.35); u.uMidC.value.set(c[1]).multiplyScalar(1.15); u.uEdgeC.value.set(c[2]); }
+  try { fire = spiritFlame({ anchors, own, rows: 9, rise: 1.3, push: 1.0, turb: .5, order: 33, core: AURA.none[0], mid: AURA.none[1], edge: AURA.none[2] }); fire.mesh.visible = false; core.group.add(fire.mesh); } catch (e) { console.warn('손발 불꽃을 만들지 못했습니다', e?.message); }
+  function paint(kind) { if (!fire) return; const c = AURA[kind] || AURA.none, u = fire.mat.uniforms; const hot = kind === 'dragon' || kind === 'bird'; u.uCore.value.set(c[0]).multiplyScalar(hot ? 1.35 : 1.08); u.uMidC.value.set(c[1]).multiplyScalar(hot ? 1.15 : 1.02); /* 푸른 불꽃은 그림처럼 파랗게 남는다(하얗게 타지 않는다) */ u.uEdgeC.value.set(c[2]); }
 
   const K = {
     get actor() { return actor; }, pen, limbs, at,

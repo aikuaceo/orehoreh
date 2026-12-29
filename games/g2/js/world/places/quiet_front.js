@@ -6,7 +6,7 @@ import { vegF, addSky, glows, pools, lamp, moon, stars, fireflies, flareSky, pat
 import { lantern, brokenTree } from '../kit/kit_g2env_f_village.js';
 import { dressTrench } from '../kit/kit_g2env_e.js';
 import { loadJSON } from '../kit/tex.js';
-import { leanShadow, calm, matte, softGlitter } from '../kit/kit_g2env_c.js';
+import { nearCut, leanShadow, calm, matte, softGlitter } from '../kit/kit_g2env_c.js';
 import { drain, terrain, dress } from '../kit/kit_g2env_b.js';
 export const defaults = { season: 'summer', time: 'dusk', weather: 'clear', seed: 7 };
 const LOOK = {
@@ -78,7 +78,7 @@ export async function build(k) {
   // ---- 먼 산·안개·등불 ----
   k.far([{ r: 720, d: 380, h: 84, base: -6, f: .0024, col: L.far[0], col2: L.far[1], rows: 9 }, { r: 1180, d: 500, h: 150, base: -10, f: .0017, col: L.far[0], col2: L.far[1], rows: 8 }, { r: 1800, d: 700, h: 250, base: -10, f: .0011, col: L.far[0], col2: L.far[1], rows: 7 }], { n: 260, az: [-75, 75] });
   k.mist([[0, -.2, -74, 120, 3.2, .38], [-40, -.2, -92, 110, 4, .5], [45, -.2, -88, 110, 4, .5], [0, 0, -104, 170, 6, .5], [-80, 6, -210, 190, 14, .5], [80, 6, -220, 190, 14, .5], [0, 10, -330, 420, 30, .6], [0, 14, -520, 640, 56, .55]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a })), { color: L.mist, speed: .5 });
-  await k.flush({ wet: .22 }); leanShadow(k, { far: 178 }); matte(k, night ? { ground: .7, surf: .46, cap: .34, name: 'q' } : { ground: 1, surf: .7, cap: .9, name: 'q' }); nestSnow(k, 0);
+  await k.flush({ wet: .22 }); leanShadow(k, { far: 178 }); nearCut(k); matte(k, night ? { ground: .7, surf: .46, cap: .34, name: 'q' } : { ground: 1, surf: .7, cap: .9, name: 'q' }); nestSnow(k, 0);
   const lit = [], pool = [], g1 = L.glow, put = (p, s, o, h, r, c, core = 1) => { const [x, z] = along(p, s, o), y = k.y(x, z) + h; lit.push({ x, y, z, r, c: c.map(q => q * g1), core, flick: .12 }); pool.push({ x, z, r: r * 2.6, c: c.map(q => q * .30 * g1), flick: .12 }) }, Lf = pathLength(far);
   (night ? [18, 31, 47, 60, 74, 86, 97, 108, 121, 138, 152, 171, 188] : [31, 60, 86, 108, 138, 171]).forEach((s, i) => s < Lf && put(far, s, .3, 1.35 + (i % 3) * .1, 1.5, [1, .52, .20])); for (const s of night ? [10.5, 18, 27, 36, 49, 66] : [18, 36, 66]) put(nl, s, .35, 1.0, .95, [1, .55, .22]); for (const s of night ? [11, 23, 37, 52] : [23, 52]) put(nr, s, -.35, 1.0, .95, [1, .55, .22]);
   glows(k, lit); pools(k, pool, { gain: night ? 1 : .55 }); const lp = lamp(k, -.10, ey - .27, -1.27, { power: night ? .72 : .36, dist: 3.6, color: [1, .55, .22] }), lg = glows(k, [{ x: -.235, y: ey - .13 - .475 + .125, z: -1.60, r: .20, c: [.95 * g1, .52 * g1, .20 * g1], core: 1, flick: .08, push: .045 }], { name: 'lantern' }); k.nears = [lg, lp]; if (night) fireflies(k, [[-16, -34, 14, -7, 1.6], [-34, -96, 34, -58, 2.2], [-9, -20, 9, -5, 1.4]], { n: 84 });

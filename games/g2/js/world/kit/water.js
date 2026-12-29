@@ -27,7 +27,7 @@ export async function waterMesh(THREE, field, sky, { y = 0, rect = [-520, -700, 
           depth=(texture2D(tDepth,cuv(p)).r-.25)*4.; 
         #endif
         float ndv=max(dot(N,V),.02), F=.02+.98*pow(1.-ndv,5.); vec3 R=reflect(-V,N); R.y=abs(R.y)+.004; vec3 sk=skyAt(normalize(R)); 
-        if(uMirK>0.){ vec4 q=uMirM*vec4(R,0.); vec2 mu=q.xy/max(q.w,1e-4)*.5+.5; vec2 e=min(mu,1.-mu); float mk=step(0.,q.w)*smoothstep(0.,.04,min(e.x,e.y)); if(mk>0.){ float bl=.012+.045*farK; vec3 m3=texture2D(tMir,mu).rgb*.4+texture2D(tMir,mu+vec2(0.,bl)).rgb*.35+texture2D(tMir,mu+vec2(0.,bl*2.2)).rgb*.25; sk=mix(sk,m3,mk*uMirK); } } sk*=uTintR;
+        if(uMirK>0.){ vec4 q=uMirM*vec4(R,0.); vec2 mu=q.xy/max(q.w,1e-4)*.5+.5; vec2 e=min(mu,1.-mu); float mk=step(0.,q.w)*smoothstep(0.,.04,min(e.x,e.y)); if(mk>0.){ float bl=.012+.045*farK; vec3 m3=texture2D(tMir,mu).rgb*.4+texture2D(tMir,mu+vec2(0.,bl)).rgb*.35+texture2D(tMir,mu+vec2(0.,bl*2.2)).rgb*.25; if(m3.r+m3.g+m3.b<1e4) sk=mix(sk,m3,mk*uMirK); } } sk*=uTintR;
         float k=1.-exp(-max(depth,0.)/max(.05,uClar)); vec3 body=mix(uShal,uDeep,k)*uLight; vec3 col=mix(body,sk,F);
         vec3 H=normalize(uSun+V); float nS=1./(uRough*uRough*.5), sp=pow(max(dot(N,H),0.),nS); vec3 gl=uSunC*sp*F*6.*min(1.,(nS+2.)/120.); col+=gl/(1.+.55*max(gl.r,max(gl.g,gl.b)));
         float fo=0.; 

@@ -96,7 +96,7 @@ export async function createFX({ THREE, scene, camera, renderer = null, quality 
     // 셰이더를 미리 굽고 그림을 올려 첫 시전에서 끊기지 않게 한다
     async warmup(r = renderer) {
       if (!r) return; for (const s of systems) await s.warmup?.(r); const keep = core.meshes.map((m) => [m, m.visible]); for (const m of core.meshes) { m.visible = true; if (m.geometry.isInstancedBufferGeometry && !m.geometry.instanceCount) m.geometry.instanceCount = 1; }
-      try { if (r.compileAsync) await r.compileAsync(core.group, camera, scene); else r.compile(scene, camera); const rt = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }), old = r.getRenderTarget(); r.setRenderTarget(rt); const s2 = new THREE.Scene(); const p = core.group.parent; s2.add(core.group); r.render(s2, camera); p?.add(core.group); r.setRenderTarget(old); rt.dispose(); } catch (e) { console.warn('fx warmup', e); }
+      try { if (r.compileAsync) await r.compileAsync(core.group, camera, scene); else r.compile(scene, camera); /* 그림만 미리 올린다. 빈 장면에 한 번 그려 보면 빛과 안개가 달라 쓰지 않을 셰이더를 또 짓는다 */ if (r.initTexture) for (const m of core.meshes) for (const u of Object.values(m.material.uniforms || {})) if (u?.value?.isTexture && !u.value.isRenderTargetTexture) r.initTexture(u.value); } catch (e) { console.warn('fx warmup', e); }
       for (const [m, v] of keep) m.visible = v; for (const p of core.pools) p.sweep(core.time);
     },
     stats() { let n = 0, d = 0; for (const m of core.meshes) if (m.visible) { d++; n += (m.geometry.instanceCount ?? 1); } return { draws: d, instances: n, casts: casts.size }; },

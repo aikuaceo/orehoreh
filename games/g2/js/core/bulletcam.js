@@ -27,12 +27,13 @@ export class BulletCam{
     const sc=M.scene; this.scene.environment=sc.environment; this.scene.environmentIntensity=(sc.environmentIntensity??1)*1.4; const S=M.env.light?.sun; if(S){ this.sun.color.copy(S.color); this.sun.intensity=S.intensity*1.1+.4; this.sun.position.copy(M.gfx.sunDir).multiplyScalar(5) } const A=M.gfx.grade.fog.color; for(const q of this.tr) q.material.uniforms.amb.value.setRGB(A[0]*.9+.12,A[1]*.9+.12,A[2]*.9+.13);
     M.setPhase('bulletcam'); M.audio.duck?.(.25,2.2); M.audio.sfx('slow_in',{vol:.9}); M.audio.sfx('bullet_slow',{vol:1,delay:.12}); M.emit('bulletcam',{on:true,why,dist:Math.round(this.dist)}) }
   // 맞는 순간을 볼 자리: 벽에 막히지 않고, 다른 사람에게 가리지 않고, 땅속이 아니고, 둘레 0.6m 가 빈 곳. 그런 자리가 없으면 null(그 발은 탄환 카메라를 건너뛴다)
+  // 사람은 멀찍이(5~9m), 되도록 등 뒤쪽 옆에서 본다. 다친 얼굴을 크게 보여 주지 않으려는 것이다(an 이 0 보다 작으면 등 뒤쪽)
   chooseSpot(T,look){
-    const M=this.M, big=this.big, D=big?[15,20,26]:[2.9,3.6,4.6,6.2], sx=-d.z, sz=d.x, n=Math.hypot(sx,sz)||1, all=[], wall=1|8|32, near=1|2|8;
-    for(const dist of D) for(const sg of [1,-1]) for(const an of [-.35,.15,.6,1.05]) for(const h of big?[3,6]:[.05,.5,1.1]){
+    const M=this.M, big=this.big, D=big?[15,20,26]:[5.2,6.4,7.8,9.4], sx=-d.z, sz=d.x, n=Math.hypot(sx,sz)||1, all=[], wall=1|8|32, near=1|2|8;
+    for(const dist of D) for(const sg of [1,-1]) for(const an of big?[-.35,.15,.6,1.05]:[-1,-.65,-.3,.1,.5]) for(const h of big?[3,6]:[.25,.8,1.5]){
       const c1=Math.cos(an), s1=Math.sin(an), ux=sx/n*c1*sg-d.x*s1, uz=sz/n*c1*sg-d.z*s1, x=T[0]+ux*dist, z=T[2]+uz*dist, gy=M.env.heightAt(x,z), y=Math.max(T[1]+h-.15,gy+.45);
       if(!Number.isFinite(y)) continue;
-      let s=-Math.abs(dist-(big?20:3.6))*.12-(y-T[1]>1.2&&!big?2:0)-(!big&&h>1?.5:0)+M.R()*.3+(an>0&&an<1?.25:0);
+      let s=-Math.abs(dist-(big?20:6.4))*.12-(y-T[1]>1.9&&!big?2:0)-(!big&&h>1?.35:0)+M.R()*.3+(big?(an>0&&an<1?.25:0):an<0?.55:an>.3?-.9:0);
       for(const o of M.actors){ if(!o.alive&&!o.rag||look?.actor===o) continue; const ex=o.pos.x-x, ez=o.pos.z-z, e=Math.hypot(ex,ez); if(e<1.3) s-=5; const dx=T[0]-x, dz=T[2]-z, l=Math.hypot(dx,dz), k=(ex*dx+ez*dz)/(l*l); if(k>0&&k<.97&&Math.abs(ex*dz-ez*dx)/l<.55) s-=4 }
       all.push([s,x,y,z]);
     }

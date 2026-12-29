@@ -136,19 +136,27 @@ def arm_cost(R, k, S, H, Qh, qc, Pc, pole, L1, L2, n=48, wt=(1., 1., 1., 1.)):
 def natural_pole(R, k, S, H, Qh, qc, Pc, pole, L1, L2, n=48, beta=5., wt=(1., 1., 1., 1.)):
     """elbow direction (chest space bias `pole`) that keeps the wrist, the forearm turn and the elbow comfortable. All (T,..) arrays -> (T,3) world pole"""
     J, m = arm_cost(R, k, S, H, Qh, qc, Pc, pole, L1, L2, n, wt); J = J - J.min(0); w = np.exp(-beta * J); return unit((m * w[..., None]).sum(0)), J
+def steady_pole(R, k, S, H, Qh, qc, Pc, pole, L1, L2, fps, loop=False, lam=1., n=48, wt=(1., 1., 1., 1.)):
+    """like natural_pole, but the best way of the elbow through the whole clip (dynamic programming): fast ways cost, so the elbow never swaps sides from one frame to the next. (T,3) world pole"""
+    J, m = arm_cost(R, k, S, H, Qh, qc, Pc, pole, L1, L2, n, wt); T = len(S); d = H - S; D = np.linalg.norm(d, axis=1); D2 = np.minimum(D, (L1 + L2) * .999); cs = np.clip((L1*L1 + D2*D2 - L2*L2) / (2 * L1 * np.maximum(D2, 1e-6)), -1, 1)
+    E = m * (L1 * np.sqrt(1 - cs*cs))[None, :, None]; dt = 60. / fps; F = J[:, 0].copy(); back = []; rng = list(range(1, T)) * (2 if loop else 1)      # elbow relative to the line shoulder -> hand
+    for t in rng: X = ((E[:, None, t] - E[None, :, t - 1]) ** 2).sum(-1) / (.055 * R.height / 1.68) ** 2 / dt * lam; tot = F[None] + X; j = tot.argmin(1); F = tot[np.arange(n), j] + J[:, t] * dt; back.append(j)
+    c = [int(F.argmin())]
+    for j in back[::-1]: c.append(int(j[c[-1]]))
+    c = np.array(c[::-1])[-T:]; return m[c, np.arange(T)]
 def free_grip(s, k, S, qc, Pc, qs, L1, L2, free):
     """let the hand turn a little on the handle so that the wrist stays comfortable. free = ((axis, lo, hi, n, rest, soft deg), (axis, lo, hi, n, rest, soft deg)), axes in the weapon frame.
     Best path over a small grid of turns (dynamic programming), then smoothed. Returns hand position and rotation."""
-    R, T = s.R, s.T; h = s.hand[k]; G = grips.GRIP[h.grip][k]; hs = R.height / 1.68; q0 = grips.axes(G['x'], G['y']); at = np.asarray(G['at'], float); hold = np.asarray(G['hold'], float) * hs; A, B = free; va, vb = np.linspace(A[1], A[2], A[3]), np.linspace(B[1], B[2], B[3]); st = max(1, T // 60); ti = np.unique(np.r_[np.arange(0, T, st), T - 1]); C = []; natural_pole.qcl = qs[ti]
+    R, T = s.R, s.T; h = s.hand[k]; G = grips.GRIP[h.grip][k]; hs = R.height / 1.68; q0 = grips.axes(G['x'], G['y']); at = np.asarray(G['at'], float); hold = np.asarray(G['hold'], float) * hs; A, B = free; va, vb = np.linspace(A[1], A[2], A[3]), np.linspace(B[1], B[2], B[3]); st = max(1, T // 60); ti = np.unique(np.r_[np.arange(0, T, st), T - 1]); C = []; natural_pole.qcl = qs[ti]; fl = getattr(h, 'flip', None); fl = np.zeros(T) if fl is None else np.asarray(fl, float)      # flip = degrees that the grip is turned end for end over time (180 = thumb towards the pommel, for driving a blade down)
     for a in va:
-        for b in vb: q = qmul(qaxis(B[0], b), qmul(qaxis(A[0], a), q0)); p = at - qrot(q, hold); J, _ = arm_cost(R, k, S[ti], s.wp[ti] + qrot(s.wq[ti], p), qmul(s.wq[ti], q), qc[ti], Pc[ti], h.pole[ti], L1, L2, 20, h.wt); C.append(J.min(0) + ((a - A[4]) / A[5]) ** 2 + ((b - B[4]) / B[5]) ** 2)
+        for b in vb: q = qmul(qaxis(B[0], b), qmul(qaxis(np.tile(A[0], (len(ti), 1)), a + fl[ti]), q0)); p = at - qrot(q, hold); J, _ = arm_cost(R, k, S[ti], s.wp[ti] + qrot(s.wq[ti], p), qmul(s.wq[ti], q), qc[ti], Pc[ti], h.pole[ti], L1, L2, 20, h.wt); C.append(J.min(0) + ((a - A[4]) / A[5]) ** 2 + ((b - B[4]) / B[5]) ** 2)
     C = np.array(C).T; ga, gb = [x.ravel() for x in np.meshgrid(va, vb, indexing='ij')]; dT = (s.t[1] - s.t[0]) * st; X = ((ga[:, None] - ga[None]) ** 2 + (gb[:, None] - gb[None]) ** 2) / (620. * dT / .0167) ** 1 * .35; n = len(ti); F = C[0].copy(); back = []
     rng = range(1, n) if not s.loop else list(range(1, n)) * 2
     for i in rng: tot = F[:, None] + X; j = tot.argmin(0); F = tot[j, np.arange(len(j))] + C[i]; back.append(j)
     c = [int(F.argmin())]
     for j in back[::-1]: c.append(int(j[c[-1]]))
     c = np.array(c[::-1])[-n:]; av, bv = np.interp(np.arange(T), ti, ga[c]), np.interp(np.arange(T), ti, gb[c]); w = getattr(h, 'free_smooth', 4); ab = smooth(np.stack([av, bv], 1), w, s.loop); h.grip_turn = ab
-    q = qmul(qaxis(np.tile(B[0], (T, 1)), ab[:, 1]), qmul(qaxis(np.tile(A[0], (T, 1)), ab[:, 0]), q0)); p = at - qrot(q, hold); return s.wp + qrot(s.wq, p), qmul(s.wq, q)
+    q = qmul(qaxis(np.tile(B[0], (T, 1)), ab[:, 1]), qmul(qaxis(np.tile(A[0], (T, 1)), ab[:, 0] + fl), q0)); p = at - qrot(q, hold); return s.wp + qrot(s.wq, p), qmul(s.wq, q)
 def smooth(x, k, loop=False):
     """low pass (binomial, k frames)"""
     if k < 1: return x
@@ -167,14 +175,15 @@ def _kids(i):
 def _guard(s, P, Q, floor):
     """keep elbows, hands, knees, ankles and toes above the ground by turning the limb upwards (soft)"""
     h = s.R.height / 1.68; k = .008 * h
-    def lift(i, pt, r):
-        d = pt() - P[:, i]; L = np.linalg.norm(d, axis=1); y = d[:, 1] + P[:, i, 1]; m = floor + r * h; x = np.clip((y - m) / k, -60, 60); want = np.where(x > 12, y, m + k * np.log1p(np.exp(x))); a0 = np.arcsin(np.clip(d[:, 1] / L, -1, 1)); a1 = np.arcsin(np.clip((want - P[:, i, 1]) / L, -1, 1)); u = d * [1, 0, 1]; u = u / np.maximum(np.linalg.norm(u, axis=1), 1e-6)[:, None]; dq = qaxis(np.cross(u, np.array([0, 1., 0])) + 1e-9, np.degrees(np.maximum(a1 - a0, 0)))
+    def lift(i, pt, r, w=1.):
+        d = pt() - P[:, i]; L = np.linalg.norm(d, axis=1); y = d[:, 1] + P[:, i, 1]; m = floor + r * h; x = np.clip((y - m) / k, -60, 60); want = np.where(x > 12, y, m + k * np.log1p(np.exp(x))); a0 = np.arcsin(np.clip(d[:, 1] / L, -1, 1)); a1 = np.arcsin(np.clip((want - P[:, i, 1]) / L, -1, 1)); u = d * [1, 0, 1]; u = u / np.maximum(np.linalg.norm(u, axis=1), 1e-6)[:, None]; dq = qaxis(np.cross(u, np.array([0, 1., 0])) + 1e-9, np.degrees(np.maximum(a1 - a0, 0)) * w)
         for j in _kids(i): Q[:, j] = qmul(dq, Q[:, j]); P[:, j] = P[:, i] + qrot(dq, P[:, j] - P[:, i])
     for sd in S2:
         u, l, d = (IDX[f'{b}_{sd}'] for b in ('upperarm', 'lowerarm', 'hand')); th, ca, fo, ba = (IDX[f'{b}_{sd}'] for b in ('thigh', 'calf', 'foot', 'ball'))
         for a, b in ((th, ca), (ca, fo), (fo, ba)): P[:, b] = P[:, a] + qrot(Q[:, a], s.R.lp[b])
         lift(u, lambda: P[:, l], .046); lift(l, lambda: P[:, d], .034); lift(d, lambda: P[:, d] + qrot(Q[:, d], np.array([0, .165, .012]) * h), .012); lift(d, lambda: P[:, d] + qrot(Q[:, d], np.array([0, .08, .02]) * h), .022)
         w = 1. ; lift(th, lambda: P[:, ca], .056); lift(ca, lambda: P[:, fo], .052); lift(fo, lambda: P[:, ba], .026); tip = lambda: P[:, ba] + qrot(qmul(Q[:, ba], qinv(s.R.Q[ba])), np.array([0, -.005, .075]) * h); lift(fo, tip, .018)
+        v = unit(P[:, fo] - P[:, ca]); w = np.clip((np.hypot(v[:, 0], v[:, 2]) - .45) / .3, 0, 1); an = s.R.P[fo]; lift(ca, lambda: P[:, fo] + qrot(qmul(Q[:, fo], qinv(s.R.Q[fo])), np.array([0, -an[1], -.062 * h])), .004, w * w * (3 - 2 * w))      # the heel of a leg that lies or flies
 def solve(s):
     """IK, twist, fingers. A weapon that an arm cannot reach comes a little nearer (same shift for both hands, soft in time)"""
     a = _solve(s); tie = {}
@@ -215,7 +224,7 @@ def _solve(s):
                 if getattr(h, 'pole_root', None) is not None: h.pole = qrot(qinv(qc), np.broadcast_to(np.asarray(h.pole_root, float), (T, 3)))
                 h.p, h.q = free_grip(s, k, S, qc, P[:, IDX['spine_03']], qs, L1, L2, h.free)
             if getattr(h, 'pole_root', None) is not None: h.pole = qrot(qinv(qc), np.broadcast_to(np.asarray(h.pole_root, float), (T, 3)))
-            if h.auto: natural_pole.qcl = qs; pl, _ = natural_pole(R, k, S, h.p, h.q, qc, P[:, IDX['spine_03']], h.pole, L1, L2, wt=h.wt); pl = smooth(pl, 5, s.loop)
+            if h.auto: natural_pole.qcl = qs; pl = steady_pole(R, k, S, h.p, h.q, qc, P[:, IDX['spine_03']], h.pole, L1, L2, s.fps, s.loop, float(h.steady), wt=h.wt) if getattr(h, 'steady', 0) else natural_pole(R, k, S, h.p, h.q, qc, P[:, IDX['spine_03']], h.pole, L1, L2, wt=h.wt)[0]; pl = smooth(pl, 5, s.loop)
             else: pl = qrot(qc, h.pole)
             E, H, ax, over = two_bone(S, h.p, L1, L2, pl, s.soft); iu = frame(E - S, ax); il = frame(H - E, ax); w = h.w; rep[f'over_{k}'] = float((over * (w > .98)).max()); s._need[k] = (H - h.p) * ((w > .98) & (over > .003))[:, None]
             if w.min() >= .999: Qu, Ql, Qh = iu, il, h.q.copy()

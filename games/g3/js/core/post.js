@@ -37,6 +37,7 @@ void main(){
   S.render=(scene,camera,target=null)=>{ renderer.setRenderTarget(main); renderer.render(scene,camera); S.calls=renderer.info.render.calls; S.tris=renderer.info.render.triangles; let last=black;
     if(N){ let src=main; for(let i=0;i<N;i++){ down.uniforms.t.value=src.texture; down.uniforms.px.value.set(1/src.width,1/src.height); down.uniforms.th.value=i?0:S.threshold; pass(down,mips[i*2]); src=mips[i*2] } let cur=mips[(N-1)*2]; for(let i=N-2;i>=0;i--){ up.uniforms.t.value=cur.texture; up.uniforms.b.value=mips[i*2].texture; up.uniforms.px.value.set(1/cur.width,1/cur.height); pass(up,mips[i*2+1]); cur=mips[i*2+1] } last=cur.texture }
     comp.uniforms.tS.value=main.texture; comp.uniforms.tB.value=last; comp.uniforms.uBloom.value=N?S.bloom:0; pass(comp,target) };
+  /** 장을 바꿀 때 다듬기 셰이더도 버리지 않는다(core/keep.js) */ S.hold=k=>{ quad.material=N?[down,up]:null; if(N) k.hold(sc,cam); quad.material=comp; k.hold(sc,cam,null) };
   S.dispose=()=>{ main?.dispose(); mips.forEach(m=>m.dispose()); down.dispose(); up.dispose(); comp.dispose(); tri.dispose(); black.dispose() };
   return S;
 }

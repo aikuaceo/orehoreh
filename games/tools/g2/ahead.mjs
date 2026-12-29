@@ -1,0 +1,12 @@
+// 전투마다 받을 파일의 목록(assets/ui/ahead.json)을 전쟁 시험의 표에서 만든다: node tools/g2/ahead.mjs <묶은 폴더> <표.json> [표.json …]
+// 표의 all 은 '그 창에서 아직 받지 않은 것' 뿐이라, 창의 첫 판들에 두루 나온 파일을 밑에 깔고 여러 표를 더한다. {f:[파일…], m:{전투:'16진수 자리표'}} (자리표의 글자 하나가 파일 넷)
+import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
+const G = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), [dir, ...tabs] = process.argv.slice(2), M = new Map(), first = [], whole = new Set();
+const want = f => /^(assets|shared)\//.test(f) && !/^assets\/ui\/|^shared\/(fonts|img|audio\.json)|^shared\/[^/]*\.js$|(title|map|briefing|memorial|armistice|story_sad)\.mp3$/.test(f) && fs.existsSync(path.join(dir, f));
+for (const t of tabs) { const J = JSON.parse(fs.readFileSync(t, 'utf8')); for (const [k, r] of Object.entries(J.rows || J)) { if (!r?.all?.length) continue; const b = r.battle || k, L = r.all.map(f => f.replace(/^\//, '')), S = M.get(b) || M.set(b, new Set()).get(b); for (const f of L) if (want(f)) S.add(f); if (L.some(f => /rapier3d/.test(f))) { first.push(new Set(L.filter(want))); whole.add(b) } } }      // whole: 창의 첫 판이었던 적이 있어 목록이 온전한 전투
+const count = new Map(); for (const S of first) for (const f of S) count.set(f, (count.get(f) || 0) + 1); const base = [...count].filter(([, n]) => n >= first.length * .55).map(x => x[0]); for (const [b, S] of M) if (!whole.has(b)) for (const f of base) S.add(f);
+const rank = f => /vendor/.test(f) ? 0 : /^assets\/view/.test(f) ? 1 : /^assets\/chars/.test(f) ? 2 : /^assets\/env/.test(f) ? 3 : /^assets\/vehicles/.test(f) ? 4 : /^assets/.test(f) ? 5 : /sfx/.test(f) ? 6 : 7, size = f => fs.statSync(path.join(dir, f)).size;
+const F = [...new Set([...M.values()].flatMap(S => [...S]))].sort((a, b) => rank(a) - rank(b) || size(b) - size(a) || (a < b ? -1 : 1)), m = {};
+for (const [b, S] of M) { let s = ''; for (let i = 0; i < F.length; i += 4) { let v = 0; for (let k = 0; k < 4; k++) if (S.has(F[i + k])) v |= 1 << k; s += v.toString(16) } m[b] = s.replace(/0+$/, '') }
+const out = path.join(G, 'g2/assets/ui/ahead.json'); fs.writeFileSync(out, JSON.stringify({f: F, m})); const mb = b => ([...M.get(b)].reduce((a, f) => a + size(f), 0) / 1048576).toFixed(1);
+console.log(`파일 ${F.length}개, 전투 ${M.size}곳, 창의 첫 판 ${first.length}번에서 밑에 깐 것 ${base.length}개, 목록 ${(fs.statSync(out).size / 1024).toFixed(1)}KB`); console.log([...M.keys()].map(b => `${b} ${M.get(b).size}개 ${mb(b)}MB`).join(' · '));

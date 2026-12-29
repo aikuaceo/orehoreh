@@ -132,8 +132,11 @@ def my_kick(R):
     s.meta.update(hit=.12, events=[[.12, 'hit']]); return s
 if __name__ == '__main__': lib.write_clips('g3/assets/chars/clips_yours.json', 'man', {'combo1': 'my_kick'})
 ```
+Solver switches per hand: `s.hand['r'].steady = True` calms an elbow that jumps while both hands swing a weapon, `s.hand['r'].flip = K(t, …)` in degrees turns the weapon round in the fist (180 = blade out of the little-finger side, to drive it into the ground).
 Curves: `K(t, [(time, value[, mode]), …][, period])`; hand to a point: `reach(s, 'r', [(t, 'chest', (x, y, z), (finger direction, palm direction))])`; many worked examples in `clips4.py` (sword) and `clips5.py` (rifle, gestures).
-**KayKit motions:** `a = retarget.convert('Digging', tool='shovel')` turns any of the 132 clips of the pack into our skeleton (legs by IK with feet that stand still, hands on the tool). Ready as `dig pick chop hammer saw work sneak pickup walk_back standup`. `retarget.py list`, `retarget.py strip <clip>`; to keep a new one add a line to `clips_kk.py` and run `retarget.py store`.
+**KayKit motions:** `a = retarget.convert('Digging', tool='shovel')` turns any of the 132 clips of the pack into our skeleton (legs by IK with feet that stand still, hands on the tool). Ready as `dig pick chop hammer saw work sneak pickup walk_back standup`. Standing feet drift 0-2.9 cm in 24 of 27 other clips tried (`Walking_B`, `Death_A`, `Sit_Chair_StandUp` 3.6-5.3 cm).
+Settings that help: `step=.5, high=.6` (the pack takes very long strides, always use it for walks and runs), `adduct=24` (arms nearer to the body), `up, bend` (deeper squat and bow), `touch=('r', .045, 0, .17)` (the right finger tips go down to 4.5 cm above the ground, 17 cm further forward: picking something up), `clear=.025` (how high a foot passes over the ground).
+`retarget.py list`, `retarget.py strip <clip>`; to keep a new one add a line to `clips_kk.py` and run `retarget.py store`.
 
 ## 7. Crowds
 ```python
@@ -153,11 +156,20 @@ Vertex file: `b64` = uint16 x3 per vertex and frame inside the box `min..max`, `
 vec3 p = mix(min, max, texelFetch(uPos, ivec2(gl_VertexID, frame), 0).xyz);      // RGB16 as normalised unsigned short, or RGBA32F filled in JS
 ```
 
+**Other proportions** (short legs, big shoes): the clips assume the feet of the real body, so bigger shoes dip into the ground (crowd of game 3: 2.8 cm in every step). After your own forward kinematics:
+```python
+import legfit
+P, Q = S.fk(lq, pel, None, wpn)                                   # S = your rig.Rig with other joint places
+P, Q = legfit.lift(P, Q, S, sole=(-.079, .125, .231))             # z of heel, ball and tip of the finished shoe in the rest pose; lifts the ankle, solves hip and knee again, nothing above the legs changes
+```
+Judge walking by the point that carries (lowest point of the sole), not by heel and middle of the foot: those lift while the foot rolls and look like 10 % sliding.
+
 ## 8. Looking at things
 - `node test/serve.mjs shared 8300` → `/human_view.html?body=man_kr&outfit=quilted&lod=near&clip=run` (`&t=.2` one moment, `&bare=1` no panel); in tests `window.__game.show({body, outfit, lod, clip, t, view, zoom})`.
 - `relit.py <outfit> <person or -> out.jpg '<level> <clip> <time> <bone> <camera x y z from the bone> <field of view> [height]' …`: dressed people with normal maps, drawn by numpy in 1–2 s each.
 - `check.strip(clip, …)`: film strips; `check.measure(clip)`: `slide_cm` drift of the foot while it carries (good: under 2), `toe_cm` the same while only the toes touch at push-off and touch-down (5–10 is normal for a walk), `sink_cm` sole under the ground, `bend_l/r` wrist, `reach_/over_` arm or leg too short for its target.
+- `check.clash(clip)`: limbs, head, trunk or weapon that pass through each other, `[(what, cm deep, seconds, worst moment)]`; `check.knees(clip)`: knees that point away from the toes and shins that lean sideways over the foot; `check.bend(clip, 'l')`: wrist angle per frame (under 75 looks natural, up to 95 is normal while a flat hand carries weight). Small film strips do not show such faults: **run these three on every new clip**, all of the library is clean except one 0.08 s touch in `climb`.
 - `publish.py [bodies] [clips] [sets] [props] [outfits] [skel=man]` writes `art/human/pub/`.
 
 ## 9. Files
-`mh.py` base data · `rig.py` skeleton and quaternions · `skin.py` weights · `people.py` bodies and levels · `cloth.py` patterns and cloth simulation (`sim.c`) · `bake.py` folds → textures (`bake.c`, `raster.c`) · `dress.py` outfits · `anim.py moves.py clips*.py` motions · `retarget.py clips_kk.py` KayKit · `grips.py props.py` hands and stand-in things · `crowd.py` crowds · `glb.py lib.py publish.py sets.py` files · `check.py relit.py raster.py` pictures and measures · `body.py` Blender
+`mh.py` base data · `rig.py` skeleton and quaternions · `skin.py` weights · `people.py` bodies and levels · `cloth.py` patterns and cloth simulation (`sim.c`) · `bake.py` folds → textures (`bake.c`, `raster.c`) · `dress.py` outfits · `legfit.py` soles on the ground for other proportions · `anim.py moves.py clips*.py` motions · `retarget.py clips_kk.py` KayKit · `grips.py props.py` hands and stand-in things · `crowd.py` crowds · `glb.py lib.py publish.py sets.py` files · `check.py relit.py raster.py` pictures and measures · `body.py` Blender

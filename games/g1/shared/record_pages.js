@@ -208,7 +208,7 @@ function endPage(box, rec, rows, last, end) {
   return page('end' + (rows.length ? '' : ' bare') + (rows.length > 10 ? ' many' : ''),
     h('div', {class: 'e-text'},
       h('h2', {class: 'rec-title'}, out ? '적지 못한 이름이 훨씬 많습니다' : rows.length ? '기억하고 싶은 이름이 있나요' : searching(rec.battle.id)),
-      rows.length ? [h('p', {class: 'rec-note'}, '골라 두면 기록실에서 언제든 다시 만날 수 있습니다.'), h('p', {class: 'rec-note'}, '이 기기에만 남고, 게임에는 아무것도 더하지 않습니다.')] : h('p', {class: 'rec-note'}, out ? '이름을 한 분씩 확인하는 대로 이곳에 더 모시겠습니다.' : TELL_US),
+      rows.length ? [h('p', {class: 'rec-note'}, '골라 두면 기록관에서 언제든 다시 만날 수 있습니다.'), h('p', {class: 'rec-note'}, '이 기기에만 남고, 게임에는 아무것도 더하지 않습니다.')] : h('p', {class: 'rec-note'}, out ? '이름을 한 분씩 확인하는 대로 이곳에 더 모시겠습니다.' : TELL_US),
       rows.length && names ? h('p', {class: 'rec-note'}, searching(rec.battle.id) + ' ' + TELL_US) : null),
     rows.length ? h('div', {class: 'rec-keeps' + (rows.length > 5 ? ' two' : '')}, rows.map(([ids, name]) => h('div', {class: 'rec-keeprow'},
       h('div', {class: 'rec-namebox small' + (ids.length === 1 ? kept(ids[0]) : ''), 'data-keep': ids.length === 1 ? ids[0] : null}, h('b', {}, name), mark(box)),

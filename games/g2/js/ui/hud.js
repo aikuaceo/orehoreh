@@ -66,6 +66,8 @@ export function createHUD({stage, settings, onPause, ball=0}){
   function nextRadio(){ const o=radioQ.shift(); if(!o){ radioCur=null; return } const id=o.portrait||o.who||'noeul', name=o.name||PEOPLE[o.who]||o.who||PEOPLE.noeul, r=q.radio;
     r.hidden=false; r.className='radio in'+(o.side==='foe'?' foe':''); r.innerHTML=`${faceHTML(id)}<div class="bx"><div class="nm"><b>${name}</b><span class="wv">${'<i></i>'.repeat(14)}</span></div><p>${markText(o.text,o.mark)}</p></div>`;
     audio.sfx('radio_on',{vol:.5}); radioCur={o,until:t+(o.hold??clamp(1.5+o.text.length*.075,2.4,7))} }
+  // 앞서 빗나간 발의 '빗나갔다…' 는 이번 발이 맞으면 바로 거둔다(맞은 장면에 겹치면 헷갈린다)
+  function missOut(){ const miss=o=>/^빗나갔다/.test(o?.text||''); for(let i=radioQ.length;i--;) if(miss(radioQ[i])) radioQ.splice(i,1); if(radioCur&&miss(radioCur.o)) closeRadio(0) }
   function closeRadio(gap=.25){ if(!radioCur) return; radioCur=null; q.radio.classList.remove('in'); q.radio.classList.add('out'); const el0=q.radio; setTimeout(()=>{ if(!alive) return; if(!radioCur&&!radioQ.length) el0.hidden=true; else if(!radioCur) nextRadio() },gap*1000) }
 
   // ── 가운데 띠 알림 ──
@@ -74,7 +76,9 @@ export function createHUD({stage, settings, onPause, ball=0}){
 
   // ── 명중 표시와 짧은 글 ──
   function hitMark(o={}){ const c=q.hitm; c.className='hitm'; void c.offsetWidth; c.classList.add('go'); if(o.special) c.classList.add('sp'); const L=lens(); c.style.left=L.cx+'px'; c.style.top=L.cy+'px' }
-  function call(text, kind=''){ const e=h('div.call'+(kind?'.'+kind:''),{html:text}); q.call.prepend(e); while(q.call.children.length>4) q.call.lastChild.remove(); setTimeout(()=>e.classList.add('out'),1500); setTimeout(()=>e.remove(),1900) }
+  // 같은 이름(key)의 알림은 줄을 늘리지 않고 숫자만 바꾼다. 조준경에서는 두 줄까지만(표적을 덮지 않게)
+  function call(text, kind='', key=''){ let e=key&&[...q.call.children].find(x=>x._k===key&&!x.classList.contains('out')); if(e){ e.innerHTML=text; clearTimeout(e._a); clearTimeout(e._b) } else { e=h('div.call'+(kind?'.'+kind:''),{html:text}); e._k=key; q.call.prepend(e) }
+    const most=mode==='scope'?2:4; while(q.call.children.length>most) q.call.lastChild.remove(); e._a=setTimeout(()=>e.classList.add('out'),1500); e._b=setTimeout(()=>e.remove(),1900) }
   const lens = () => { const s=st.scope||{}; return {cx:s.cx??stage.w/2, cy:s.cy??stage.h*.42, r:s.r??stage.w*.47} };
   function onHit(o){ hitMark({...o,special:o.special||o.kind==='blast'||o.kind==='vehicle'}); const d=o.dist?`<i class="num">${Math.round(o.dist)}</i>m`:''; let w='명중'; if(o.text){ call(`<b>${markText(o.text).replace(/(\d+(?:\.\d+)?)/g,'<i class="num">$1</i>')}</b>`, o.special||o.chain>1||/blast|vehicle|ship/.test(o.kind||'')?'sig':''); return }
     if(o.chain>1) w=`연쇄 폭발 <i class="num">${o.chain}</i>`; else if(o.part==='head') w='정밀 명중'; else if(o.part==='engine') w='기관부 명중'; else if(o.part==='track'||o.part==='wheel') w='바퀴 명중'; else if(o.part==='fuel'||o.part==='barrel') w='연료통 명중'; else if(o.part==='armor') w='장갑에 튕김'; else if(o.first) w='한 발 명중';
@@ -82,10 +86,10 @@ export function createHUD({stage, settings, onPause, ball=0}){
 
   // ── 붙이기 ──
   function bind(mission, info={}){ unbind(); m=mission; kindOfMission=info.kind||''; const on=(n,f)=>{ const x=m.on?.(n,f); if(typeof x==='function') off.push(x) };
-    on('radio',radio); on('say',o=>radio({who:o.who||'radio',portrait:o.portrait||'radio',...o})); on('hit',onHit);
+    on('radio',radio); on('say',o=>radio({who:o.who||'radio',portrait:o.portrait||'radio',...o})); on('hit',o=>{ missOut(); onHit(o) }); on('bulletcam',o=>{ if(o?.on) missOut() });
     on('miss',o=>call(o?.text||(o?.dy>0?'<b>낮음</b>':o?.dy<0?'<b>높음</b>':'<b>빗나감</b>'),'dim'));
     on('refuse',o=>{ const T={civilian:'민간인이 있습니다',surrender:'항복한 병사입니다',ally:'우리 편입니다',empty:'탄이 없습니다. 장전하세요',ceasefire:'오늘은 쏘지 않습니다'}; if(t-(bind._r||-9)<.7) return; bind._r=t; call(`<b>${T[o?.reason]||'쏠 수 없습니다'}</b>`,o?.reason==='empty'?'dim':'keep') });
-    on('saved',o=>call(`<b>${o?.label||'무사히 지나감'}</b>${o?.of?`<span><i class="num">${o.n}</i>/${o.of}</span>`:''}`,'keep'));
+    on('saved',o=>call(`<b>${o?.label||'무사히 지나감'}</b>${o?.of?`<span><i class="num">${o.n}</i>/${o.of}</span>`:''}`,'keep','s'+(o?.label||'')));
     on('objective',o=>{ if(!o) return; if(o.done) banner({title:'목표 달성',sub:objText(o),kind:'good',hold:1.7}); else if(o.fail) banner({title:'목표 실패',sub:objText(o),kind:'bad'}); else if(o.new) banner({title:'새 목표',sub:objText(o)}) });
     on('alarm',o=>{ const k=o?.kind; if(k==='grenade') call('<b>수류탄! 숙여라</b>','bad'); else if(k==='sniper'){ onWarn(o); call('<b>적 저격수가 겨눈다</b>','bad') } else if(k==='mg') call('<b>기관총에 새 사수가 붙었다</b>','bad'); else if(o?.first&&!st.mounted) banner({title:'적이 알아챘습니다',sub:o?.text||'숙이기로 몸을 가리세요',kind:'bad',hold:1.6}) }); on('hurt',onHurt); on('supportReady',o=>{ audio.sfx('ui_open'); const b=q.sups.querySelector(`[data-id="${o?.id}"]`); b?.classList.add('ping'); setTimeout(()=>b?.classList.remove('ping'),900) });
     on('banner',banner); on('surrender',()=>{ if(t-(bind._s||-9)>2.5) call('<b>항복한 병사, 쏘지 않는다</b>','keep'); bind._s=t }); on('overheat',()=>{ call('<b>총열이 뜨겁다. 잠시 식히자</b>','dim'); audio.sfx('ui_deny',{vol:.5}) });
@@ -110,7 +114,7 @@ export function createHUD({stage, settings, onPause, ball=0}){
     // 시간
     const tl=s.timeLeft; set(q.clock,'hidden',!(tl>0&&tl<9000)||obj.some(o=>TIME[o.type])); set(el,'.watch',m.def?.noFire==='ceasefire'); if(tl>0){ set(q.clock.lastChild,'text',mmss(tl)); set(q.clock,'.low',tl<=10) }
     // 바람
-    const w=s.wind||{speed:Math.abs(s.scope?.wind||0),dir:(s.scope?.wind||0)<0?Math.PI:0}; set(q.wind.lastChild,'text',(w.speed||0).toFixed(1)); set(q.wind,'--wa',((w.dir||0)*180/Math.PI+90).toFixed(0)+'deg'); set(q.wind,'.calm',(w.speed||0)<.3); set(q.wind,'.strong',(w.speed||0)>=5);
+    const w=s.wind||{speed:Math.abs(s.scope?.wind||0),dir:(s.scope?.wind||0)<0?Math.PI:0}; set(q.wind.lastChild,'text',(w.speed||0).toFixed(1)); set(q.wind,'--wa',(90-(w.dir||0)*180/Math.PI).toFixed(0)+'deg'); set(q.wind,'.calm',(w.speed||0)<.3); set(q.wind,'.strong',(w.speed||0)>=5);
     // 탄약·장전
     const mag=s.ammo??s.mag??0, size=typeof s.ammo==='number'?s.mag:s.magSize, res=s.reserve; const rb=q.rel.lastChild; if(set(rb,'html',`<b>${mag}</b>${res!=null&&res<900?`<small>/${res}</small>`:''}`)) set(q.rel,'.low',mag<=1&&mag>=0); set(q.rel,'.empty',mag===0); set(q.rel,'.busy',!!s.reloading); q.rel.querySelector('.fg').style.strokeDashoffset=100-100*clamp(s.reloading===true?(s.reloadK??0):(+s.reloading||0),0,1);
     // 몸 상태·숙이기
@@ -136,7 +140,9 @@ export function createHUD({stage, settings, onPause, ball=0}){
       if(!L&&(cls==='kp'||!edge)){ const c=near.find(z=>Math.abs(z.x-x)<(cls==='kp'?20:15)*k&&Math.abs(z.y-y)<(edge?30:17)*k); if(c){ c.n++; c.al=c.al||o.alerted; c.sp=c.sp||o.special; continue } near.push({x,y,n:1,al:o.alerted,sp:o.special,i:n}) }
       let e=P[n]; if(!e){ e=h('div.'+markNode[cls],{html:svg}); q.marks.append(e); P.push(e); e._x=-1 } n++; if(e._n&&edge&&cls==='mk'){ e._n=''; e.dataset.n='' } if(e.hidden) e.hidden=false; e.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
       const c=cls+(o.alerted?' al':'')+(o.special?' sp':'')+(edge?' eg'+(edge<0?' el':' er'):'')+(vis&&!o.occluded?'':' oc')+(o.dist>260?' fa':''); if(e._c!==c){ e._c=c; e.className=c } const lb=cls==='kp'||o.special?o.label||'':''; if(lb!==e._l){ e._l=lb; e.dataset.l=lb } if(n>=26) break }
-    for(const c of near){ const e=P[c.i], v=c.n>1?String(c.n):''; if(e._n!==v){ e._n=v; e.dataset.n=v; } if(c.al&&!/ al/.test(e._c)){ e._c+=' al'; e.className=e._c } if(c.sp&&!/ sp/.test(e._c)){ e._c+=' sp'; e.className=e._c } } if(L||!show) for(let i=0;i<n;i++) if(P[i]._n){ P[i]._n=''; P[i].dataset.n='' }
+    // 수를 적은 표시의 오른쪽에 다른 표시가 붙으면 수끼리 겹쳐 읽히지 않는다: 왼쪽 것에 더하고 오른쪽 것은 감춘다(이름 붙은 적은 그대로)
+    near.sort((a,b)=>a.x-b.x); for(let i=0;i<near.length;i++){ const a=near[i]; if(a.off||a.sp) continue; for(let j=i+1;j<near.length;j++){ const b=near[j]; if(b.x-a.x>31*k) break; if(b.off||b.sp||Math.abs(b.y-a.y)>13*k||(a.n<2&&b.x-a.x>(cls==='kp'?20:15)*k)) continue; a.n+=b.n; a.al=a.al||b.al; b.off=true; P[b.i].hidden=true } }
+    for(const c of near){ if(c.off) continue; const e=P[c.i], v=c.n>1?String(c.n):''; if(e._n!==v){ e._n=v; e.dataset.n=v; } if(c.al&&!/ al/.test(e._c)){ e._c+=' al'; e.className=e._c } if(c.sp&&!/ sp/.test(e._c)){ e._c+=' sp'; e.className=e._c } } if(L||!show) for(let i=0;i<n;i++) if(P[i]._n){ P[i]._n=''; P[i].dataset.n='' }
     for(let i=n;i<P.length;i++) if(!P[i].hidden) P[i].hidden=true }
   // 탄도 지식 5단계: 탄이 닿을 때 움직이는 표적이 있을 자리(엔진의 사람 자리와 탄이 나는 시간으로 잰다)
   const vel=new WeakMap(), lpool=[], lp={};
@@ -146,7 +152,7 @@ export function createHUD({stage, settings, onPause, ball=0}){
   function scopeUI(s){ const c=s.scope||{}, L=lens(), k=u(); set(q.sc,'--cx',L.cx.toFixed(0)+'px'); set(q.sc,'--cy',L.cy.toFixed(0)+'px'); set(q.sc,'--r',L.r.toFixed(0)+'px');
     const rg=c.range; set($('.r b',q.data),'text',rg>0?String(Math.round(rg)):'---'); const wv=typeof c.wind==='number'?c.wind:(s.wind?.speed||0)*Math.cos(s.wind?.dir||0); set($('.w b',q.data),'text',Math.abs(wv).toFixed(1)); set($('.w svg',q.data),'--f',wv<0?'-1':'1'); set($('.w',q.data),'.calm',Math.abs(wv)<.3); set($('.z b',q.data),'text',String(parseFloat(c.zoom)||2.5)); const hd=c.hold, lv=ball|0; set(q.data,'.tof',lv>=4&&rg>0&&c.tof>0); if(lv>=4&&c.tof>0) set($('.t b',q.data),'text',(+c.tof).toFixed(1)); leads(c,L,lv); set(q.hold,'hidden',!(lv>0&&hd&&rg>0&&(Math.abs(hd.up)>.15||Math.abs(hd.side)>.15))); if(!q.hold.hidden){ set($('.u b',q.hold),'text',Math.abs(hd.up).toFixed(1)); set($('.u',q.hold),'.dn',hd.up<0); set($('.s',q.hold),'hidden',lv<2||Math.abs(hd.side)<.15); set($('.s b',q.hold),'text',Math.abs(hd.side).toFixed(1)); set($('.s',q.hold),'.lf',hd.side<0) }
     const b=clamp(c.breath??1,0,1); const fg=q.br.querySelector('.fg'); fg.style.strokeDashoffset=(100-100*b).toFixed(1); set(q.br,'.low',b<.3);
-    const T={civilian:'민간인입니다. 쏘지 않습니다',surrender:'항복한 병사입니다. 쏘지 않습니다',ally:'우리 편입니다. 쏘지 않습니다'}[c.blocked]; set(q.warn,'hidden',!T); if(T) set(q.warn.lastChild,'text',T); const A=T?null:c.aim, wh=A&&(A.where||(A.man&&whoT<15?'몸통을 겨누기':'')); if(A?.man){ whoT+=Math.min(.1,Math.max(0,t-whoL)) } whoL=t; set(q.who,'hidden',!A); set(q.lock,'hidden',!A&&!T); set(q.lock,'.keep',!!T); if(A) set(q.who,'html',`<b>${chevronSVG}적</b>${A.name?`<span>${markText(A.name)}</span>`:''}${wh?`<em>${markText(wh)}</em>`:''}`); const fo=(settings.aimMode==='toggle'||c.latched)&&!held; set(q.sfire,'hidden',!fo); set(el,'.fireon',!!fo); }
+    const T={civilian:'민간인입니다. 쏘지 않습니다',surrender:'항복한 병사입니다. 쏘지 않습니다',ally:'우리 편입니다. 쏘지 않습니다'}[c.blocked]; set(q.warn,'hidden',!T); if(T) set(q.warn.lastChild,'text',T); const A=T?null:c.aim, hot=!!A?.hot, wh=A&&(hot?'지금 쏘기':A.busy&&!A.fixed?'장전 중':A.fixed||(A.help?(whoT<60||!A.man?'네모 안을 겨누기':''):A.where||(A.man?(A.part==='head'?'머리를 겨누기':'몸통을 겨누기'):''))); if(A?.man){ whoT+=Math.min(.1,Math.max(0,t-whoL)) } whoL=t; set(q.who,'hidden',!A); set(q.who,'.hot',hot); set(q.lock,'hidden',!A&&!T); set(q.lock,'.keep',!!T); set(q.lock,'.hot',hot); { const bx=A?.box, w=bx?bx.w:18*k, hh=bx?bx.h:18*k; set(q.lock,'--lw',(Math.round(w*2)/2)+'px'); set(q.lock,'--lh',(Math.round(hh*2)/2)+'px'); if(A||T) q.lock.style.transform=`translate3d(${(bx?bx.x:L.cx).toFixed(1)}px,${(bx?bx.y:L.cy).toFixed(1)}px,0)`; /* 앞질러 겨누는 네모가 누구 것인지 잇는 줄 */ const ex=bx?bx.lx-bx.x:0, ey=bx?bx.ly-bx.y:0, el=Math.hypot(ex,ey), led=!!bx&&el>Math.min(bx.w,bx.h)+5*k; set(q.lock,'.led',led); if(led){ set(q.lock,'--ll',el.toFixed(0)+'px'); set(q.lock,'--la',(Math.atan2(ey,ex)*57.2958).toFixed(0)+'deg') } } if(A) set(q.who,'html',`<b>${chevronSVG}적</b>${A.name?`<span>${markText(A.name)}</span>`:''}${wh?`<em>${markText(wh)}</em>`:''}`); const fo=(settings.aimMode==='toggle'||c.latched)&&!held; set(q.sfire,'hidden',!fo); set(el,'.fireon',!!fo); }
   { const a=q.br.querySelectorAll('path'), R=140, p=a=>[150+Math.cos(a)*R,150+Math.sin(a)*R].map(v=>v.toFixed(1)).join(' '); const d=`M${p(Math.PI*.372)}A${R} ${R} 0 0 0 ${p(Math.PI*.152)}`; for(const e of a) e.setAttribute('d',d) }
 
   // ── 입력 ──

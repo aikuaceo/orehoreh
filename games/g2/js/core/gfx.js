@@ -105,7 +105,9 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   g.setKey=(r,gr,b,dark=0,clear=0)=>{ keyData[0]=r; keyData[1]=gr; keyData[2]=b; keyData[3]=dark; keyData[4]=clear };
   g.sunDir=new THREE.Vector3(.4,.7,.3).normalize();
   // 하늘(또는 임의의 장면)에서 환경광을 만든다
-  let pm=null; g.makeEnv=(src,blur=.03)=>{ pm||=new THREE.PMREMGenerator(renderer); let rt; if(src.isTexture) rt=pm.fromEquirectangular(src); else { const s=new THREE.Scene(), par=src.parent, pos=src.position.clone(); s.add(src); src.position.set(0,0,0); const fog=[]; src.traverse?.(o=>{ if(o.material) fog.push(o.material) }); rt=pm.fromScene(s,blur,.1,5000); if(par) par.add(src); src.position.copy(pos) } g.envRT?.dispose(); g.envRT=rt; scene.environment=rt.texture; return rt.texture };
+  let pm=null; g.makeEnv=(src,blur=.03)=>{ pm||=new THREE.PMREMGenerator(renderer); let rt; if(src.isTexture) rt=pm.fromEquirectangular(src); else { const s=new THREE.Scene(), par=src.parent, pos=src.position.clone(); s.add(src); src.position.set(0,0,0); const fog=[]; src.traverse?.(o=>{ if(o.material) fog.push(o.material) }); rt=pm.fromScene(s,blur,.1,5000); if(par) par.add(src); src.position.copy(pos) } g.envRT?.dispose(); g.envRT=rt; g.envSrc=[src,blur]; scene.environment=rt.texture; return rt.texture };
+  // 전화기가 그림 기억을 거두어 갔다가 돌려준 뒤: 구워 둔 하늘빛, 그림자, 눈이 익은 밝기를 다시 만든다(그림과 모양은 three 가 다시 올린다). 옛것은 이미 사라졌으므로 치우지 않고 놓는다
+  g.again=()=>{ pm=null; g.envRT=null; if(g.envSrc) g.makeEnv(...g.envSrc); avgOn=false; g.refitShadow(); if(g.sun) g.sun.shadow.needsUpdate=true };
   // ---------- 한 장 그리기 ----------
   let frame=0; g.shadowEvery=3;                                           // 그림자 지도는 맨눈에서 석 장, 조준경에서 두 장에 한 번 새로 그린다(상자가 옮겨진 장에서는 반드시)
   g.render=({view=null,scope=null,fx=null,time=0,dt=0}={})=>{ frame++; renderer.info.reset(); const s=scope; g._scopeOn=!!(s&&s.k>.5);

@@ -4,7 +4,16 @@
 // PACE: 보병이 입는 피해 전체에 곱하는 값. 작을수록 싸움이 오래 간다(맞붙음이 길어진다). SHOW: 화면에 보이는 체력·피해 숫자의 배수.
 export const PACE = .38, SHOW = 10;
 // 적 보병은 오래 버티되 한 대는 덜 아프다. 화면에 늘 스물다섯 안팎이 맞붙어 있게 하려는 값(차량에는 쓰지 않는다).
-export const FOE = {hp: 1.5, dmg: .42};
+export const FOE = {hp: 1.9, dmg: .5};
+// 자세(우리 군): 막기는 덜 다치지만 덜 아프게 때린다. 치기는 세게 때리지만 그대로 맞는다. 적이 달려들 때 막고, 숨이 찼을 때 치는 것이 가장 좋다.
+//   take 받는 피해, melee 찌르는 피해, fire 쏘는 피해. SPENT: 숨이 다 빠진 상대에게 총검 피해가 더 드는 몫
+export const STANCE = {defend: {take: .56, melee: .8, fire: .9, guard: .42}, attack: {take: 1, melee: 1.12, fire: 1}}, SPENT = 1, RUSHED = 1.4;   // RUSHED: 달려드는 적을 막지 않고 맞받을 때 더 다치는 몫
+// 적 물결의 박자: 모이는 거리(px), 달려드는 힘이 이어지는 시간(초), 물러나 다시 모이는 거리
+// 지키는 적(고지·갑판·진지)의 박자: 호각에 맞춰 5초 동안 한꺼번에 쏘고, 8초 동안 장전하느라 뜸하다. cd = 다음 발까지의 시간에 곱하는 값, open = 뜸할 때 공격 모드로 쏘면 더 아픈 정도
+export const SALVO = {on: 5, off: 8, cdOn: .52, cdOff: 2.1, open: 1.3, reach: 345, least: 9};
+export const TIMED = {rush: 2.6, spent: 3.2, last: 4.5, guard: .68, hit: 1.3};   // 제때 누르기: 신호 뒤 이 초 안에 누르면 last 초 동안 피해가 guard 배로 줄거나(방어) 때리는 힘이 hit 배가 된다(공격)
+export const STAND = {from: .62, to: .24, most: .34, cry: .5, room: .2};   // 마지막 버티기: 남은 사람이 from 아래로 줄면 받는 피해가 줄기 시작해 to 에서 most 만큼 준다
+export const RHYTHM = {steam: .055, gather: 235, wait: 5.4, least: 3.2, rush: 5.6, press: 10.5, ebb: 165};   // least: 다 모여도 이만큼은 숨을 고른다(포탄을 떨어뜨릴 틈)   // press: 이만큼 밀어붙인 뒤에야 물러난다. rush 와 press 사이가 우리가 되받아칠 틈이다
 
 // ── 무기 ───────────────────────────────────────────────
 // kind: gun(탄) · mortar(곡사) · rocket(로켓) · cannon(포) · nade(투척) · none

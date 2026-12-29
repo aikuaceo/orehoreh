@@ -19,7 +19,8 @@ export class Vehicles {
 
   // ---------- 세우기 ----------
   make(type) { return this.create(type, {THREE, quality: this.M.quality, snow: this.M.winter ? .8 : 0}) }
-  async spawn(def) { return this.place(await this.make(def.type), def) }
+  // 모형을 읽는 사이에 임무를 떠났으면(물리 세계가 이미 닫힘) 세우지 않고 null
+  async spawn(def) { const m = await this.make(def.type); if (this.M.dead) { m.dispose?.(); return null } return this.place(m, def) }
   // 싸우는 중에 나올 탈것의 모형을 미리 읽어 둔다(나오는 순간 멈칫하거나 늦지 않게)
   warm(types) { return Promise.all([...new Set(types)].map(t => this.make(t).then(m => m.dispose?.(), () => {}))) }
   place(model, def) {
@@ -52,7 +53,7 @@ export class Vehicles {
       if (s.dead) { if (!v.gone) v.burn = M.fx.fire(this.burnAt(v), {size: 1.7, life: 80}); continue }
       if (v.dead || v.gone) {
         const ridden = this.ridden?.v === v;
-        this.remove(v); v = await this.spawn(s.def); s.v = v;
+        this.remove(v); v = await this.spawn(s.def); if (!v) return; s.v = v;
         if (ridden) this.ridden.v = v;
       }
       v.crew = []; Object.assign(v, s.st, {fuse: null, dead: false});

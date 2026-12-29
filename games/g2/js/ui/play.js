@@ -8,6 +8,7 @@ import {RIFLES, supportsFor} from '../data/growth.js';
 import {photoEl} from './photo.js';
 import {TIPS, END, pick} from '../data/story.js';
 import {quality, startScale, startHalf, keepScale} from './quality.js';
+import {watchGl} from './gl.js';
 
 export default async function play(ctx, {id}){
   const {stage, canvas, audio, war}=ctx, set=profile.settings, mission=war.mission(id)||war.missions[0], battle=war.byId(mission.battle);
@@ -16,11 +17,11 @@ export default async function play(ctx, {id}){
   const cover=h('div.loading',photoEl('div.bg',mission,battle,{asp:390/844,km:60}),h('div.ld',h('span.typed',battle.date.label),h('h2',mission.name||battle.short),h('span.typed',battle.place),h('div.ldtip',h('span.leon',{style:{backgroundImage:'url(./shared/img/leon_face.jpg)'}}),h('span',pick(TIPS,profile.plays+mission.id.charCodeAt(mission.id.length-1)))),h('div.ldbar',h('i')))); el.append(cover);
   const Q=ctx.Q.get('q')||quality(), vp=()=>({w:stage.w,h:stage.h,dpr:Math.min(devicePixelRatio||1,Q==='low'?1.25:2)});
   // 임무를 켠 화면판(canvas)은 다시 쓰지 않는다: 떠날 때 새것으로 바꾸고 앞의 WebGL 을 놓아준다
-  let started=false; const letGo=()=>{ if(!m?.manual&&m?.fightT>25&&m.gfx) keepScale(m.gfx.scale,m.gfx.half); try{ m?.destroy() }catch{} try{ (m?.gfx?.renderer||m?.renderer)?.forceContextLoss?.() }catch{} };
+  let started=false; const letGo=()=>{ if(!m?.manual&&m?.fightT>25&&m.gfx) keepScale(m.gfx.scale,m.gfx.half); try{ m?.destroy() }catch{} if(!m?.gone) try{ (m?.gfx?.renderer||m?.renderer)?.forceContextLoss?.() }catch{} };
   async function load(){
     started=true; canvas.hidden=false; const mock=ctx.Q.get('mock'); const mod=await (mock?import('./mock.js'):import('../mission.js'));
     const bar=$('.ldbar i',cover), prog=k=>bar.style.transform=`scaleX(${k})`; prog(.15);
-    m=await mod.createMission({canvas, mission:{...mission,supports:supportsFor(mission.supports||loadout().support,profile.supports),place:battle.place,date:battle.date.label}, loadout:loadout(), settings:{difficulty:set.difficulty,quality:Q, startScale:startScale(), startHalf:startHalf(),bulletcam:set.bulletcam||'always',fps:set.fps||60,sens:1,invert:false,leftHand:set.leftHand,seed:+ctx.Q.get('seed')||undefined}, viewport:vp(), toLocal:stage.toLocal, input:false, audio, onProgress:prog});
+    m=await mod.createMission({canvas, left:()=>dead, mission:{...mission,supports:supportsFor(mission.supports||loadout().support,profile.supports),place:battle.place,date:battle.date.label}, loadout:loadout(), settings:{difficulty:set.difficulty,quality:Q, startScale:startScale(), startHalf:startHalf(),bulletcam:set.bulletcam||'always',fps:set.fps||60,sens:1,invert:false,leftHand:set.leftHand,seed:+ctx.Q.get('seed')||undefined}, viewport:vp(), toLocal:stage.toLocal, input:false, audio, onProgress:prog});
     if(dead){ letGo(); return } prog(1); hud.bind(m,{kind:mission.kind}); m.on('intro',o=>hud.introCap({place:battle.place,date:battle.date.label,...o})); m.on('introLine',o=>hud.introCap(o)); m.on('end',finish);
     await sleep(120); cover.classList.add('gone'); setTimeout(()=>cover.remove(),500); m.start(); if(!auto&&!ctx.Q.get('notut')){ const rifle=mission.weaponFree||!mission.weapon||RIFLES.some(x=>x.id===mission.weapon), w=mission.noFire?'watch':mission.weapon;
       if(rifle&&!mission.noFire){ if(!profile.tutorial) tut=createTutorial({hud,stage,mission:m,done:()=>{ profile.tutorial=true; save(); tut=null }}) } else if(!profile.seen['h_'+w]) tut=createHint(w,{hud,stage,mission:m,done:()=>{ profile.seen['h_'+w]=1; save(); tut=null }}) } if(auto) m.autoplay?.(true);
@@ -32,11 +33,14 @@ export default async function play(ctx, {id}){
   function pause(force){ if(!m||ended||paused) return; paused=true; m.pause(true); audio.sfx('ui_open'); const kinds=h('div.sheet.plate.pausebox',h('h3','잠시 멈춤'),h('p',battle.date.label+' · '+(mission.name||battle.short)),
       button('.btn.pri.wide',{},()=>close(),{},icn('play'),'이어서 하기'), button('.btn.wide',{},async()=>{ if(await ask({title:'처음부터 다시 할까요?',ok:'다시 하기',no:'그대로'})) { close(true); ctx.go('mission',{id:mission.id},{replace:true}) } },{},'처음부터 다시'), button('.btn.wide',{},()=>{ import('./settings.js').then(S=>S.openSettings(ctx,{inMission:true,onChange:()=>hud.layout()})) },{},icn('gear'),'설정'), button('.btn.ghost.wide',{},async()=>{ if(await ask({title:'지도로 돌아갈까요?',text:'이번 임무의 진행은 남지 않습니다.',ok:'돌아가기',no:'계속 싸우기'})){ close(true); ctx.go('map',{focus:battle.id}) } },{},'작전 지도로'));
     const back=h('div.sheet-back',kinds); function close(q){ back.remove(); paused=false; if(!q) m?.pause(false) } ctx.over.append(back) }
+  // 전화기가 그림 기억을 거두어 가면 멈추고 기다린다(돌려받으면 엔진이 다시 굽고, 멈춤 판에서 이어 한다). 3초가 지나도 돌아오지 않으면 새 화면판으로 다시 연다
+  let blank=null; const offGl=watchGl(canvas,{ lost:()=>pause(), back:()=>{ if(blank){ blank.remove(); blank=null; pause() } }, async gone(){ if(dead) return; if(m?.result&&!ended){ m.finishNow?.(true); return }
+    const p=ask({title:'화면이 돌아오지 않습니다',text:'전화기 메모리가 모자란 듯합니다. 임무를 처음부터 다시 열어 보세요.',ok:'다시 하기',no:'지도로'}); blank=ctx.over.lastElementChild; const yes=await p; if(dead) return; ctx.over.innerHTML=''; if(yes) ctx.go('mission',{id:mission.id},{replace:true}); else ctx.go('map',{focus:battle.id}) } });
   const vis=()=>{ if(document.hidden) pause() }; document.addEventListener('visibilitychange',vis); const offRes=stage.onResize(()=>m?.resize?.(vp()));
-  return { el, async enter(){ try{ await load() }catch(e){ console.warn('임무 불러오기 실패',e); if(dead) return; if(await ask({title:'작전 자료를 불러오지 못했습니다',text:'잠시 뒤 다시 해 보세요.',ok:'다시 하기',no:'지도로'})) ctx.go('mission',{id},{replace:true}); else ctx.go('map') } },
+  return { el, async enter(){ try{ await load() }catch(e){ if(dead) return; console.warn('임무 불러오기 실패',e); if(await ask({title:'작전 자료를 불러오지 못했습니다',text:'잠시 뒤 다시 해 보세요.',ok:'다시 하기',no:'지도로'})) ctx.go('mission',{id},{replace:true}); else ctx.go('map') } },
     update(dt){ if(!paused) hud.update(dt); tut?.update(dt) }, step(ms,hz){ m?.step?.(ms,hz); hud.update(ms/1000); tut?.update(ms/1000) }, autoplay(b){ auto=b; m?.autoplay?.(b) }, win(){ m?.win?m.win():finish({win:true,stars:3,saved:12,shots:9,hits:8,longest:312,time:74}) }, lose(){ m?.lose?m.lose():finish({win:false,stars:0,saved:0,shots:6,hits:2,longest:180,time:60}) },
     state(){ const s=m?.state; return {mission:mission.id, battle:battle.id, paused, ended, end:endInfo, phase:s?.phase, t:s?.t, ammo:s?.ammo, health:s?.health, targets:s?.targets?.length, objectives:s?.objectives?.map(o=>({id:o.id,n:o.n,of:o.of,done:o.done})) } }, stats:()=>m?.stats?.()||{}, back(){ pause(); return true },
-    destroy(){ dead=true; document.removeEventListener('visibilitychange',vis); offRes(); tut?.destroy?.(); hud.destroy(); letGo(); if(started){ const fresh=canvas.cloneNode(false); fresh.hidden=true; canvas.replaceWith(fresh); ctx.canvas=fresh } }, m:()=>m, hud };
+    destroy(){ dead=true; offGl(); document.removeEventListener('visibilitychange',vis); offRes(); tut?.destroy?.(); hud.destroy(); letGo(); if(started){ const fresh=canvas.cloneNode(false); fresh.hidden=true; canvas.replaceWith(fresh); ctx.canvas=fresh } }, m:()=>m, hud };
 }
 // 끝난 까닭(엔진의 why)을 사람 말로. 적힌 것이 없으면 임무의 맺음말을 쓴다.
 const lostText=r=>{ const w=String(r.why||'').trim(); if(!w||w==='시험 종료') return r.ending||'다시 자리를 잡으면 됩니다.'; if(/물러났습니다/.test(w)) return '많이 다쳐 더 버틸 수 없었습니다.'; return /[.?!]$/.test(w)?w:w+'.' };

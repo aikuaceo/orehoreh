@@ -54,7 +54,8 @@ void main(){ vec2 px=vUv*uRes; vec2 uv=vUv; vec3 c; float inLens=0.; vec2 cen=vU
     c.r=texture(tWorld,(s0-dq*ca)*iR).r; c.g=texture(tWorld,s0*iR).g; c.b=texture(tWorld,(s0+dq*ca)*iR).b; c=ok(c);
     float bl=max(uFx.x,smoothstep(.84,1.,r)*.45); if(bl>.01){ vec3 b0=soft(s0*iR,1.); if(uFx.x>.05){ vec2 zz=dq*.05*uFx.x; b0=(b0+soft((s0-zz)*iR,1.)+soft((s0+zz)*iR,1.))/3.; } c=mix(c,b0,clamp(bl,0.,.92)); }
     // 렌즈의 또렷함: 둘레보다 밝은 것은 더 밝게, 어두운 것은 더 어둡게(가장자리와 흐린 때는 덜)
-    vec3 near4=soft(s0*iR,.8); c=max(c+clamp(c-near4,-.35*near4,.35*near4)*uClear*(1.-edge)*(1.-clamp(uFx.x*1.5,0.,1.)),0.);
+    // 밝기로만 잰다: 빛깔마다 따로 빼면 예광탄과 불티 둘레가 보색(보라, 파랑)으로 물든다. 빛나는 것 바로 곁과 둘레보다 훨씬 어두운 곳은 그대로 둔다
+    float lc=max(dot(c,vec3(.3,.59,.11)),1e-4), l4=max(dot(soft(s0*iR,.8),vec3(.3,.59,.11)),1e-4); c*=max(1.+clamp(lc-l4,-.35*l4,.35*l4)/lc*uClear*(1.-edge)*(1.-clamp(uFx.x*1.5,0.,1.))*smoothstep(.1,.35,lc/l4)*(1.-smoothstep(1.,2.2,l4*uExp)),.4);
     c*=uLens.rgb;
     // 눈이 렌즈 중심에서 벗어나면 초승달 모양 그림자가 진다. 총을 막 올릴 때는 보이는 원이 작다.
     float grow=mix(1.75,1.,smoothstep(.7,1.,k)); float ep=length(q-e*.62)*grow; shade=1.-smoothstep(.93,1.10,ep); shade*=1.-.55*smoothstep(.955,1.0,r);

@@ -11,6 +11,7 @@
 // 사람은 배경 그림이라 총알이 지나간다(민간인은 다치지 않는다). 가까운 피란민은 엔진의 사람(civ_*)을 쓴다.
 import { loadJSON } from './tex.js';
 import { vegF } from './kit_g2env_f.js';
+import { clearView } from './trees.js';
 const KIN = ['jige', 'head', 'coat', 'halmi', 'baby', 'gat', 'wpack', 'child', 'jige2', 'girl', 'boy', 'head', 'jige', 'wpack'];
 const clamp01 = v => Math.min(1, Math.max(0, v));
 export async function folk(k, { kinds = KIN, tint = [1, 1, 1] } = {}) {
@@ -34,8 +35,13 @@ export async function folk(k, { kinds = KIN, tint = [1, 1, 1] } = {}) {
       { const A = new Map(); for (const q of L) if (q.lv) { const c = q.G ? at(q.G, q.s, []) : [q.x, 0, q.z], d = q.G ? Math.hypot(c[0] - q.lv[2], c[1] - q.lv[3]) : Math.hypot(q.x - q.lv[2], q.z - q.lv[3]); q.ld = d; const key = q.lv.join(); A.set(key, Math.max(A.get(key) || 1, d)) } for (const q of L) if (q.lv) { const u = clamp01(1 - q.ld / A.get(q.lv.join()) + (q.ph - .5) * .12); q.off = q.lv[0] + (q.lv[1] - q.lv[0]) * u; q.lim = q.lv[1] + 4 } }
       const run = (q, t) => { if (!q.G || q.G.until == null) return true; const len = q.G.b - q.G.a, raw = q.s0 - q.G.a + q.sp * t, lap = Math.floor(raw / len); q.s = q.G.a + raw - lap * len; return !(lap > 0 && q.sp > 0 && t - (raw - lap * len) / q.sp >= q.G.until) };
       self.where = (q, t, late = false) => { const on = run(q, t) && !(q.off != null && t >= (late ? q.lim : q.off)); if (!q.G) return [q.x, q.z, [Math.sin(q.yaw), Math.cos(q.yaw)], on]; const c = at(q.G, q.s, []); return [c[0], c[1], [c[3], c[4]], on] };
-      const cam0 = [eye[0], eye[1], eye[2]]; for (const q of L) one(q, cam0); L.sort((a, b) => Math.hypot(a.p[0], a.p[2]) - Math.hypot(b.p[0], b.p[2])); for (const q of L) V.add(q.id, q.p[0], q.p[1], q.p[2], { s: q.sc, flip: q.fl, tint: q.t, sway: 0 });
-      const me = k.grow(V, { order: false, shadow: false, shk: .5, alpha: .42, trans: .12, rough: .95, name: '_folk' }); if (!me || k.peek) return me; const g = me.geometry, aP = g.attributes.iPos, aU = g.attributes.iUv, aS = g.attributes.iSz, moving = L.some(q => q.G); if (moving) for (const a of [aP, aU, aS]) a.setUsage(T.DynamicDrawUsage);
+      const cam0 = [eye[0], eye[1], eye[2]]; for (const q of L) one(q, cam0); L.sort((a, b) => Math.hypot(a.p[0], a.p[2]) - Math.hypot(b.p[0], b.p[2])); 
+      // 사람 하나 = 그림 칸 하나. 적을 가리는 사람을 빼는 일(clearView)은 서 있는 사람에게만 하고, 뺀 사람은 명단(L)에서도 뺀다.
+      // (칸만 줄고 명단이 그대로면 뒤쪽 사람을 다시 그릴 때 칸을 넘어가 임무가 멈춘다)
+      const who = new Map(); for (const q of L) { const n = V.L.length; V.add(q.id, q.p[0], q.p[1], q.p[2], { s: q.sc, flip: q.fl, tint: q.t, sway: 0 }); if (V.L.length > n) who.set(V.L[n], q) }
+      const see = k.see; if (see?.length && who.size) { const all = V.L; clearView(k, V); const left = new Set(V.L); V.L = all.filter(c => left.has(c) || !who.has(c) || who.get(c).G && who.get(c).sp) }
+      V.L = V.L.filter(c => who.has(c)); L.splice(0, L.length, ...V.L.map(c => who.get(c))); if (!L.length) return null; k.see = null;
+      const me = k.grow(V, { order: false, shadow: false, shk: .5, alpha: .42, trans: .12, rough: .95, name: '_folk' }); k.see = see; if (!me || k.peek) return me; const g = me.geometry, aP = g.attributes.iPos, aU = g.attributes.iUv, aS = g.attributes.iSz, moving = L.some(q => q.G); if (moving) for (const a of [aP, aU, aS]) a.setUsage(T.DynamicDrawUsage);
       // 땅에 누운 그림자: 같은 그림을 해의 반대쪽으로 눕힌다
       const dy = Math.max(.30, dir.y), sh = new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: T.DoubleSide, uniforms: { ...T.UniformsUtils.merge([T.UniformsLib.fog, { uS: { value: new T.Vector2(-dir.x / dy, -dir.z / dy) }, uC: { value: new T.Vector3(...shade) }, uD: { value: dark }, uB: { value: blob } }]), tCol: { value: V.tex } },
         vertexShader: `attribute vec3 iPos; attribute vec4 iUv, iSz; uniform vec2 uS; varying vec2 vT; varying vec2 vQ; varying float vK;\n#include <common>\n#include <fog_pars_vertex>\nvoid main(){ vec3 toC=cameraPosition-iPos; vec3 F=normalize(vec3(toC.x,0.,toC.z)+vec3(0.,0.,1e-4)); vec3 R=vec3(F.z,0.,-F.x); vec2 q=position.xy; vec3 S=vec3(uS.x,0.,uS.y); vK=position.z; vec3 transformed; if(position.z<.5){ transformed=iPos+R*(q.x*iSz.x*iSz.z)+S*(q.y*iSz.y)+vec3(0.,.035,0.); vT=iUv.xy+vec2(q.x+.5,1.-q.y)*iUv.zw; } else { transformed=iPos+(R*q.x+F*(q.y-.5))*vec3(min(iSz.x*1.15,2.6))+vec3(0.,.03,0.); vT=vec2(0.); } vQ=vec2(q.x*2.,q.y); vec4 mvPosition=viewMatrix*vec4(transformed,1.); gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`,

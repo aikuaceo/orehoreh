@@ -15,7 +15,7 @@
 .sty.shk .sbg{animation:shk .5s}
 @keyframes shk{0%,100%{transform:none}15%{transform:translate(-5u,3u)}35%{transform:translate(4u,-3u)}55%{transform:translate(-3u,-2u)}75%{transform:translate(2u,2u)}}
 
-.stop{position:absolute;left:0;right:0;top:0;height:42u;display:flex;align-items:center;gap:4u;padding:0 10u 0 14u;pointer-events:none;color:#f3e9d4;z-index:6}
+.stop{position:absolute;left:0;right:0;top:0;height:42u;display:flex;align-items:center;gap:4u;padding:0 calc(10u + var(--sr)) 0 calc(14u + var(--sl));pointer-events:none;color:#f3e9d4;z-index:6}
 .stop .sp{flex:1}
 .slb{display:flex;align-items:baseline;gap:8u;text-shadow:0 1u 3u rgba(0,0,0,.8)}
 .slb b{font:400 16t/1 var(--ft)}.slb span{font:400 12t/1 var(--fb);color:#efe3cb}
@@ -94,7 +94,7 @@
 .ld-seal::after{content:'무명';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;font:400 11.4t/1 var(--fw);letter-spacing:-.04em;color:#fff6e4}
 @keyframes ldseal{0%,100%{opacity:.62;transform:rotate(-5deg) scale(.96)}50%{opacity:1;transform:rotate(-5deg) scale(1.08)}}
 .ld-bad{margin-top:12u;pointer-events:auto}
-.ld-bad p{color:#f0c9b4;opacity:1;margin-bottom:9u}
+.ld-in .ld-bad p{color:#f8dccb;opacity:1;margin-bottom:9u}
 .loader.bad .ld-bar,.loader.bad .ld-seal{opacity:.35;animation:none}
 .loader.bad .ld-tip{display:none}
 .ld-in{position:absolute;left:44u;top:50%;transform:translateY(-50%);z-index:2;width:380u}

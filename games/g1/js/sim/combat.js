@@ -4,7 +4,8 @@ import {DT, GRAV, push, query} from './physics.js';
 import {NS, propDist} from './map.js';
 import {sees} from './nav.js';
 import {clamp, angDiff, segDist2, TAU} from './geo.js';
-import {counter} from '../data/units.js';
+import {counter, STANCE, SPENT, RUSHED, SALVO} from '../data/units.js';
+import {keeps} from './group.js';
 
 const NEAR = new Array(200), AROUND = new Array(200);
 
@@ -43,16 +44,16 @@ export function fire(w, u, T, d) {
   if (W.setup && u.setT < W.setup) return false; if (d > W.range * w.rangeMul(u, T) || (W.min && d < W.min)) return false;
   if (u.burst <= 0) { u.burst = W.burst || 1; }
   const a = Math.atan2(T.y - u.y, T.x - u.x), low = u.low; u.aang = a; u.fireT = .28; u.seenT = 1.3; u.burst--; u.shots++;
-  const ca = Math.cos(a), sa = Math.sin(a), mx = u.x + ca * 15, my = u.y + sa * 11, mz = low ? 13 : 20; let mul = u.dmgMul; if (u.chargeT > 0) mul *= 1.1;
+  const ca = Math.cos(a), sa = Math.sin(a), mx = u.x + ca * 15, my = u.y + sa * 11, mz = low ? 13 : 20; let mul = u.dmgMul; if (u.chargeT > 0) mul *= 1.1; if (u.focusT > 0) mul *= u.focusM; if (u.side === 0 && !u.veh && u.g) { const on = u.g.mode === 'attack'; mul *= STANCE[on ? 'attack' : 'defend'].fire; if (on && w.salvo.live && !w.salvo.on && T && T.g && keeps(T.g)) mul *= SALVO.open; }
   if (W.kind === 'gun') {
     let sp = W.spread * (1 + Math.min(1.2, (Math.abs(u.vx) + Math.abs(u.vy)) / 70)) * (1 + u.supp * 1.5) * (low ? .84 : 1) * (u.g && u.g.morale < 25 ? 1.3 : 1); if (u.focusT > 0) sp *= .6; if (w.flareOn && u.side === 0 && T.lit > .3) sp *= .85; if (T.level < u.level) sp *= .85; if (w.dark > 0 && T.lit < .3) sp *= 1.3;
     const lead = d / W.vel * .8, tx = T.x + T.vx * lead, ty = T.y + T.vy * lead, aa = Math.atan2(ty - my, tx - mx) + w.rng.gauss() * sp, s = take(w);
     if (s) { s.k = 'bullet'; s.x = s.px = s.sx = mx; s.y = s.py = s.sy = my; s.z = s.pz = mz; s.vx = Math.cos(aa) * W.vel; s.vy = Math.sin(aa) * W.vel; s.vz = (17 - mz + T.z) / (Math.max(20, d) / W.vel); s.side = u.side; s.by = u; s.w = W; s.dmg = W.dmg * mul; s.left = W.range * 1.22; s.tgt = T; s.ap = W.ap || 0; s.T = W.range; }
     w.emit('shot', mx, my, mz, aa, W.burst > 2 ? 2 : 1, 0, u, W);
-  } else if (W.kind === 'mortar') { shell(w, u, W, T.x + T.vx * .9, T.y + T.vy * .9, mul); w.emit('shot', mx, my, 26, -Math.PI / 2, 3, 0, u, W); }
+  } else if (W.kind === 'mortar') { let ox = 0, oy = 0; if (!openAt(w, u.side, T.x, T.y, 50)) { ox = ca * 52; oy = sa * 52; } shell(w, u, W, T.x + T.vx * .9 + ox, T.y + T.vy * .9 + oy, mul); w.emit('shot', mx, my, 26, -Math.PI / 2, 3, 0, u, W); }
   else if (W.kind === 'rocket' || W.kind === 'cannon') { rocket(w, u, W, T, d, mul, mx, my, 18); w.emit('shot', mx, my, 20, a, 4, 0, u, W); if (!u.veh) { u.vx -= ca * 26; u.vy -= sa * 26; } }
   else if (W.kind === 'nade') { throwNade(w, u, T.x + T.vx * .5, T.y + T.vy * .5, W, mul); }
-  u.mag--; if (u.mag <= 0 && W.reload) { u.relT = W.reload * (u.ammoT > 0 ? .4 : 1); u.mag = W.mag; u.burst = 0; if (W.ping) w.emit('ping', u.x, u.y, 20, 0, 0, 0, u); } else if (u.burst > 0) u.cd = W.gap; else u.cd = W.pause * w.rng.range(.85, 1.18) * (u.ammoT > 0 ? .72 : 1) * (u.focusT > 0 ? .55 : 1);
+  u.mag--; if (u.mag <= 0 && W.reload) { u.relT = W.reload * (u.ammoT > 0 ? .4 : 1); u.mag = W.mag; u.burst = 0; if (W.ping) w.emit('ping', u.x, u.y, 20, 0, 0, 0, u); } else if (u.burst > 0) u.cd = W.gap; else u.cd = W.pause * w.rng.range(.85, 1.18) * (u.ammoT > 0 ? .72 : 1) * (u.focusT > 0 ? .55 : 1) * (u.side && !u.veh && w.salvo.live && u.g && keeps(u.g) ? w.salvo.on ? SALVO.cdOn : SALVO.cdOff : 1);
   return true;
 }
 export function shell(w, u, W, tx, ty, mul = 1, o = {}) {
@@ -67,6 +68,9 @@ export function throwNade(w, u, tx, ty, W, mul = 1) {
   const s = take(w); if (!s) return null; const sc = W.scatter ?? 12; tx += (w.rng.next() - .5) * sc * 2; ty += (w.rng.next() - .5) * sc * 2; const d = Math.hypot(tx - u.x, ty - u.y), T = .42 + d / 260;
   s.k = 'nade'; s.x = s.px = u.x; s.y = s.py = u.y; s.z = s.pz = 28; s.vx = (tx - u.x) / T; s.vy = (ty - u.y) / T; s.vz = (GRAV * T * T / 2 - 28) / T; s.side = u.side; s.by = u; s.w = W; s.dmg = W.dmg * mul; s.r = W.r; s.T = T + .55; s.b = 0; s.rot = 0; return s;
 }
+// 우리 편이 몸을 맞댄 자리에는 던지지 않는다: (x,y) 둘레 r 안에 side 편이 없으면 true
+const NQ = new Array(40);
+export function openAt(w, side, x, y, r = 44) { const n = query(w, x, y, r, side, NQ); for (let i = 0; i < n; i++) if (NQ[i].live && !NQ[i].civ && NQ[i].st !== S.WOUND) return false; return true; }
 export const GRENADE = {name: '수류탄', kind: 'nade', dmg: 37, r: 44, imp: 340, boom: 's', scatter: 9, supp: .35};
 
 // ── 날아가는 것들 ──
@@ -78,7 +82,7 @@ export function stepShots(w) {
     else if (s.k === 'shell') { const q = s.t / s.T; if (q >= 1) { s.live = false; w.shotN--; explode(w, s.tx, s.ty, 0, {r: s.r, dmg: s.dmg, imp: s.w.imp, side: s.side, by: s.by, size: s.b ? 'l' : s.w.boom || 'm', arc: true, kind: s.w.sfx === 'mortar_launch' ? 'mortar' : undefined}); continue; } s.x = s.sx + (s.tx - s.sx) * q; s.y = s.sy + (s.ty - s.sy) * q; s.z = s.mul * 4 * q * (1 - q) + 8; if (!s.hot && s.T - s.t < .75) { s.hot = 1; w.emit('whistle', s.tx, s.ty, 0, s.T - s.t, s.r, 0, null); } if (s.t >= s.T - .02) s.hot = 0; }
     else if (s.k === 'rocket' || s.k === 'shot') heavy(w, s, M);
     else if (s.k === 'nade') { s.vz -= GRAV * DT; s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT; s.rot += .5; const c = cell(M, s.x, s.y); if (M.hi[c] > s.z + 4 && s.z > 0) { s.x = s.px; s.y = s.py; s.vx *= -.35; s.vy *= -.35; } if (s.z <= 0) { s.z = 0; if (s.vz < -60) { s.vz *= -.36; w.emit('bounce', s.x, s.y, 0, 0, 0, 0, null); } else s.vz = 0; s.vx *= .55; s.vy *= .55; } if (s.t >= s.T) { s.live = false; w.shotN--; explode(w, s.x, s.y, s.z, {r: s.r, dmg: s.dmg, imp: s.w.imp, side: s.side, by: s.by, size: s.w.boom || 's'}); } }
-    if (s.live && (s.x < -40 || s.y < -40 || s.x > M.w + 40 || s.y > M.h + 40)) { s.live = false; w.shotN--; }
+    if (s.live && s.k !== 'shell' && (s.x < -40 || s.y < -40 || s.x > M.w + 40 || s.y > M.h + 40)) { s.live = false; w.shotN--; }   /* 포탄은 지도 밖에서 날아온다: 떨어질 때까지 지우지 않는다 */
   }
 }
 const cell = (M, x, y) => clamp(y / NS | 0, 0, M.nh - 1) * M.nw + clamp(x / NS | 0, 0, M.nw - 1);
@@ -143,7 +147,7 @@ export function explode(w, x, y, z, o) {
     const f = d < r ? 1 - .72 * (d / r) : .28 * (1 - (d - r) / (R - r)), own = side >= 0 && u.side === side; let occ = d < 12 ? 1 : sees(M, x, y, 16, u.x, u.y, 14) ? 1 : .22; const tr = w.trenchAt(u.x, u.y); if (tr && d > 13) occ *= w.trenchAt(x, y) ? .7 : .42; else if (u.inCov && d > 16) occ *= .72;
     if (u.veh) { if (d < r) w.hurt(u, dmg * f * (u.cls === 'emp' ? 1.1 : .16 + .25 * (u.veh.def.arm[0] > .55 ? 1 : 0)) * (own ? .2 : 1), by, 'blast', 0, 0); u.veh.rockV += f * 2; continue; }
     if (!u.civ) { const c = by ? counter(by.cls, u.cls) : 1; w.hurt(u, dmg * f * occ * c * (own ? .18 : 1) * w.rng.range(.88, 1.12), by, 'blast', dx, dy); u.supp = Math.min(1, u.supp + f * .7 * occ); }
-    const l = Math.hypot(dx, dy) || 1, k = imp * f * (.35 + .65 * occ) * (own ? .55 : 1) * (u.civ ? 0 : 1), a = l < 3 ? w.rng.next() * TAU : 0, ux = l < 3 ? Math.cos(a) : dx / l, uy = l < 3 ? Math.sin(a) : dy / l; u.lastBy = by; push(w, u, ux * k, uy * k, f > .42 && !tr ? .95 * f : 0);
+    const l = Math.hypot(dx, dy) || 1, k = imp * f * (.35 + .65 * occ) * (own ? .2 : 1) * (u.civ ? 0 : 1), a = l < 3 ? w.rng.next() * TAU : 0, ux = l < 3 ? Math.cos(a) : dx / l, uy = l < 3 ? Math.sin(a) : dy / l; u.lastBy = by; push(w, u, ux * k, uy * k, f > .42 && !tr && !own ? .95 * f : 0);
   }
   for (const p of nearProps(w, x, y, R)) { const d = Math.max(0, propDist(p, x, y)); if (d < R) hitProp(w, p, dmg * (d < r ? 1.9 - 1.4 * d / r : .35), by, (p.x - x) / (d + 1), (p.y - y) / (d + 1), true); }
   if (!o.flat && !water && size !== 's' && M.typeAt(x, y) !== 'bridge') w.crater(x, y, size === 'l' ? 26 : 17); w.addLight(x, y, size === 'l' ? 300 : size === 'm' ? 210 : 140, .5);
@@ -159,7 +163,7 @@ export function hitProp(w, p, dmg, by, dx, dy, blast) {
 export function melee(w, u, T, d) {
   const m = u.mel; if (!m || u.melCd > 0) return false; const dx = (T.x - u.x) / (d || 1), dy = (T.y - u.y) / (d || 1); u.melCd = m.cd * w.rng.range(.88, 1.15) * (u.chargeT > 0 ? .72 : 1) * (1.38 - .38 * u.breath); u.melT = .44; u.aang = u.ang = Math.atan2(dy, dx);
   if (T.veh) { hitVehicle(w, T, 4, 0, u.ang, u, T.x - dx * 20, T.y - dy * 20, null); return true; }
-  const face = Math.cos(angDiff(T.ang, u.ang)) > .2 ? 1.35 : 1, sp = Math.hypot(u.vx, u.vy); let k = m.dmg * (u.def.meleeMul || 1) * u.dmgMul * counter(u.cls, T.cls) * face * (.64 + .36 * u.breath) * (1 + Math.min(.6, sp / 150)) * w.rng.range(.85, 1.15); if (u.chargeT > 0) k *= 1.7; if (u.bugleT > 0) k *= 1.2; if (T.brace > 1.3 && T.supp < .5) k *= .82; const cr = w.rng.next() < .09; if (cr) k *= 1.6;
+  const face = Math.cos(angDiff(T.ang, u.ang)) > .2 ? 1.35 : 1, sp = Math.hypot(u.vx, u.vy); let k = m.dmg * (u.def.meleeMul || 1) * u.dmgMul * counter(u.cls, T.cls) * face * (.64 + .36 * u.breath) * (1 + Math.min(.6, sp / 150)) * w.rng.range(.85, 1.15); if (u.side === 0 && u.g) k *= STANCE[u.g.mode === 'attack' ? 'attack' : 'defend'].melee; if (u.side || (u.g && u.g.mode === 'attack')) k *= 1 + (u.side ? .4 : SPENT) * Math.max(0, .8 - T.breath); if (u.chargeT > 0) k *= 1.7; if (u.bugleT > 0) k *= 1.2; else if (u.rushT > 0 && !(T.g && T.g.mode === 'defend' && T.breath > .3)) k *= RUSHED; if (T.brace > 1.3 && T.supp < .5) k *= .82; const cr = w.rng.next() < .09; if (cr) k *= 1.6;
   if (w.rng.next() < (T.g && T.g.mode === 'defend' && T.st === S.FREE ? .2 : .1)) { w.emit('parry', (u.x + T.x) / 2, (u.y + T.y) / 2, 20, u.ang, 0, 0, T); k *= .25; }
-  w.hurt(T, k, u, 'melee', dx, dy, cr); const P = m.push * (u.chargeT > 0 ? 1.9 : 1) * (cr ? 1.5 : 1); push(w, T, dx * P, dy * P, cr && u.chargeT > 0 ? .55 : 0); u.vx += dx * 38; u.vy += dy * 38; w.emit('melee', (u.x + T.x) / 2, (u.y + T.y) / 2, 16, u.ang, cr ? 1 : 0, 0, u); return true;
+  w.hurt(T, k, u, 'melee', dx, dy, cr); const P = m.push * (u.chargeT > 0 ? 1.9 : u.rushT > 0 ? 1.25 : 1) * (cr ? 1.5 : 1); push(w, T, dx * P, dy * P, cr && u.chargeT > 0 ? .55 : 0); u.vx += dx * 38; u.vy += dy * 38; w.emit('melee', (u.x + T.x) / 2, (u.y + T.y) / 2, 16, u.ang, cr ? 1 : 0, 0, u); return true;
 }

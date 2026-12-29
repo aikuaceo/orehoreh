@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import {createGfx} from './core/gfx.js';
 import {clamp, lerp, smooth, damp, wrapAngle, rng, emitter, fbm1, noise1, easeIO, DEG} from './core/util.js';
+import {RIM} from './chars/mats.js';
 import {atmosphere, zeroAngle} from './core/ballistics.js';
 import {AMMO, WEAPON, tune} from './core/weapons.js';
 import {initPhysics, Physics} from './core/physics.js';
@@ -38,6 +39,7 @@ import {Checkpoint} from './core/checkpoint.js';
 import {Watch} from './core/watch.js';
 import {audio} from '../shared/audio.js';
 import {getMission} from './data/missions.js';
+const RIM_NIGHT = .062, RIM_DUSK = .055, RIM_DAY = .04;                   // 조준경 안 사람 가장자리 빛의 세기(화면에서 보이는 밝기)
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -52,7 +54,13 @@ const DESTR_MAT = {barrel: 'tin', crate: 'wood', shed: 'wood', truckload: 'wood'
 const groundOf = (id, winter) => winter ? 'snow' : /sea|nakdong|soyang|river|han/.test(id) ? 'mud' : /street|wall|port|rail|yard/.test(id) ? 'stone' : 'dirt';
 
 // o = {canvas, mission: 임무 자료 또는 id, loadout: {rifle, parts, support}, settings, viewport: {w,h,dpr}, toLocal, input: true 면 엔진이 손가락을 직접 받음, onProgress(0..1, 글)}
-export async function createMission(o) { const m = new Mission(o); await m.load(o.onProgress); return m }
+// left: 여는 도중에 떠났는지 묻는 함수. 떠났으면 나머지를 받지 않고 치운다(두 임무를 한꺼번에 여는 일이 없게)
+export async function createMission(o) {
+  const m = new Mission(o);
+  m.stay = () => { if (o.left?.()) throw new Error('여는 사이에 떠났습니다') };
+  try { await m.load(o.onProgress) } catch (e) { try { m.destroy() } catch (x) { console.warn('[치우기]', x.message) } m.gfx?.renderer?.forceContextLoss?.(); throw e }
+  return m;
+}
 
 class Mission {
   constructor({canvas, mission, loadout = {}, settings = {}, viewport, toLocal, input = true, parts}) {
@@ -88,24 +96,24 @@ class Mission {
     progress(.02, '장비 점검');
     const parts = this.parts = await loadParts(this.partsOpt);
     await initPhysics();
-    progress(.12, '지형');
+    this.stay(); progress(.12, '지형');
     this.gfx = createGfx({canvas: this.canvas, viewport: this.viewport, quality: this.quality, scaleLock: this.settings.renderScale || 0, startScale: this.settings.startScale, startHalf: this.settings.startHalf});
-    this.scene = this.gfx.scene; this.phys = new Physics();
+    this.guardGl(); this.scene = this.gfx.scene; this.phys = new Physics();
     await this.loadPlace(parts);
-    progress(.5, '지형');
+    this.stay(); progress(.5, '지형');
     await this.loadEffects(parts);
-    progress(.62, '병력');
-    const who = this.typesUsed();                              // 사람이 하나도 안 나오는 임무(밤바다)는 사람 자료 1.8MB 를 받지 않는다
+    this.stay(); progress(.62, '병력');
+    const who = this.typesUsed(); this.cast = new Set(who);                              // 사람이 하나도 안 나오는 임무(밤바다)는 사람 자료 1.8MB 를 받지 않는다
     this.pool = who.length ? await parts.loadChars({THREE, types: who, quality: this.quality, winter: this.winter, renderer: this.gfx.renderer}) : null;
-    progress(.82, '탈것');
+    this.stay(); progress(.82, '탈것');
     this.vehicles = new Vehicles(this, parts.createVehicle); this.shots = new Shots(this); this.script = new Script(this, D);
     this.bc = new BulletCam(this); this.glints = new Glints(this); this.auto = new AutoPlayer(this);
     await this.setWeapon(D.weapon && !(D.weaponFree && this.loadout.rifle) ? D.weapon : this.loadout.rifle || 'm1903a4');
-    progress(.9, '집결');
+    this.stay(); progress(.9, '집결');
     const S = D.script || [], air = (D.supports || this.loadout.support || []).some(s => s.id === 'air');
-    await this.vehicles.warm([...(D.vehicles || []), ...S.flatMap(s => s.vehicles || [])].map(v => v.type).concat(S.filter(s => s.do === 'plane').map(s => s.type || 'f51'), air ? 'f51' : []));
-    await this.deploy();
-    this.supports = this.setupSupports(D.supports || this.loadout.support);
+    await this.vehicles.warm([...(D.vehicles || []), ...S.flatMap(s => s.vehicles || [])].map(v => v.type).concat(D.cars || [], S.filter(s => s.do === 'plane').map(s => s.type || 'f51'), air ? 'f51' : []));
+    this.stay(); await this.deploy();
+    this.stay(); this.supports = this.setupSupports(D.supports || this.loadout.support);
     this.phys.flush(); this.setPhase('ready'); this.updateCamera(0); this.syncState(); this.render(0);
     progress(1, '준비');
     return this;
@@ -116,7 +124,7 @@ class Mission {
     const D = this.def, S = D.script || [], out = [...(D.see || [])], ways = new Map(), one = (g, foe) => {
       if (!g || typeof g !== 'object') return; if (g.path) { const c = g.cols || 1, f = Math.max(0, (g.from || 0) - .08), t = g.to ?? 1, s = foe ? Math.min(4.5, Math.abs(g.off || 0) + (c - 1) / 2 * (g.colGap || 1.9) + (g.jitter ?? .6) / 2 + .6) : .6, b = foe ? Math.min(30, Math.floor(((g.n || 1) - 1) / c) * (g.gap ?? 2.2)) : 0, w = ways.get(g.path);   // side = 줄의 너비, back = 길의 처음보다 뒤에 늘어선 만큼
         if (w) Object.assign(w, {from: Math.min(w.from, f), to: Math.max(w.to, t), side: Math.max(w.side, s), back: Math.max(w.back, b)}); else ways.set(g.path, {path: g.path, pts: D.paths?.[g.path], from: f, to: t, side: s, back: b}) } if (g.spot) for (const s of [].concat(g.spot)) out.push({spot: s});
-      if (Array.isArray(g.at) && g.at.length > 1) out.push(typeof g.at[0] === 'number' ? [g.at[0], g.at[2] ?? g.at[1]] : null); if (Array.isArray(g.pos)) out.push([g.pos[0], g.pos[2] ?? g.pos[1]]); if (g.anchor && !g.at) out.push({anchor: g.anchor});
+      if (Array.isArray(g.at) && g.at.length > 1) out.push(typeof g.at[0] === 'number' ? [g.at[0], g.at[2] ?? g.at[1], undefined, .5, foe && (g.spread ?? 5) < 3] : null); if (Array.isArray(g.pos)) out.push([g.pos[0], g.pos[2] ?? g.pos[1]]); if (g.anchor && !g.at) out.push({anchor: g.anchor, side: .8, roam: foe});   // roam: 혼자 선 적은 opened() 가 5.4 m 까지 옮길 수 있어 그 둘레의 눈길도 비운다
     };
     for (const g of [...(D.groups || []), ...S.flatMap(s => [].concat(s.groups || [], s.group && typeof s.group === 'object' ? s.group : [])), ...(D.vehicles || []).filter(v => v.side !== 'ally'), ...S.flatMap(s => s.vehicles || []).filter(v => v.side !== 'ally')]) one(g, true);
     for (const g of [...(D.allies || []), ...(D.civilians || [])]) if (g.path) one(g, false);
@@ -129,7 +137,7 @@ class Mission {
     const env = this.env = await parts.buildEnv({THREE, id: D.env.id, variant: {seed: this.seed, ...V}, quality: this.quality, load: parts.load, renderer: this.gfx.renderer, see: this.sightList()});
     this.scene.add(env.group); splitStatic(env.group);
     this.shadowTris = shadowLodAll(env.group, D.player?.pos || env.player?.pos);
-    this.night = V.time === 'night'; this.winter = V.season === 'winter';
+    this.night = V.time === 'night'; this.dim = V.time === 'dawn' || V.time === 'dusk'; this.winter = V.season === 'winter';
     this.atm = atmosphere({temp: D.temp ?? (this.winter ? -12 : V.season === 'summer' ? 27 : 15), alt: D.alt ?? 150});
     // 바람: dir 는 라디안(0 = 오른쪽으로 분다, +90도 = 앞쪽으로 분다). 장소가 [x,z] 벡터로 주면 바꾼다.
     const w = D.wind || env.wind || {speed: 2, dir: 0};
@@ -161,6 +169,20 @@ class Mission {
     g.groundY = E.heightAt ? Math.min(-3, E.heightAt(0, -150) - 20) : -60;
     if (E.envMap) g.makeEnv(E.envMap); else if (E.sky) g.makeEnv(E.sky);
     g.scene.environmentIntensity = E.light?.envIntensity ?? .55;
+  }
+
+  // 전화기가 그림 기억을 거두어 가면(다른 앱을 오래 쓰거나 기억이 모자랄 때) 멈추고 기다린다. 돌려받으면 구워 둔 것을 다시 굽고 그 자리에서 이어 간다.
+  // three 의 귀가 먼저 달려 있으므로 여기 올 때는 이미 그림과 모양을 다시 올릴 채비가 되어 있다
+  guardGl() {
+    const c = this.canvas, off = () => { this.gone = true }, on = () => { this.gone = false; this.regain() };
+    c.addEventListener('webglcontextlost', off); c.addEventListener('webglcontextrestored', on);
+    this.unguard = () => { c.removeEventListener('webglcontextlost', off); c.removeEventListener('webglcontextrestored', on) };
+  }
+  regain() {
+    this.gfx.again(); this.env?.again?.(); this.fx?.again?.();                      // 하늘빛과 그림자, 물에 비친 풍경, 효과 그림
+    const env = this.scene.environment;
+    this.viewStage?.setLight?.({env}); if (this.bc) this.bc.scene.environment = env;
+    this.last = 0; if (this.view && (this.manual || this.paused)) this.render(0);
   }
 
   // 손 차림: 겨울은 털장갑, 6~9월은 맨손, 나머지는 손뜨개 장갑(임무의 gloves 칸이 먼저다)
@@ -221,6 +243,7 @@ class Mission {
     for (const g of groups) if (g && typeof g === 'object') for (const t of [].concat(g.type || 'nk_rifle')) out.add(t);
     for (const v of [...(D.vehicles || []), ...S.flatMap(s => s.vehicles || [])]) for (const t of [].concat(v.crewType || [], v.troopType || [])) out.add(t);
     for (const v of [...(D.vehicles || []), ...S.flatMap(s => s.vehicles || [])]) if (!v.crewType && (v.crew ?? 1) + (v.troops ?? 0) > 0) out.add(v.side === 'ally' ? 'rok_rifle' : 'nk_rifle');
+    for (const t of D.cast || []) out.add(t);                  // 동작 코드가 부르는 종류(자료에 안 보이므로 cast 에 적는다)
     return [...out];
   }
 
@@ -332,6 +355,7 @@ class Mission {
   }
   async addVehicle(d) {
     const v = await this.vehicles.spawn(d);
+    if (!v) return null;                                       // 읽는 사이에 임무를 떠났다
     this.seatCrew(v);
     if (v.side === 'enemy') this.spawned['*'] = (this.spawned['*'] || 0) + v.crew.length;
     return v;
@@ -378,7 +402,7 @@ class Mission {
     const f = now => {
       if (this.dead) return;
       this.raf = requestAnimationFrame(f);
-      if (this.manual || this.paused || document.hidden) { this.last = 0; return }
+      if (this.manual || this.paused || this.gone || document.hidden) { this.last = 0; return }
       if (this.settings.fps <= 30 && this.last && now - this.last < 30) return;         // 배터리 아끼기: 30장
       const ms = this.last ? now - this.last : 16.7, dt = Math.min(.05, ms / 1000), t0 = performance.now();
       if (this.last) this.gfx.autoScale(ms, this.settings.fps > 30 ? 16.7 : 33.3);
@@ -422,7 +446,7 @@ class Mission {
     this.fx.update(dt); this.env.update?.(dt, this.t, this.gfx.camera); this.glints.update(dt);
     for (const d of this.destr) if (d.fuse != null && !d.dead && (d.fuse -= dt) <= 0) this.breakDestr(d);
     this.updateMarks(dt); this.updateFlares(); this.phys.sync();
-    this.updateCamera(rdt); this.updateFeel(rdt); this.syncState();
+    this.updateCamera(rdt); this.updateFeel(rdt); this.setRim(); this.syncState();
   }
   runTimers() {
     for (let i = this.timers.length; i--;) {
@@ -494,6 +518,11 @@ class Mission {
     c.quaternion.copy(look(a)).slerp(qb, q);
     this.gfx.setView(lerp(a.fov || 46, b ? b.fov || 46 : HIP_FOV, q), lerp(.5, PP, b ? 0 : q), .12);
     this.hideView = !(!b && q > .8); this.setNest(!b && q > .55);
+  }
+  // 조준경 안의 사람 가장자리 빛: 밤에는 또렷하게, 낮에는 아주 옅게. 화면 밝기(노출)로 나누어 어느 장소에서나 같은 세기로 보인다
+  setRim() {
+    const k = clamp((this.scope.k - .5) * 2) * (this.w.kind === 'glass' ? .8 : 1), v = k * (this.night ? RIM_NIGHT : this.dim ? RIM_DUSK : RIM_DAY) / (this.gfx.grade?.exposure || 1);
+    RIM.value.set(v * .98, v, v * 1.02);
   }
   updateCamera(dt) {
     const c = this.gfx.camera, g = this.gfx, P = this.player, s = this.scope, w = this.w;
@@ -581,7 +610,7 @@ class Mission {
 
   render(dt = 0) {
     const g = this.gfx, s = this.scope, cine = this.bc.on, range = this.state.scope.range;
-    if (!g) return;
+    if (!g || this.gone) return;
     const aim = this.w.kind !== 'auto' && s.k > .02 && !cine && this.phase !== 'intro', deep = aim && s.k > .7;
     g.fitShadow(cine ? .3 : deep ? Math.max(8, (range || 120) * .45) : 1.2, deep ? Math.min(620, (range || 160) * 1.5 + 60) : cine ? 60 : 190);
     let scope = null;
@@ -645,7 +674,8 @@ class Mission {
 
   stats() { return {fps: Math.round(this.fps || 0), cpuMs: +(this.cpu || 0).toFixed(1), bodies: this.phys.list.length, rags: this.phys.rags.length, actors: this.actors.length, ...this.gfx.stats()} }
   destroy() {
-    this.dead = true; cancelAnimationFrame(this.raf); this.detach?.(); this.vehicles?.dispose(); audio.ambient?.(null); audio.stopMusic?.(.6);
+    this.dead = true; cancelAnimationFrame(this.raf); this.unguard?.(); this.detach?.(); this.vehicles?.dispose();
+    if (this.started) { audio.ambient?.(null); audio.stopMusic?.(.6) }                 // 여는 도중에 떠난 임무가 지도의 음악을 끄지 않게
     for (const a of this.actors) a.leave();
     for (const x of [this.view, this.viewStage, this.fx, this.env, this.bc, this.glints, this.phys, this.pool, this.gfx]) x?.dispose?.();
     this.bus.clear();

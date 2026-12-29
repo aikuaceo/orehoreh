@@ -39,10 +39,12 @@ export function clearView(k, F) {
   if (k._linesKey !== key) {
     k._linesKey = key; const B = k._lines = Array.from({ length: N }, () => []); let n = 0;
     const add = (x, z, y, wide) => { const dx = x - e[0], dz = z - e[2], L = Math.hypot(dx, dz); if (L < 14) return; const i = bin(Math.atan2(dx, -dz)); for (const h of [.95, 1.5]) { const q = [dx / L, dz / L, L, (y + h - e[1]) / L, wide]; for (let j = -3; j <= 3; j++) B[(i + j + N) % N].push(q) } n++ };
+    // 혼자 선 적은 가려져 있으면 몇 걸음 옮겨 선다(mission.js opened 와 같은 자리들): 옮겨 설 자리의 눈길도 비운다
+    const roam = (x, z, y) => { for (const r of [1.6, 3.2, 4.2, 5.4]) for (let j = 0; j < 12; j++) { const a = j * .5236 + r, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, Y = k.y(X, Z); if (Math.abs(Y - y) < 2.4) add(X, Z, Y, .6) } };
     for (const q of k.see) {
-      if (Array.isArray(q)) { add(q[0], q[1], q[2] ?? k.y(q[0], q[1]), .5); continue }
+      if (Array.isArray(q)) { const y = q[2] ?? k.y(q[0], q[1]); add(q[0], q[1], y, q[3] ?? .5); if (q[4]) roam(q[0], q[1], y); continue }
       if (q.spot) { const [t, id] = String(q.spot).split(':'); for (const c of k.spots[t] || []) if (id === undefined || String(c.id) === id) add(c.pos[0], c.pos[2], c.pos[1], .4); continue }
-      if (q.anchor) { const a = k.anchors?.[q.anchor]; if (a) add(a[0], a[2], a[1] ?? k.y(a[0], a[2]), .8); continue }
+      if (q.anchor) { const a = k.anchors?.[q.anchor]; if (a) { const y = a[1] ?? k.y(a[0], a[2]); add(a[0], a[2], y, q.side ?? .8); if (q.roam) roam(a[0], a[2], y) } continue }
       // pts = 임무 자료가 스스로 정한 길, 없으면 장소의 길
       const P = q.pts || k.paths?.[q.path]; if (!P || P.length < 2) continue; let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
       const a = (q.from ?? 0) * len, b = (q.to ?? 1) * len; if (q.back && !(a > q.back)) { const A = P[0], C = P[Math.min(P.length - 1, 3)], d = Math.hypot(C[0] - A[0], C[1] - A[1]) || 1; for (let m = 2.5; m <= q.back + 2; m += 2.5) { const x = A[0] - (C[0] - A[0]) / d * m, z = A[1] - (C[1] - A[1]) / d * m; add(x, z, k.y(x, z), q.side ?? 1) } }

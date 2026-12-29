@@ -7,16 +7,16 @@ import {buildMap, addProp, rebuildNav, rebuildCovers, walkable, T, NS, TI} from 
 import {Field, flood, cellOf, nearFree} from './nav.js';
 import {Shot, stepShots, explode, hitProp} from './combat.js';
 import {act, assignCovers, setAn, startAct} from './ai.js';
-import {Group, addTo, layout, march, updateGroup, moveOrder, slotXY, FORMS} from './group.js';
+import {Group, addTo, layout, march, updateGroup, orderMarch, seat, faceAt, slotXY, volleys, FORMS} from './group.js';
 import {stepVehicle, wreck} from './vehicles.js';
-import {castLeader, castSoldier, stepCasts, wantCast} from './skills.js';
+import {castLeader, castSoldier, stepCasts, wantCast, nudge} from './skills.js';
 import {initScript, stepScript, finish, spawnWave} from './script.js';
 import {initEvents, stepEvents} from './events.js';
 import {initMovers, stepMovers} from './movers.js';
 import {Rng} from './rng.js';
 import {clamp, TAU} from './geo.js';
 import {HULL} from './propdefs.js';
-import {TYPES, defaultArmy, PACE} from '../data/units.js';
+import {TYPES, defaultArmy, PACE, STANCE, STAND, TIMED} from '../data/units.js';
 import {SKILLS, skillCd} from '../data/skills.js';
 import {botStep} from './bot.js';
 
@@ -31,10 +31,10 @@ export class World {
     this.units = Array.from({length: MAXU}, (_, i) => new Unit(i)); this.blank = new Unit(-1); this.freeU = Array.from({length: MAXU}, (_, i) => MAXU - 1 - i); this.act = new Array(MAXU); this.actN = 0; this.live = [new Array(MAXU), new Array(MAXU)]; this.liveN = [0, 0]; this.wounded = new Array(MAXU); this.woundN = 0; this.vehs = new Array(60); this.vehN = 0;
     this.shots = Array.from({length: MAXS}, () => new Shot()); this.shotI = 0; this.shotN = 0; this.hash = new Hash(this.M.w, this.M.h, MAXU); this.groups = []; this.gidN = 0; this.squads = []; this.leaders = [];
     this.ev = Array.from({length: EV}, () => ({k: '', x: 0, y: 0, z: 0, a: 0, b: 0, c: 0, u: null, s: null})); this.evN = 0; this.outq = [];
-    this.casts = []; this.smokes = []; this.smokeId = 1; this.flares = []; this.fires = []; this.mines = []; this.planes = []; this.chutes = []; this.timers = []; this.repair = []; this.lights = Array.from({length: 24}, () => ({x: 0, y: 0, r: 0, t: 0, T: 1})); this.lightI = 0;
+    this.casts = []; this.smokes = []; this.smokeId = 1; this.flares = []; this.fires = []; this.mines = []; this.planes = []; this.chutes = []; this.timers = []; this.repair = []; this.lights = Array.from({length: 24}, () => ({x: 0, y: 0, r: 0, t: 0, T: 1})); this.lightI = 0; this.salvo = {live: false, on: false, t: 0, round: 0}; this.falls = []; this.grit = 1; this.stood = false; this.care = 0; this.cmd0 = 0; this.room = 1;
     const n = this.M.nw * this.M.nh; this.fields = []; this.fcost = new Uint8Array(n); this.crowd = new Uint8Array(n); this.sideField = [new Field(n), new Field(n)]; this.fbudget = 0; this.srcBuf = new Int32Array(MAXU);
     const L = stage.light || 'day', wx = stage.weather; this.dark = L === 'night' ? 1 : L === 'dusk' || L === 'dawn' ? 0 : 0; this.nightR = stage.nightVision || 150; this.fogR = wx === 'fog' ? 235 : wx === 'blizzard' ? 215 : 0; this.wxAcc = wx === 'rain' ? .94 : wx === 'snow' ? .95 : wx === 'blizzard' || wx === 'fog' || wx === 'dust' ? .9 : 1; this.wind = {x: stage.wind ? stage.wind[0] : this.rng.range(-14, 14), y: stage.wind ? stage.wind[1] : this.rng.range(-5, 5)};
-    this.stat = {kills: 0, lost: 0, casts: 0, routs: 0, dealt: 0, revived: 0}; this.maxFoe = stage.maxFoe || 125; this.cam = {x: this.M.w / 2, y: this.M.h / 2}; this.shakeV = 0; this.sel = new Set(); this.sayGap = 0; this.form = 'line'; this.startN = 0; this.flareOn = false; this.cmdN = 0;
+    this.stat = {kills: 0, lost: 0, casts: 0, routs: 0, dealt: 0, revived: 0, timed: 0}; this.maxFoe = stage.maxFoe || 125; this.cam = {x: this.M.w / 2, y: this.M.h / 2}; this.shakeV = 0; this.sel = new Set(); this.sayGap = 0; this.form = 'line'; this.startN = 0; this.flareOn = false; this.cmdN = 0;
     this.army = army || defaultArmy({}); initScript(this); initEvents(this); initMovers(this); this.deploy(); for (const q of this.waveList) if (q.hold && q.at === undefined && !q.when) q.at = 0; this.pre();
   }
   // ── 사건 ── 그림·소리 쪽이 읽는 고리. 값만 넣고 새로 만들지 않는다.
@@ -72,25 +72,25 @@ export class World {
     for (const q of this.squads) { const g = q.g; if (any) this.customForm(g); else layout(g); g.lastN = g.units.length; for (const u of g.units) { u.maxN = 1; } } this.startN = this.squads.reduce((a, q) => a + q.g.units.filter(u => !u.veh || true).length, 0);
   }
   // 지금 선 자리를 그대로 대형으로 삼는다
-  customForm(g) { let x = 0, y = 0, n = 0; for (const u of g.units) { x += u.x; y += u.y; n++; } if (!n) return; g.ax = g.cx = x / n; g.ay = g.cy = y / n; const c = Math.cos(g.dir), s = Math.sin(g.dir); for (const u of g.units) { const dx = u.x - g.ax, dy = u.y - g.ay; u.ox = dx * c + dy * s; u.oy = -dx * s + dy * c; } g.form = 'custom'; g.dirty = false; }
+  customForm(g) { let x = 0, y = 0, n = 0; for (const u of g.units) { x += u.x; y += u.y; n++; } if (!n) return; g.ax = g.cx = x / n; g.ay = g.cy = y / n; const c = Math.cos(g.dir), s = Math.sin(g.dir); for (const u of g.units) { const dx = u.x - g.ax, dy = u.y - g.ay; u.ox = dx * c + dy * s; u.oy = -dx * s + dy * c; } g.form = 'custom'; g.formN = n; g.dirty = false; }
   // 전투 시작 전에 지키는 적과 목록을 준비한다
   pre() { this.lists(); this.hash.build(this.act, this.actN); for (const q of this.waveList) if ((q.hold && q.at === 0 && !q.when) || q.pre) { q.done = true; spawnWave(this, q); } this.lists(); this.hash.build(this.act, this.actN); for (const g of this.groups) if (g.side === 0 || g.order === 'hold') { g.covT = 0; updateGroup(this, g); assignCovers(this, g); for (const u of g.units) if (u.cov && !u.veh) { u.x = u.px = u.cov.x; u.y = u.py = u.cov.y; } } this.lists(); this.camAim(); }
-  start() { if (this.phase === 'deploy') { this.phase = 'fight'; for (const g of this.groups) if (g.side === 0) { g.sx = g.ax; g.sy = g.ay; } this.camAim(); } }
+  start() { if (this.phase === 'deploy') { this.phase = 'fight'; for (const g of this.groups) if (g.side === 0) { g.sx = g.ax; g.sy = g.ay; g.hold1 ||= {x: g.ax, y: g.ay}; } this.camAim(); } }
 
   // ── 상태 바꾸기 ──
   setSt(u, s, dur = 0) { const was = u.st; u.st = s; u.sT = 0; u.stDur = dur; if (s === S.FREE) { u.act = ''; u.actU = null; u.rot = 0; u.setT = 0; } if (s === S.AIR) { u.wx = u.wy = 0; if (u.reviver) u.reviver = null; } if (was === S.WOUND) u.reviver = null; }
   impact(a, b, nx, ny, v) {    // 달려와 부딪힌 충격: 무겁고 빠를수록 상대가 밀리거나 넘어진다
-    const ca = a.assault || a.chargeT > 0 || a.bugleT > 0, cb = b.assault || b.chargeT > 0 || b.bugleT > 0; const one = (u, t, dx, dy) => { const sp = u.vx * dx + u.vy * dy; if (sp < 45 && v < 90) return; const p = u.mass * v * (u.chargeT > 0 ? 1.75 : u.bugleT > 0 ? 1.25 : 1); if (t.bumpT > this.t) return; t.bumpT = this.t + .5; const q = p / (t.mass * t.brace); this.hurt(t, v * .085 * (u.chargeT > 0 ? 1.5 : 1), u, 'bump', dx, dy); this.emit('bump', (u.x + t.x) / 2, (u.y + t.y) / 2, 12, Math.atan2(dy, dx), q, 0, t); if (q > 118 && t.live) push(this, t, dx * p * 1.15, dy * p * 1.15, q > 175 ? .5 : .32); else if (t.live) push(this, t, dx * p * .75, dy * p * .75, 0); };
+    const ca = a.assault || a.chargeT > 0 || a.bugleT > 0 || a.rushT > 0, cb = b.assault || b.chargeT > 0 || b.bugleT > 0 || b.rushT > 0; const one = (u, t, dx, dy) => { const sp = u.vx * dx + u.vy * dy; if (sp < 45 && v < 90) return; const p = u.mass * v * (u.chargeT > 0 ? 1.75 : u.bugleT > 0 ? 1.25 : u.rushT > 0 ? 1.12 : 1); if (t.bumpT > this.t) return; t.bumpT = this.t + .5; const q = p / (t.mass * t.brace); this.hurt(t, v * .085 * (u.chargeT > 0 ? 1.5 : 1), u, 'bump', dx, dy); this.emit('bump', (u.x + t.x) / 2, (u.y + t.y) / 2, 12, Math.atan2(dy, dx), q, 0, t); if (t.side === 0 && t.g && t.g.good === 1 && t.g.goodT > this.t) { u.rushT = 0; u.breath *= .7; push(this, u, -dx * p * .8, -dy * p * .8, .3); push(this, t, dx * p * .3, dy * p * .3, 0); return; }   /* 제때 세운 벽: 달려온 적이 도리어 튕겨 나간다 */ if (q > 118 && t.live) push(this, t, dx * p * 1.15, dy * p * 1.15, q > 175 ? .5 : .32); else if (t.live) push(this, t, dx * p * .75, dy * p * .75, 0); };
     if (ca) one(a, b, nx, ny); if (cb) one(b, a, -nx, -ny);
   }
-  rangeMul(u, t) { return (this.wxAcc < 1 ? .5 + this.wxAcc * .5 : 1) * (t && t.level < u.level ? 1.12 : t && t.level > u.level ? .93 : 1) * u.sightMul; }
+  rangeMul(u, t) { return (this.wxAcc < 1 ? .5 + this.wxAcc * .5 : 1) * (t && t.level < u.level ? 1.12 : t && t.level > u.level ? .93 : 1) * u.sightMul * (this.stage.reach || 1) * (u.focusM > 1 ? 1.22 : 1); }
   trenchAt(x, y) { return this.M.type[this.M.at(x, y)] === TI.trench; }
   near(u, r, side) { return query(this, u.x, u.y, r, side, this.nq ||= new Array(150)); }
   vehAt(x, y, r) { let b = null, bd = r; for (let i = 0; i < this.vehN; i++) { const v = this.vehs[i]; if (v.side !== 1 || !v.live) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < bd) { bd = d; b = v; } } return b; }
 
   hurt(u, dmg, by, kind, dx = 0, dy = 0, crit = false) {
-    if (!u.live || u.civ || u.actor || this.over && u.side === 0 && this.win) return 0; const g = u.g; let m = u.defMul; if (!u.veh) { m *= PACE; if (g && g.mode === 'defend') m *= .75; else if (g && g.tired) m *= 1 + .55 * g.tired; if (u.rallyT > 0) m *= .6; if (u.chargeT > 0) m *= .82; if (u.bugleT > 0) m *= .9; }
-    const d = dmg * m * (by && !by.veh && by.g && by.g.tired ? 1 - .35 * by.g.tired : 1); u.hp -= d; u.taken += d; if (by) { by.dealt += d; if (by.side === 0) this.stat.dealt += d; u.lastBy = by; } u.flash = 1; u.hitT = .3; if (d >= .8 && kind !== 'wire' && kind !== 'cold') this.emit('num', u.x, u.y, u.z + (u.veh ? u.veh.def.h : 34), d, crit ? 1 : 0, u.side, u, kind);
+    if (!u.live || u.civ || u.actor || this.over && u.side === 0 && this.win) return 0; const g = u.g; let m = u.defMul, guard = false; if (!u.veh) { m *= PACE; if (!u.side && !u.ally) m *= this.grit; if (g && g.good === 1 && g.goodT > this.t) m *= TIMED.guard; if (g && g.mode === 'defend') { m *= u.side ? .75 : STANCE.defend.take + (1.1 - STANCE.defend.take) * clamp((.5 - u.breath) / .35, 0, 1); if (!u.side && kind === 'melee' && u.breath > .3) { guard = this.rng.next() < STANCE.defend.guard; m *= guard ? .28 : 1.5; } }   /* 막기: 열에 넷은 총대로 받아 낸다. 평균으로는 같은 피해 */ else if (g && g.tired) m *= 1 + .55 * g.tired; if (u.rallyT > 0) m *= .6; if (u.chargeT > 0) m *= .82; if (u.bugleT > 0) m *= .9; }
+    const d = dmg * m * (by && !by.veh && by.g && by.g.tired ? 1 - .35 * by.g.tired : 1) * (by && by.g && by.g.good === 2 && by.g.goodT > this.t ? TIMED.hit : 1); u.hp -= d; u.taken += d; if (by) { by.dealt += d; if (by.side === 0) this.stat.dealt += d; u.lastBy = by; } u.flash = guard ? .4 : 1; u.hitT = guard ? .12 : .3; if (guard) this.emit('guard', u.x, u.y, u.z + 34, d, Math.atan2(dy, dx), 0, u); else if (d >= .8 && kind !== 'wire' && kind !== 'cold') this.emit('num', u.x, u.y, u.z + (u.veh ? u.veh.def.h : 34), d, crit ? 1 : 0, u.side, u, kind);
     if (u.hp <= 0) { this.fell(u, by, kind, dx, dy); return d; } if (!u.veh && kind === 'bullet' && u.st === S.FREE && !u.assault && u.chargeT <= 0 && d > 12 && this.rng.next() < .16) this.setSt(u, S.STUN, .2); if (u.hp < u.maxHp * .3 && u.side === 0 && u.st === S.FREE) this.say(u, 'low', .12); return d;
   }
   heal(u, v, by) { if (!u.live || u.hp >= u.maxHp) return; const h = Math.min(v, u.maxHp - u.hp); u.hp += h; if (by) by.healed += h; u.healAcc = (u.healAcc || 0) + h; if (u.healAcc > 6) { this.emit('heal', u.x, u.y, 34, u.healAcc, 0, 0, u); u.healAcc = 0; } }
@@ -115,10 +115,10 @@ export class World {
 
   // ── 길찾기 창고 ── 같은 목적지는 흐름장을 함께 쓴다. 한 틱에 세 번까지만 새로 만든다.
   fieldTo(x, y, veh) {
-    const M = this.M, c = cellOf(M, x, y), k = ((c / M.nw | 0) >> 1) * 1000 + ((c % M.nw) >> 1) + (veh ? 1e7 : 0), L = this.fields; let old = null; for (const f of L) if (f.key === k) { f.used = this.tick; if (f.ver === M.navVersion && this.tick - f.at < 260) return f; old = f; break; }
+    const M = this.M, c = cellOf(M, x, y), k = ((c / M.nw | 0) >> 1) * 1000 + ((c % M.nw) >> 1) + (veh ? 1e7 : 0), L = this.fields; let old = null; for (const f of L) if (f.key === k) { f.used = this.tick; if (this.tick - f.at < (f.ver === M.navVersion ? 260 : 70)) return f; old = f; break; }
     if (this.fbudget <= 0) return old && old.ver >= 0 ? old : null; this.fbudget--; let f = old; if (!f) { if (L.length < 20) { f = new Field(M.nw * M.nh); L.push(f); } else { f = L[0]; for (const q of L) if (q.used < f.used) f = q; } } const cost = veh ? M.vcost : M.cost; this.srcBuf[0] = nearFree(M, x, y, cost); flood(M, cost, this.srcBuf, 1, f, veh ? null : this.crowd); f.key = k; f.used = this.tick; f.at = this.tick; return f;
   }
-  sideFields() { const M = this.M, s = (this.tick / 12 | 0) & 1; if (this.tick % 12) return; if (s === 0) { this.crowd.fill(0); for (let i = 0; i < this.actN; i++) { const u = this.act[i]; if (!u.solidB) continue; const c = cellOf(M, u.x, u.y); if (this.crowd[c] < 60) this.crowd[c] += 5; } } let n = 0; for (let i = 0; i < this.liveN[s]; i++) { const u = this.live[s][i]; if (u.civ || u.convoy && !u.veh) continue; this.srcBuf[n++] = cellOf(M, u.x, u.y); } if (n) flood(M, M.cost, this.srcBuf, n, this.sideField[s], this.crowd); }
+  sideFields() { const M = this.M, s = (this.tick / 18 | 0) & 1; if (this.tick % 18) return; if (s === 0) { this.crowd.fill(0); for (let i = 0; i < this.actN; i++) { const u = this.act[i]; if (!u.solidB) continue; const c = cellOf(M, u.x, u.y); if (this.crowd[c] < 60) this.crowd[c] += 5; } } let n = 0; for (let i = 0; i < this.liveN[s]; i++) { const u = this.live[s][i]; if (u.civ || u.convoy && !u.veh) continue; this.srcBuf[n++] = cellOf(M, u.x, u.y); } if (n) flood(M, M.cost, this.srcBuf, n, this.sideField[s], this.crowd); }
 
   // ── 명령 ──
   selGroups() { const all = this.groups.filter(g => g.side === 0 && !g.ally && g.kind !== 'convoy' && g.n > 0); if (!this.sel.size) return all; const s = this.sel, whole = all.filter(g => g.units.some(u => s.has(u.uid))); // 일부만 골랐으면 따로 떼어 새 분대를 만든다
@@ -128,19 +128,26 @@ export class World {
   select(ids) { this.sel.clear(); if (ids && ids !== 'all') for (const id of ids) this.sel.add(String(id)); for (const u of this.units) u.sel = u.side === 0 && u.live && this.sel.has(u.uid); }
   // 처음 세운 줄로 물러나 지킨다(첫 전투 안내)
   fallBack() { for (const g of this.groups) if (g.side === 0 && !g.ally && g.kind !== 'convoy' && g.n && g.sx !== undefined) { this.setMode([g], 'defend', true); this.moveTo(g.sx, g.sy, [g]); } }
+  // 제때 누르기: 손으로 누른 때만, 신호 하나에 한 번. 화면에는 cue {id:'timed'} 로 알린다
+  timely(g, mode) {
+    const id = mode === 'defend' ? 'rush' : 'spent'; if (g.cueId !== id || this.t - g.cueAt > TIMED[id] || g.n < 4 || g.ally) return; g.cueId = ''; g.good = mode === 'defend' ? 1 : 2; g.goodT = this.t + TIMED.last; this.stat.timed++; const u = g.units.find(u => u.live && u.leader >= 0 && u.st === S.FREE) || g.units.find(u => u.live && !u.veh && u.st === S.FREE);
+    if (u) { u.sayT = 0; this.sayGap = 0; this.say(u, mode === 'defend' ? 'defend' : 'charge', 1, mode === 'defend' ? ['제때 섰다! 버텨!', '왔다! 붙어 서!', '좋다, 막아 낸다!'][this.stat.timed % 3] : ['지금이다! 한 걸음에!', '숨 돌릴 틈을 주지 마!', '밀어붙여! 지금!'][this.stat.timed % 3]); } this.emit('ring', g.cx, g.cy, 0, 120, .9, .5, u || g.units[0], mode === 'defend' ? 'rally' : 'charge'); if (mode === 'attack') nudge(this, g); this.out('cue', {id: 'timed', mode, gid: g.id});
+  }
   setMode(gs, mode, quiet) {
-    this.cmdN++; for (const g of gs || this.selGroups()) { if (g.mode === mode && !quiet) { if (mode === 'attack') { g.huntT = 0; } } g.mode = mode; g.aggr = mode === 'attack' ? 1 : 0; g.huntT = 0; g.focus = mode === 'attack' ? g.focus : null; for (const u of g.units) { u.assault = false; u.thinkT = Math.min(u.thinkT, this.rng.range(.02, .22)); u.eng = 0; }
+    this.cmdN++; for (const g of gs || this.selGroups()) { const turn = g.mode !== mode; if (g.mode === mode && !quiet) { if (mode === 'attack') { g.huntT = 0; } } g.mode = mode; g.aggr = mode === 'attack' ? 1 : 0; g.huntT = 0; g.focus = mode === 'attack' ? g.focus : null; for (const u of g.units) { u.assault = false; u.thinkT = Math.min(u.thinkT, this.rng.range(.02, .22)); u.eng = 0; }
       if (mode === 'defend') { // 지키던 곳이 가까우면 거기로, 아니면 위협 반대쪽으로 조금 물러나 다시 선다
-        g.explicit = false; const d = g.hold1 ? Math.hypot(g.hold1.x - g.cx, g.hold1.y - g.cy) : 1e9; if (d < 300) { if (d > 24) moveOrder(this, g, g.hold1.x, g.hold1.y, {run: true}); else g.moving = false; } else { const k = g.thd < 260 ? 64 : 0; moveOrder(this, g, g.cx - g.thx * k, g.cy - g.thy * k, {run: true}); } } else { g.moving = false; g.ax = g.cx; g.ay = g.cy; for (const u of g.units) if (u.cov) { u.cov.taken = 0; u.cov = null; } } }
+        g.explicit = false; const d = g.hold1 ? Math.hypot(g.hold1.x - g.cx, g.hold1.y - g.cy) : 1e9; if (d < 300) { if (d > 24) orderMarch(this, g, g.hold1.x, g.hold1.y); else { g.moving = g.bl = false; g.ax = g.hold1.x; g.ay = g.hold1.y; seat(g, faceAt(this, 0, g.ax, g.ay) ?? g.dir); g.covT = 0; } } else { const k = g.thd < 260 ? 64 : 0; orderMarch(this, g, g.cx - g.thx * k, g.cy - g.thy * k); } } else { g.moving = g.bl = false; g.ax = g.cx; g.ay = g.cy; for (const u of g.units) if (u.cov) { u.cov.taken = 0; u.cov = null; } } if (turn && !quiet) this.timely(g, mode); }
     if (!quiet && mode === 'attack') { const g = (gs || this.selGroups())[0]; if (g && g.n) this.emit('shout', g.cx, g.cy, 0, Math.min(1, g.n / 14), 0, 0, null); }
     if (!quiet) for (const g of (gs || this.groups)) if (g.side === 0 && g.units.length && g.mode === mode) { const u = g.units[this.rng.int(g.units.length)]; if (u && u.live) { this.say(u, mode === 'attack' ? 'charge' : 'defend', .8); break; } }
   }
-  setFormation(f, gs) { if (!FORMS.includes(f)) return; this.form = f; for (const g of gs || this.selGroups()) { g.form = f; g.dirty = true; layout(g); g.covT = 0; if (!g.moving) { g.ax = g.cx + (g.ax - g.cx) * .5; g.ay = g.cy + (g.ay - g.cy) * .5; } } }
-  moveTo(x, y, gs, run) {     // 여러 부대면 서로의 간격을 지키며 함께 옮긴다
-    this.cmdN++; const L = gs || this.selGroups(); if (!L.length) return; let cx = 0, cy = 0; for (const g of L) { cx += g.cx; cy += g.cy; } cx /= L.length; cy /= L.length; const a = Math.atan2(y - cy, x - cx), far = Math.hypot(x - cx, y - cy); const order = L.slice().sort((p, q) => (-(p.cx - cx) * Math.sin(a) + (p.cy - cy) * Math.cos(a)) - (-(q.cx - cx) * Math.sin(a) + (q.cy - cy) * Math.cos(a)) || p.id - q.id), wide = L.map(g => Math.min(300, 60 + Math.min(12, g.n / 2) * 24)), tot = wide.reduce((p, q) => p + q, 0); let off = -tot / 2; order.forEach((g, i) => { const W = Math.min(300, 60 + Math.min(12, g.n / 2) * 24), q = L.length > 1 ? off + W / 2 : 0; off += W; let tx = x - Math.sin(a) * q, ty = y + Math.cos(a) * q; if (!walkable(this.M, clamp(tx, 10, this.M.w - 10), clamp(ty, 10, this.M.h - 10))) { tx = x; ty = y; } g.hold1 = {x: clamp(tx, 20, this.M.w - 20), y: clamp(ty, 20, this.M.h - 20)}; g.explicit = true; for (const u of g.units) { u.assault = false; if (u.cov) { u.cov.taken = 0; u.cov = null; } u.thinkT = Math.min(u.thinkT, .15); } moveOrder(this, g, g.hold1.x, g.hold1.y, {run: run || g.mode === 'attack' || far > 330, dir: far < 70 ? g.dir : null}); }); this.emit('order', x, y, 0, L[0].mode === 'attack' ? 1 : 0);
+  setFormation(f, gs) { if (!FORMS.includes(f)) return; this.care++; this.form = f; for (const g of gs || this.selGroups()) { g.form = f; g.dirty = true; layout(g); g.covT = 0; if (!g.moving) { g.ax = g.cx + (g.ax - g.cx) * .5; g.ay = g.cy + (g.ay - g.cy) * .5; } } }
+  moveTo(x, y, gs) {     // 여러 부대면 지금 벌려 선 모양을 지키며 함께 옮긴다(너무 벌어졌으면 모으고, 겹치면 떼어 놓는다)
+    this.cmdN++; const L = gs || this.selGroups(); if (!L.length) return; let cx = 0, cy = 0; for (const g of L) { cx += g.cx / L.length; cy += g.cy / L.length; } const P = L.map(g => [g.cx - cx, g.cy - cy]), R = Math.max(1, ...P.map(p => Math.hypot(p[0], p[1]))), k = R > 270 ? 270 / R : 1; for (const p of P) { p[0] *= k; p[1] *= k; }
+    for (let it = 0; it < 6; it++) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { let dx = P[j][0] - P[i][0], dy = P[j][1] - P[i][1], d = Math.hypot(dx, dy); const D = 70 + Math.min(12, (L[i].n + L[j].n) / 4) * 7; if (d >= D) continue; if (d < 2) { dx = 1; dy = 0; d = 1; } const q = (D - d) / 2 / d; P[i][0] -= dx * q; P[i][1] -= dy * q; P[j][0] += dx * q; P[j][1] += dy * q; }
+    L.forEach((g, i) => { let tx = x, ty = y; if (L.length > 1) for (const q of [1, .6, .3]) { const ax = clamp(x + P[i][0] * q, 20, this.M.w - 20), ay = clamp(y + P[i][1] * q, 20, this.M.h - 20); if (walkable(this.M, ax, ay)) { tx = ax; ty = ay; break; } } g.hold1 = {x: clamp(tx, 20, this.M.w - 20), y: clamp(ty, 20, this.M.h - 20)}; g.explicit = true; orderMarch(this, g, g.hold1.x, g.hold1.y); }); this.emit('order', x, y, 0, L[0].mode === 'attack' ? 1 : 0);
   }
   focus(id, gs) { const t = this.units.find(u => u.id === id && u.live && u.side === 1); if (!t) return false; this.cmdN++; for (const g of gs || this.selGroups()) { g.focus = t; g.explicit = false; g.huntT = 0; for (const u of g.units) u.thinkT = Math.min(u.thinkT, this.rng.next() * .15); } this.emit('focus', t.x, t.y, 0, 0, 0, 0, t); return true; }
-  castSkill(i, pos) { return castLeader(this, i, pos); }
+  castSkill(i, pos) { this.care++; return castLeader(this, i, pos); }
   castSoldier(uid) { const u = this.units.find(q => q.uid === uid && q.live && q.side === 0); return u ? castSoldier(this, u) : false; }
 
   // ── 도와주러 오는 것들 ──
@@ -153,6 +160,13 @@ export class World {
   aliveOurs() { let n = 0; for (const q of this.squads) q.n = 0; for (let i = 0; i < this.liveN[0]; i++) { const u = this.live[0][i]; if (u.st === S.EXIT && u.out1) continue; if (u.sq >= 0 || u.leader >= 0) n++; if (u.sq >= 0 && this.squads[u.sq]) this.squads[u.sq].n++; } return n; }
   camAim() { let x = 0, y = 0, n = 0; for (let i = 0; i < this.liveN[0]; i++) { const u = this.live[0][i]; if (u.ally || u.civ || u.convoy) continue; x += u.x; y += u.y; n++; } if (n) { this.cam.x = x / n; this.cam.y = y / n; } }
 
+  // 마지막 버티기: 사람이 줄수록 남은 사람이 더 단단히 버틴다(받는 피해가 많게는 3분의 1 준다). 반으로 줄면 한 번, 모두가 숨을 고르고 마음을 다잡는다.
+  // 다음 물결도 그만큼 늦게 온다(room: 한꺼번에 싸우는 적의 한도). 둘 다 지휘하는 사람의 몫이다: 요즘 내린 명령(care, 25초에 반쯤 잊힌다)이 없으면 봐주지 않는다
+  stand() {
+    const q = (this.aliveOurs() + this.escaped) / this.startN, m = clamp((this.care - .8) / 2.4, 0, 1); this.care = this.care * .98 + this.cmdN - this.cmd0; this.cmd0 = this.cmdN; this.grit = 1 - m * STAND.most * clamp((STAND.from - q) / (STAND.from - STAND.to), 0, 1); this.room = 1 - m * (1 - clamp(q + STAND.room, .5, 1)); if (q > STAND.cry || this.stood || this.over || m < .3) return; this.stood = true;
+    for (const s of this.squads) { const g = s.g; g.morale = Math.max(g.morale, 75); g.tired = 0; for (const u of g.units) if (u.live && !u.veh) { u.breath = Math.min(1, u.breath + .4); u.supp *= .3; this.emit('buff', u.x, u.y, 0, 4, 0, 0, u); } }
+    const l = this.leaders.find(l => l.u.live); if (l) { l.u.sayT = 0; this.sayGap = 0; this.say(l.u, 'rally', 1, '아직 우리가 서 있다! 서로 등을 맞대!'); } this.out('cue', {id: 'stand', n: this.aliveOurs()});
+  }
   // ── 한 걸음(1/30초) ──
   step() {
     if (this.phase === 'deploy') { this.idle(); return; } this.tick++; this.t += DT; this.fbudget = 3; if (this.sayGap > 0) this.sayGap -= DT; if (this.over) this.endT += DT;
@@ -161,7 +175,7 @@ export class World {
     if (!this.over) { stepScript(this); stepEvents(this); if (this.autoSkill || this.autoMove) this.auto(); } this.lit(); this.sideFields();
     for (let i = this.groups.length - 1; i >= 0; i--) { const g = this.groups[i]; if (g.gone && g.kind !== 'squad') { this.groups.splice(i, 1); continue; } if (g.order === 'none') { if (this.tick % 8 === 0) g.units = g.units.filter(u => u.st !== S.GONE); continue; } march(this, g); if ((this.tick + g.id) % 4 === 0) updateGroup(this, g); if ((this.tick + g.id * 7) % 40 === 0 || g.covT === 0) { g.covT = 1; assignCovers(this, g); } }
     if (this.covDirty) { this.covDirty = false; for (let i = 0; i < this.actN; i++) this.act[i].cov = null; rebuildCovers(this.M); for (const g of this.groups) g.covT = 0; }
-    stepCasts(this); if (this.movers.length) stepMovers(this); const A = this.act, n = this.actN;
+    if (this.tick % 4 === 0) volleys(this); if (this.tick % 15 === 0 && this.startN) this.stand(); stepCasts(this); if (this.movers.length) stepMovers(this); const A = this.act, n = this.actN;
     for (let i = 0; i < n; i++) { const u = A[i]; if (u.st === S.GONE) continue; if (u.flash > 0) u.flash = Math.max(0, u.flash - DT * 7); if (u.lit > 0) u.lit = Math.max(0, u.lit - DT * 2); if (u.lifeT > 0) { u.lifeT -= DT; if (u.lifeT <= 0) this.leave(u); } if (u.veh) stepVehicle(this, u); else act(this, u); if (u.exiting && u.st !== S.EXIT && !u.convoy && u.x > 24 && u.y > 24 && u.x < this.M.w - 24 && u.y < this.M.h - 24) u.exiting = false; if (u.cheer > 0 && u.st === S.FREE) { u.cheer -= DT; if (u.cheer <= 0) { this.setSt(u, S.ACT, 3.2); u.act = 'cheer'; setAn(u, 'cheer', true); } } }
     moveBodies(this); collide(this); this.vehPairs(); solids(this); stepShots(this); this.hazards();
   }
@@ -178,7 +192,7 @@ export class World {
     if (this.tick % 15 === 0) this.camAim();
   }
   auto() {
-    if (this.tick % 15 === 0 && this.autoSkill) { for (let i = 0; i < this.leaders.length; i++) if (this.leaders[i].skill?.auto && wantCast(this, i)) { castLeader(this, i, null); break; } for (let k = 0; k < 6; k++) { const u = this.live[0][this.rng.int(Math.max(1, this.liveN[0]))]; if (u && u.skill && u.skCd <= 0 && !u.ally && u.g && u.g.thd < 330 && u.leader < 0) castSoldier(this, u); } }
+    if (this.tick % 15 === 0 && this.autoSkill) { for (let i = 0; i < this.leaders.length; i++) if (this.leaders[i].skill?.auto && wantCast(this, i)) { castLeader(this, i, null); break; } for (let k = 0; k < 6; k++) { const u = this.live[0][this.rng.int(Math.max(1, this.liveN[0]))]; if (u && u.skill && u.skCd <= 0 && !u.ally && u.g && u.g.thd < 330 && u.leader < 0 && !(u.skill === 'rush' && u.g.mode === 'defend')) castSoldier(this, u); } }
     for (const L of this.leaders) if (L.skill && L.skill.cd > 0) L.skill.cd = Math.max(0, L.skill.cd - DT * (L.u.ammoT > 0 ? 1.4 : 1)); if (this.autoMove && this.tick % 12 === 0) botStep(this);
   }
   finish(win) { finish(this, win); }

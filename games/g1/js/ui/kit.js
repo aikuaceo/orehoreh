@@ -44,7 +44,7 @@ export function tap(el, fn, {sfx = 'ui_tap', hold, vol = .7} = {}) {
   return el;
 }
 export function btn(label, kind, fn, opt = {}) {           // btn('출격','red big',fn,{icon,sfx,aria})
-  const el = h('button.bt', {type: 'button', aria: opt.aria || (typeof label === 'string' ? label : '')}, opt.icon ? icon(opt.icon, opt.isize || 18) : null, label == null ? null : h('span', label));
+  const el = h('button.bt', {type: 'button', aria: opt.aria || (typeof label === 'string' ? label : '')}, opt.icon ? icon(opt.icon, opt.isize || 18) : null, label == null ? null : h('span', label)); if (label == null && opt.icon) el.classList.add('ico');
   for (const c of (kind || '').split(' ')) if (c) el.classList.add(c); return tap(el, fn, opt);
 }
 
@@ -77,17 +77,21 @@ export function icon(id, size = 20) { const el = h('i.ic', {style: {width: U(siz
 
 // 알림과 창
 let layer = null, toasts = null; export function setLayer(el) { layer = el; toasts = h('div.toasts'); el.append(toasts); }
-export function toast(text, kind) { if (!toasts) return; while (toasts.children.length > 2) toasts.firstChild.remove(); const t = h('div.toast.pn-dark', {class: ''}, text); t.className = 'toast pn-dark ol ' + (kind || ''); toasts.append(t); setTimeout(() => t.remove(), 2400); }
-export function modal(build, {cls = 'pn-canvas', veil = true, dismiss = true} = {}) {
-  const v = h('div.veil'), m = h('div.modal.' + cls.split(' ').join('.')); const close = () => { v.remove(); m._closed?.(); }; add(m, build(close)); v.append(m); layer.append(v);
+export function toast(text, kind) { if (!toasts) return; while (toasts.children.length > 2) toasts.firstChild.remove(); const t = h('div.toast.pn-dark', {class: ''}, text); const long = String(text).length > 32; t.className = 'toast pn-dark ol ' + (kind || '') + (long ? ' long' : ''); toasts.append(t); setTimeout(() => t.remove(), long ? 3800 : 2400); }
+// 열려 있는 창(맨 위가 마지막). Esc 는 맨 위 창에만 듣는다: esc 를 주지 않으면 바깥을 눌러 닫을 수 있는 창만 닫힌다
+const stack = []; export const topModal = () => { while (stack.length && !stack[stack.length - 1].v.isConnected) stack.pop(); return stack[stack.length - 1]; };
+export function modal(build, {cls = 'pn-canvas', dismiss = true, esc} = {}) {
+  const v = h('div.veil'), m = h('div.modal.' + cls.split(' ').join('.')); const close = () => { v.remove(); m._closed?.(); }; add(m, build(close)); v.append(m); layer.append(v); stack.push({v, m, esc: esc || (dismiss ? () => { audio.sfx('ui_back'); close(); } : null)});
   v.addEventListener('pointerdown', e => e.stopPropagation()); v.addEventListener('click', e => { if (e.target === v && dismiss) { audio.sfx('ui_back'); close(); } }); audio.sfx('ui_open', {vol: .6}); return {close, el: m};
 }
-export const confirmBox = (title, text, yes, no = '아니요') => new Promise(ok => { const M = modal(close => [h('div.h2', {style: {fontSize: U(18), marginBottom: U(6)}}, title), h('div', {style: {maxWidth: U(330), lineHeight: 1.55}}, text), h('div.row', {style: {gap: U(8), justifyContent: 'flex-end', marginTop: U(12)}}, btn(no, 'steel', () => { close(); ok(false); }, {sfx: 'ui_back'}), btn(yes, 'red', () => { close(); ok(true); }, {sfx: 'ui_confirm'}))], {dismiss: false}); M.el.style.padding = U(8); });
+export const confirmBox = (title, text, yes, no = '아니요') => new Promise(ok => { const M = modal(close => [h('div.h2', {style: {fontSize: U(18), marginBottom: U(6)}}, title), h('div', {style: {maxWidth: U(330), lineHeight: 1.55, textWrap: 'pretty'}}, text), h('div.row', {style: {gap: U(8), justifyContent: 'flex-end', marginTop: U(12)}}, btn(no, 'steel', () => { close(); ok(false); }, {sfx: 'ui_back'}), btn(yes, 'red', () => { close(); ok(true); }, {sfx: 'ui_confirm'}))], {dismiss: false, esc: () => { audio.sfx('ui_back'); M.close(); ok(false); }}); M.el.style.padding = U(8); });
 
-// 타자기 글: el 에 한 글자씩. skip() 하면 한꺼번에 보인다
-export function typer(el, text, {cps = 34, sound = 'typewriter', done} = {}) {
-  const chars = [...text]; let i = 0, acc = 0, fin = false; el.textContent = ''; const seen = document.createTextNode(''), rest = h('span', {style: {opacity: 0}}); rest.textContent = text; el.append(seen, rest);
-  const put = () => { seen.data = chars.slice(0, i).join(''); rest.textContent = chars.slice(i).join(''); };
+// 타자기 글: el 에 한 글자씩. skip() 하면 한꺼번에 보인다. marks: [['초록 막대', 'mg'], …] 그 말만 따로 꾸민다(차례대로)
+export function typer(el, text, {cps = 34, sound = 'typewriter', done, marks = []} = {}) {
+  const chars = [...text], P = []; let i = 0, acc = 0, fin = false, n0 = 0; el.textContent = '';
+  const part = (s, cls) => { if (!s) return; const a = document.createTextNode(''), r = h('span', {style: {opacity: 0}}), b = cls ? h('b.' + cls) : el, c = [...s]; b.append(a, r); if (cls) el.append(b); P.push({a, r, c, n0, b: cls && b}); n0 += c.length; };
+  let left = text; for (const [w, cls] of marks) { const k = left.indexOf(w); if (k < 0) continue; part(left.slice(0, k)); part(w, cls); left = left.slice(k + w.length); } part(left);
+  const put = () => { for (const p of P) { const n = Math.max(0, Math.min(p.c.length, i - p.n0)); p.a.data = p.c.slice(0, n).join(''); p.r.textContent = p.c.slice(n).join(''); p.b && p.b.classList.toggle('on', n > 0); } }; put();
   return {get done() { return fin; }, step(dt) { if (fin) return; acc += dt * cps; let n = 0; while (acc >= 1 && i < chars.length) { acc--; i++; n++; if (/[.?!…,]/.test(chars[i - 1])) acc -= chars[i - 1] === ',' ? 4 : 8; } if (n) { put(); if (sound && i % 2 === 0) audio.sfx(sound, {vol: .12, rate: 1.4}); } if (i >= chars.length) { fin = true; done?.(); } }, skip() { if (!fin) { i = chars.length; put(); fin = true; done?.(); } }};
 }
 export {audio};

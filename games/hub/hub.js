@@ -83,7 +83,10 @@ const GAMES = [
   ['g1', '방어선', '병사 예순 명의 중대를 이끌고 진지를 지키고 고지를 오르는 도트 부대 전투.', '가로 화면 · 한 판 3분 안팎', '도트로 그린 강변의 부대 전투'],
   ['g2', '저격수', '숨을 고르고, 바람을 읽고, 한 발로 길을 여는 1인칭 3D 저격 임무.', '세로 화면 · 한 판 1–2분', '조준경 너머로 보이는 마을과 다리'],
   ['g3', '무명', '이름을 남기지 않은 택견 고수가 네 신의 기운으로 적의 물결을 막는 3D 무쌍 액션.', '가로 화면 · 한 판 2분 안팎', '백호, 청룡, 주작, 현무가 둘러선 가운데 서 있는 흰 머리의 무인']];
-$('games').innerHTML = GAMES.map(([g, n, t, s, alt]) => `<a class="game ${g}" href="${L[g]}"${ext ? ' target="_blank" rel="noopener"' : ''}><img src="./hub/${g}.jpg" alt="${alt}"><div class="tx"><h2>${n}</h2><p>${t}</p><small>${s}</small><b>시작</b></div></a>`).join('');
+const MOVE = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('games').innerHTML = GAMES.map(([g, n, t, s, alt]) => `<a class="game ${g}" href="${L[g]}"${ext ? ' target="_blank" rel="noopener"' : ''}>${MOVE ? `<video src="./hub/${g}.mp4" poster="./hub/${g}.jpg" muted loop playsinline preload="none" aria-label="${alt}"></video>` : `<img src="./hub/${g}.jpg" alt="${alt}">`}<div class="tx"><h2>${n}</h2><p>${t}</p><small>${s}</small><b>시작</b></div></a>`).join('');
+// 짧은 전투 영상은 보이는 동안만 돈다. 재생이 막히면 첫 장면 그림이 그대로 남는다
+const film = new IntersectionObserver(E => { for (const e of E) e.isIntersecting ? e.target.play().catch(() => 0) : e.target.pause(); }, {threshold: .15}); for (const v of $('games').querySelectorAll('video')) { v.muted = true; film.observe(v); }
 
 // ── 이름의 벽 ──
 const over = $('over'); let busy = false;

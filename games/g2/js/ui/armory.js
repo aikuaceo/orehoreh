@@ -7,10 +7,11 @@ import {RIFLES, SKILLS, SUPPORTS} from '../data/growth.js';
 import {profile, save, skill, rifleOpen, supportOpen, upgradeSkill, upgradeSupport} from '../data/profile.js';
 import {TIPS} from '../data/story.js';
 import {isLow} from './quality.js';
+import {watchGl} from './gl.js';
 import {rifleImg} from './photo.js';
 const SND={bolt_open:'bolt_open',bolt_close:'bolt_close',eject:'shell_case'};
 export default async (ctx,params={})=>{
-  let tab=params.tab==='support'?'support':'skill', ri=Math.max(0,RIFLES.findIndex(r=>r.id===(params.tab&&RIFLES.some(x=>x.id===params.tab)?params.tab:profile.rifle))), B=null, dead=false, off=null, sel=null;
+  let tab=params.tab==='support'?'support':'skill', ri=Math.max(0,RIFLES.findIndex(r=>r.id===(params.tab&&RIFLES.some(x=>x.id===params.tab)?params.tab:profile.rifle))), B=null, dead=false, off=null, offGl=null, sel=null;
   const canvas=h('canvas.abcv'), still=h('div.abstill'), name=h('div.abname'), stamp=h('div.stampr'), list=h('div.alist.scroll'), pick=h('div.apick'), line=h('div.abpt',h('i'),h('span'));
   const arrow=(d,l,ic)=>press(h('button.abar.'+(d<0?'l':'r'),{type:'button','aria-label':l,html:icon(ic)}),()=>turn(d),{sfx:null});
   const tabs=h('div.atabs',[['skill','정비와 훈련','wrench'],['support','지원반','mortar']].map(([k,n,i])=>press(h('button',{type:'button',data:{k},html:icon(i)+`<span>${n}</span>`}),()=>{ if(tab!==k){ tab=k; sel=null; B?.focus(null); line.hidden=true; draw() } },{sfx:'page'})));
@@ -33,6 +34,8 @@ export default async (ctx,params={})=>{
   let lx=0,ly=0,on=false; canvas.addEventListener('pointerdown',e=>{ on=true; canvas.setPointerCapture(e.pointerId); lx=e.clientX; ly=e.clientY; if(sel){ sel=null; focus(); draw() } audio.sfx('melee_swing',{vol:.12}) }); canvas.addEventListener('pointermove',e=>{ if(!on||!B) return; const u=ctx.stage.u; B.drag((e.clientX-lx)/u,(e.clientY-ly)/u); lx=e.clientX; ly=e.clientY }); for(const n of ['pointerup','pointercancel']) canvas.addEventListener(n,()=>{ on=false; B?.release() });
   drawRifle(); draw();
   return { el, async enter(){ try{ const {createBench}=await import('./bench.js'); B=await createBench({canvas,quality:ctx.Q.get('q')||(isLow()?'low':'high'),onEvent:n=>{ if(n==='in') audio.sfx('melee_hit',{vol:.25}); else if(SND[n]) audio.sfx(SND[n],{vol:.6}) }}) }catch(e){ console.warn('작업대',e); still.classList.add('show'); return } if(dead){ B.destroy(); return }
+      // 전화기가 그림 기억을 거두어 갔다가 돌려주면 다시 굽고, 돌려주지 않으면 총 사진으로 대신한다
+      offGl=watchGl(canvas,{ back:()=>B?.again(), gone:()=>{ still.classList.add('show'); canvas.classList.add('hide') } });
       const rs=()=>{ const r=canvas.parentElement; B.resize(r.clientWidth,r.clientHeight,devicePixelRatio||1) }; off=ctx.stage.onResize(rs); rs(); const ok=await B.show(rifle().id); still.classList.toggle('show',!ok); canvas.classList.toggle('hide',!ok); this.ready=true },
-    update(dt){ if(!B||dead) return; B.update(dt); if(sel&&tab==='skill'){ const a=B.anchor(sel); line.style.transform=`translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)` } }, back(){ if(sel){ sel=null; focus(); draw(); audio.sfx('ui_back'); return true } }, destroy(){ dead=true; off?.(); el.querySelector('header')?._off?.(); B?.destroy(); B=null }, state:()=>({ready:!!this?.ready||!!B,rifle:rifle().id,tab,sel}), bench:()=>B, select(id){ sel=id; focus(); draw() }, turn };
+    update(dt){ if(!B||dead) return; B.update(dt); if(sel&&tab==='skill'){ const a=B.anchor(sel); line.style.transform=`translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)` } }, back(){ if(sel){ sel=null; focus(); draw(); audio.sfx('ui_back'); return true } }, destroy(){ dead=true; off?.(); offGl?.(); el.querySelector('header')?._off?.(); B?.destroy(); B=null }, state:()=>({ready:!!this?.ready||!!B,rifle:rifle().id,tab,sel}), bench:()=>B, select(id){ sel=id; focus(); draw() }, turn };
 };

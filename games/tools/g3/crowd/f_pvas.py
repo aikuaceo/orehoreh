@@ -1,0 +1,24 @@
+"""f_pvas.py: the Chinese volunteers from the spring of 1951 on: thin yellow-green cotton, soft cap, straw hat on the back, towel round the neck. No insignia"""
+from gearbox import *
+def pvas():
+    b = CBody('pvas', dict(head=1.62)); Y = lambda t: float(b.Y(t)); T_, T2, CAP, PUT = '#a59a56', '#736d3f', '#8c8448', '#cfc49c'
+    b.skull(); b.fists('rh', 'support', 'grip'); b.fists('sh', 'relax*.5+fist*.5', 'grip')
+    J = jacket_fx(b, T_, btn='#5b4a2a', pockets=((.62, .088, .046, .050),), low=((-.05, .100, .050, .052),), n=5, y0=.02, y1=.94)
+    b.g('top', 1, TP0, TP1).coat('top', [(-.30, .056, .056, .054), (-.15, .044, .044, .042), (.02, .034, .036, .036), (.17, .020, .024, .026), (.33, .028, .032, .032), (.50, .034, .038, .034), (.62, .034, .036, .030)], T_, 20, 1., fx=J, neck=.064); b.q((4, 9), (2, 5), hull=False).shirtcollar(T_, .044, 14, open_=14.) if False else b.q((4, 9), (2, 5), hull=False).standcollar(T_, .044, .070, .064)
+    b.q(SL0, SL1).sleeves(T_, 1.20, 1.88, C=12); b.g('legs', 1, *LG(1.44)).trousers(T2, 1.20, 1.44, bag=.018, gather=.72, C=12); b.q((3, 7), (2, 4)).shaft(PUT, 1.32, 1.99, .90, fx=wrap(PUT)); b.g('boot', 0, (8, 7), (4, 4)).shoes('#3c4038', 'boot', C=9, lace='#3c4038')
+    fieldcap(b, 'cap', CAP, high=.015, visor=.135); m1 = b.a.parts[-1]; neckcloth(b, 'towel', '#d9d2bd', .074, .040, side=28); strawhat(b, 'straw'); sprigs(b, 'leaf', spots=((-64, .92, .5), (58, .93, -.5), (96, .90, .25), (138, .93, -.3), (180, .92, .2), (-140, .93, -.15), (-100, .91, .3), (-24, .985, .9), (66, .99, -.5)), size=.155, cap=True)
+    sp = []
+    for d, t, dx, dy in ((150, .97, .5, -.6), (180, 1.0, .1, -.9), (-150, .97, -.6, -.6), (168, .70, .45, -.7), (-166, .66, -.35, -.8), (118, 1.0, .9, -.3), (-118, 1.0, -.9, -.3), (180, .42, .1, -.9)): p, n = b.on(d, Y(t), .010); X = unit(np.cross([0, 1, 0], n)); sp.append((p, n, X * dx + np.array([0, dy, 0]) + n * .35))
+    leaves(b, 'leafb', sp, size=.200, reg=2, W=b.wbody, wide=.27)
+    cottonband(b, 'bando', '#c0ab74'); ricetube(b, 'rice'); mug(b, 'mug'); grenadebag(b, 'gbag', '#9d8b56'); satchel(b, 'bag', '#8a7c4c'); backpack(b, 'pack', '#86794a', (.27, .24, .115), .50, roll='#b8a878'); beltset(b, 'belt', '#6a4326'); beltset(b, 'pou', '#7d6a42', pouch=((50, .090, .150, .050), (26, .080, .150, .050)), pc='#93824f'); beltset(b, 'drumb', '#6a4326', pouch=((52, .115, .120, .056),), pc='#8d7c4a')
+    rifle(b, 'mosin'); spike(b, 'bayo', .72, 1.02); ppsh(b, 'ppsh'); zb26(b, 'zb'); stickgr(b, 'gren'); bugle(b, 'horn'); c96(b, 'c96'); slung(b, 'back', 'mosin'); officer(b, '#a0965a', '#6b683f', tie=None, rank=False)
+    CN = (('#e4b48a', '#b77550'), ('#cf9a6e', '#a06040'), ('#dba87c', '#ab6b46'), ('#eabd94', '#c1815c'), ('#c98f63', '#97593a'), ('#d8a276', '#a66643')); F_ = F6(CN, CMEN); hat = dict(cap='cap', leaf='leaf'); man_ = 'head top legs boot cap '
+    T = dict(
+        pvas_rifle=dict(base=man_ + 'rh mosin', opts=dict(leaf='leaf', towel='towel', straw='straw', bando='bando', rice='rice', bag='bag', mug='mug', pack='pack', belt='belt', leafb='leafb', bayo='bayo'), variants=[['leaf', 'bando', 'belt', 'bayo'], ['towel', 'rice', 'belt', 'bag'], ['bando', 'straw', 'bayo'], ['leaf', 'leafb', 'belt', 'mug', 'bayo'], ['towel', 'bando', 'pack'], ['rice', 'straw', 'belt'], ['leaf', 'bando', 'rice', 'bayo'], ['towel', 'belt', 'pack', 'mug'], ['bando', 'leafb', 'bag', 'bayo']]),
+        pvas_smg=dict(base=man_ + 'rh ppsh drumb', opts=dict(leaf='leaf', towel='towel', straw='straw', rice='rice', bag='bag', mug='mug'), set='gun', variants=[['leaf', 'rice'], ['towel', 'bag', 'mug'], ['straw'], ['leaf', 'towel', 'mug'], ['rice', 'bag']]),
+        pvas_mg=dict(base=man_ + 'rh zb belt', opts=dict(leaf='leaf', towel='towel', straw='straw', rice='rice', pack='pack', mug='mug'), set='gun', variants=[['leaf', 'pack', 'mug'], ['towel', 'rice'], ['straw', 'mug']]),
+        pvas_grenadier=dict(base=man_ + 'sh gren gbag belt', opts=dict(leaf='leaf', towel='towel', back='back', rice='rice', bag='bag', leafb='leafb'), set='solo', variants=[['leaf', 'back', 'bag'], ['towel', 'rice'], ['back'], ['leaf', 'leafb', 'rice']]),
+        pvas_bugler=dict(base=man_ + 'sh horn belt', opts=dict(leaf='leaf', towel='towel', straw='straw', rice='rice', bag='bag', mug='mug'), set='solo', variants=[['towel', 'bag', 'mug'], ['leaf', 'rice'], ['straw', 'bag']]),
+        pvas_officer=dict(base='head otop olegs oboot cap ogear sh c96', opts=dict(leaf='leaf', map='map', glass='glass', towel='towel'), set='solo', h=1.72, faces=dict(map=[1, 2, 4], glass=[2, 4, 5]), variants=[['map', 'glass'], ['glass', 'towel'], ['leaf', 'map']]))
+    return b, F_, ['head top legs boot belt rh mosin bayo cap leaf', 'head top legs boot drumb pou sh cap bando towel ppsh', 'top legs bag mug pack leafb', 'top legs gbag rice zb', 'gren', 'horn', 'c96', 'top legs back', 'top legs straw', 'head otop olegs oboot ogear cap map glass'], T
+FAM = dict(pvas=pvas)

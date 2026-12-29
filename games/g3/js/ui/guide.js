@@ -3,7 +3,7 @@ import {h,tap} from './dom.js'; import {app,sfx} from './app.js'; import {P,touc
 const STEP=[
   {at:'.auto',t:'무명은 스스로 싸웁니다',p:'지켜보기만 해도 길이 열립니다. 직접 움직이고 싶을 때 여기를 눌러 자동을 끄세요.'},
   {at:'.hx',all:'.hx',t:'육각형은 무예입니다',p:'먹이 다시 차오르면 눌러서 쓸 수 있습니다. 가장 큰 칸은 무명검입니다.'},
-  {at:'.save,.waves',t:'물리치는 것보다 먼저',p:'사람들이 무사히 지나가야 그 장이 끝납니다. 숫자는 지킨 사람의 수입니다.'},
+  {at:'.save,.waves',t:'물리치는 것보다 먼저',p:'푸른 선과 방패는 우리 편, 붉은 선은 적입니다. 사람들이 무사히 지나가야 그 장이 끝납니다. 숫자는 지킨 사람의 수입니다.'},
   {at:'.sc[data-go=growth]',t:'먹이 모이면 몸을 다지세요',p:'성장에서 단련하면 힘이 오릅니다. 새 단추는 장을 지날 때마다 하나씩 열리고, 붉은 점은 지금 할 일이 있다는 뜻입니다.'},
 ];
 export function guide(){ if(app.guide) return app.guide; const two=P.guide>=1, S=two?STEP.slice(3):STEP.slice(0,3); let i=0; const ring=h('div.g-ring'), box=h('div.g-box'), el=h('div.guide',ring,box);

@@ -36,7 +36,7 @@ export function botStep(w) {
   const W = w.botA ||= {st: 'go', t: 9, x: 0, y: 0}; W.t += .4; let hold = go.k === 'hold' ? go : null, br = 1, tir = 0; for (const g of own) { br = Math.min(br, g.breath); tir = Math.max(tir, g.tired || 0); }
   if (!hold && !back && own.length) { let x = 0, y = 0, n = 0, O = 0, near = 1e9; for (const g of own) { x += g.cx * g.n; y += g.cy * g.n; n += g.n; O += g.n * (.4 + .6 * g.hp / g.maxHp); near = Math.min(near, g.thd); } x /= n; y /= n; const F = count(w, 1, x, y, 350); if (W.st === 'go' && W.t > 3 && ((near < 230 && F > O * 1.02) || ((br < .42 || tir > .3) && F > O * .3))) { W.st = 'brace'; W.t = 0; W.x = x; W.y = y; for (const g of own) { g.bot.hx = g.cx + (x - g.cx) * .25; g.bot.hy = g.cy + (y - g.cy) * .25; g.bot.st = 'back'; g.bot.t = 0; g.bot.help = null; w.setMode([g], 'defend', true); w.moveTo(g.bot.hx, g.bot.hy, [g]); } } else if (W.st === 'brace' && ((F < O * .58 && W.t > 2 && br > .5 && tir < .1) || (W.t > 10 && F < O * 1.2) || W.t > 18)) { W.st = 'go'; W.t = 0; } if (W.st === 'brace') hold = {k: 'hold', x: W.x, y: W.y, r: 260, Z: null}; } else W.st = 'go';
   own.forEach((g, i) => {
-    const b = g.bot, set = (st, mode, x, y) => { if (b.st === st && b.t < 2) return; if (b.st !== st) { b.st = st; b.t = 0; } if (g.mode !== mode) w.setMode([g], mode, true); if (x !== undefined && (Math.hypot(g.tx - x, g.ty - y) > 50 || (!g.moving && Math.hypot(g.cx - x, g.cy - y) > 60))) w.moveTo(x, y, [g]); };
+    const b = g.bot, set = (st, mode, x, y) => { if (b.st === st && b.t < 2) return; if (b.st !== st) { if (w.t < (w.botNext || 0) && st !== 'save') return; w.botNext = w.t + 2;   /* 자동 지휘는 한 번에 한 소대, 2초에 한 명령. 손으로 하는 사람이 더 빠르고 더 알맞은 때를 고를 수 있다 */ b.st = st; b.t = 0; } if (g.mode !== mode) w.setMode([g], mode, true); if (x !== undefined && (Math.hypot(g.tx - x, g.ty - y) > 50 || (!g.moving && Math.hypot(g.cx - x, g.cy - y) > 60))) w.moveTo(x, y, [g]); };
     if (hold) {
       // 집: 처음 자리. 거점에서 너무 멀면 당겨 온다
       if (hold.Z && !b.fix) { b.fix = true; const dx = b.hx - hold.x, dy = b.hy - hold.y, d = Math.hypot(dx, dy), m = hold.r + 95; if (d > m) { b.hx = hold.x + dx / d * m; b.hy = hold.y + dy / d * m; } }
@@ -46,7 +46,7 @@ export function botStep(w) {
       if (b.st === 'push' || b.st === 'save') { if (g.thd > 215 || dh > 240 || (b.q < .7 && b.t > 4) || ((g.breath < .4 || g.tired > .3) && b.t > 3 && b.q < 1.8) || b.hp < .25) set('back', 'defend', b.hx, b.hy); return; }
       if (b.st === 'back') { if (b.t > 3 && (dh < 60 || !g.moving)) b.st = 'hold'; else if (g.thd < 90 && b.q > .9 && b.t > 2 && g.breath > .6) set('push', 'attack'); return; }
       if (b.st !== 'hold') { b.st = 'hold'; b.t = 0; }
-      if (g.thd < 128 && b.q > 1.08 && g.breath > .55 && b.hp > .35 && b.foes > .5 && !(g.thu && g.thu.cls === 'veh')) { set('push', 'attack'); return; }
+      b.hit = g.thd < 60 ? (b.hit || 0) + .4 : Math.max(0, (b.hit || 0) - .4); if (b.hit > 3 && b.q > .95 && g.breath > .55 && b.hp > .35 && b.foes > .5 && !(g.thu && g.thu.cls === 'veh')) { set('push', 'attack'); return; }
       if (b.foes < 2.5 && b.hp > .4) { let best = null, bn = 5; for (const h of own) { if (h === g || h.bot.q > 1.5 || h.bot.st === 'help') continue; const d = Math.hypot(h.cx - g.cx, h.cy - g.cy); if (d < 720 && h.bot.foes > bn) { bn = h.bot.foes; best = h; } } if (best && own.filter(h => h.bot.st === 'help').length < Math.max(1, own.length - 2)) { b.help = best; b.st = 'help'; b.t = 0; w.setMode([g], 'attack', true); w.moveTo((best.cx + best.thu.x) / 2, (best.cy + best.thu.y) / 2, [g]); return; } }
       if (dh > 70 && g.thd > 120 && !g.moving) w.moveTo(b.hx, b.hy, [g]); if (g.mode !== 'defend') w.setMode([g], 'defend', true);
     } else if (back) {
@@ -60,6 +60,8 @@ export function botStep(w) {
       if (b.st === 'brace') { if (b.q > 1.3 || b.foes < .5 || (b.t > 9 && b.hp > .3)) set('go', 'attack', tx, ty); return; }
       if (b.foes > 3 && b.t > 2.5 && b.q < .5 && b.hp < .4) { set('brace', 'defend'); return; }
       if (go.k === 'escort') { if (g.thd < 260 && b.q > .8) set('go', 'attack'); else set('with', 'defend', tx, ty); return; }
+      // 옆 소대가 붙어 싸우는 동안에는 혼자 다음 목표로 가지 않는다. 가장 몰린 소대 곁으로 가서 함께 친다
+      let p = null, pn = 6; for (const h of own) if (h !== g && h.thd < 120 && h.bot.foes > pn && h.bot.q < 1.35 && h.bot.hp > .15) { pn = h.bot.foes; p = h; } if (p && g.thd > 105) { const d = Math.hypot(p.cx - g.cx, p.cy - g.cy); if (d > 140 && d < 950) { const m = p.thu || p, k = 46 / (Math.hypot(m.x - p.cx, m.y - p.cy) || 1); set('aid', 'attack', clamp(p.thu ? (p.cx + p.thu.x) / 2 - (p.thu.y - p.cy) * k * (i % 2 ? 1 : -1) : p.cx, 30, w.M.w - 30), clamp(p.thu ? (p.cy + p.thu.y) / 2 + (p.thu.x - p.cx) * k * (i % 2 ? 1 : -1) : p.cy, 30, w.M.h - 30)); return; } }
       // 혼자 앞서 나가면 옆 소대를 기다린다
       const fwd = g.cx * ca + g.cy * sa; let lagN = 0; for (const h of own) if (h !== g && fwd - (h.cx * ca + h.cy * sa) > 190 && h.bot.hp > .3) lagN++; if (lagN && g.thd > 190 && Math.hypot(g.cx - tx, g.cy - ty) > 120) { set('wait', 'defend'); if (g.moving) { g.moving = false; g.ax = g.cx; g.ay = g.cy; } return; }
       if (g.thd < 185) { if (g.mode !== 'attack') set('go', 'attack'); } else set('go', 'attack', tx, ty);

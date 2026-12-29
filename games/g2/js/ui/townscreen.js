@@ -7,6 +7,7 @@ import {BLOCKS} from '../data/growth.js';
 import {profile, save, blockLevel, blockOpen, buildBlock, winCount} from '../data/profile.js';
 import {TOWN} from '../data/story.js';
 import {isLow} from './quality.js';
+import {watchGl} from './gl.js';
 
 const LV=['폐허','복구','온기'], DAYS=[['sun','낮'],['dusk','해 질 녘'],['moon','밤']];
 const allness=()=>{ const s=BLOCKS.reduce((n,b)=>n+blockLevel(b.id),0); return clamp(s/24*.85+Math.min(1,winCount()/35)*.15,0,1) };
@@ -16,7 +17,7 @@ export default async (ctx,params={})=>{
   const canvas=h('canvas.tcv'), tags=h('div.ttags'), cnt=h('b.num',comma(profile.saved)), prog=h('b.num',''), cover=h('div.tcover',h('div.tcw',h('b',TOWN.name),h('p',TOWN.intro),h('div.ldbar',h('i')))), sheet=h('div.tsheet.plate.gone'), say=h('div.tsay.gone'), next=h('div.tnextw');
   const days=h('div.tday',DAYS.map(([i,n],k)=>press(h('button',{type:'button','aria-label':n,data:{k},html:icon(i)}),()=>setDay(k),{sfx:'ui_tap'})));
   const el=h('div.screen.townscr',canvas,tags,h('div.tvig'),head(ctx,'돌아온 마을'),h('div.tplate',h('b.tpn',TOWN.name),h('span',{html:icon('people')}),h('span','돌아온 사람 ',cnt,'명'),h('i'),h('span','세운 곳 ',prog)),days,say,next,sheet,cover);
-  let T=null, sel=null, busy=false, day=0, dead=false, off=null; const tagEl={};
+  let T=null, sel=null, busy=false, day=0, dead=false, off=null, offGl=null; const tagEl={};
   function setDay(k){ day=k; T?.setTime(k); [...days.children].forEach((b,i)=>b.classList.toggle('on',i===k)); audio.ambient(k===2?'night':'village') }
   function refresh(){ prog.textContent=BLOCKS.filter(b=>blockLevel(b.id)>0).length+'/12'; cnt.textContent=comma(profile.saved);
     for(const b of BLOCKS){ const s=state(b), l=blockLevel(b.id), t=tagEl[b.id]; t.className='ttag '+s+(sel===b.id?' sel':''); t.innerHTML=s==='lock'?`${icon('lock')}<span>${b.name}</span>`:s==='done'?`<span>${b.name}</span>`:`<span>${b.name}</span><em>${icon(l?'heart':'wrench')}${b.cost[l]}</em>` }
@@ -38,8 +39,10 @@ export default async (ctx,params={})=>{
   // 이름표는 위쪽 판과 낮밤 단추, 아래쪽 띠 밑으로 들어가면 숨긴다
   const place=()=>{ const u=ctx.stage.u, W=ctx.stage.w, H=ctx.stage.h; for(const b of BLOCKS){ const a=T.anchor(b.id), t=tagEl[b.id], under=a.y<128*u||(a.x>W-100*u&&a.y<218*u)||(!sel&&a.y>H-78*u); t.style.visibility=a.on&&!under&&!(sel&&sel!==b.id&&T.C.d<80&&state(b)==='done')?'':'hidden'; t.style.transform=`translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px) translate(-50%,-100%)` } };
   return { el, async enter(){ audio.ambient('village'); refresh(); const bar=cover.querySelector('i'); bar.style.transform='scaleX(.06)'; try{ const {createTown}=await import('../town/town.js'); await sleep(30); T=await createTown({canvas,quality:ctx.Q.get('q')||(isLow()?'low':'high'),levels:Object.fromEntries(BLOCKS.map(b=>[b.id,blockLevel(b.id)])),all:allness(),onProgress:k=>bar.style.transform=`scaleX(${k})`}) }catch(e){ console.error(e); cover.querySelector('p').textContent='마을을 불러오지 못했습니다. 잠시 뒤 다시 들러 주세요.'; return } if(dead){ T.destroy(); return }
+      // 전화기가 그림 기억을 거두어 갔다가 돌려주면 그림자를 다시 굽고, 돌려주지 않으면 마을 화면을 새로 연다
+      offGl=watchGl(canvas,{ back:()=>T?.again(), gone:()=>{ if(!dead) ctx.go('town',ctx.params||{},{replace:true}) } });
       const rs=()=>T.resize(ctx.stage.w,ctx.stage.h,devicePixelRatio||1); off=ctx.stage.onResize(rs); rs(); setDay(ctx.Q.get('day')?+ctx.Q.get('day'):0); if(ctx.Q.get('day')) T.setTime(+ctx.Q.get('day'),true); const n=params.id||params.tab||(BLOCKS.find(b=>state(b)==='can')||BLOCKS.find(b=>blockLevel(b.id)>0)||BLOCKS[0]).id; T.focus(n,{d:150,snap:true}); T.W.d=104; T.update(.016); place(); cover.classList.add('gone'); setTimeout(()=>cover.remove(),500); T.onTrain=s=>audio.sfx('train_whistle',{vol:s==='in'?.35:.5}); if(!profile.seen.town){ profile.seen.town=1; save() } this.ready=true },
-    update(dt){ if(!T) return; T.update(dt); place() }, back(){ if(sel){ audio.sfx('ui_back'); close(); return true } }, destroy(){ dead=true; off?.(); el.querySelector('header')?._off?.(); T?.destroy(); T=null }, state:()=>({ready:!!T,sel,levels:{...profile.town},busy}), open, build:id=>build(BLOCKS.find(b=>b.id===id)), town:()=>T, stats:()=>T?.info()||{} };
+    update(dt){ if(!T) return; T.update(dt); place() }, back(){ if(sel){ audio.sfx('ui_back'); close(); return true } }, destroy(){ dead=true; off?.(); offGl?.(); el.querySelector('header')?._off?.(); T?.destroy(); T=null }, state:()=>({ready:!!T,sel,levels:{...profile.town},busy}), open, build:id=>build(BLOCKS.find(b=>b.id===id)), town:()=>T, stats:()=>T?.info()||{} };
 };
 // 화면을 채울 거리(구역 크기에 맞춤)
 const DIST={well:58,homes1:92,market:88,clinic:72,school:98,homes2:84,mill:66,bridge:64,smith:66,station:98,tree:70,bell:70};

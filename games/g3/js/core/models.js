@@ -45,6 +45,7 @@ export function builder(){ const P={}, piv={}; const put=(k,g,c,x,y,z,rx=0,ry=0,
     wedge(k,c,w0,w1,h,d0,d1,x,y,z,off=0,rx,ry,rz){ const s=new THREE.BoxGeometry(1,h,1), p=s.attributes.position; for(let i=0;i<p.count;i++){ const t=p.getY(i)>0; p.setX(i,p.getX(i)*(t?w1:w0)); p.setZ(i,p.getZ(i)*(t?d1:d0)+(t?off:0)) } const q=s.toNonIndexed(); q.computeVertexNormals(); return put(k,q,c,x,y,z,rx,ry,rz) },
     cyl(k,c,r0,r1,h,x,y,z,rx=0,ry=0,rz=0,seg=12){ return put(k,new THREE.CylinderGeometry(r1,r0,h,seg),c,x,y,z,rx,ry,rz) }, ball(k,c,r,x,y,z,sy=1){ const s=new THREE.IcosahedronGeometry(r,1); s.scale(1,sy,1); return put(k,s,c,x,y,z) },
     dome(k,c,r,x,y,z,sy=1){ const s=new THREE.SphereGeometry(r,14,6,0,Math.PI*2,0,Math.PI/2); s.scale(1,sy,1); return put(k,s,c,x,y,z) },
+    /* 제 색을 이미 가진 모양을 그대로 얹는다 */ raw(k,g){ g=g.index?g.toNonIndexed():g; g.deleteAttribute('uv'); (P[k]||=[]).push(g); return B },
     bag(k,c,x,y,z,ry=0,l=.62){ const s=new THREE.IcosahedronGeometry(.5,1); s.scale(l,.34,.42); return put(k,s,c,x,y,z,0,ry,0) },
     done(line=1.35,o={}){ return assemble(Object.fromEntries(Object.entries(P)),null,piv,()=>toonMat({vertexColors:true,rim:.3,state:true,step1:.4,step2:.62,brush:.1,brushScale:.5,side:THREE.DoubleSide,hooks:SEE,...o}),line) } }; return B }
 const HP=Math.PI/2, OL='#5c6238', OL2='#4a502e', DK='#2f2c2c', ST='#6b675f', WD='#7d5a36';

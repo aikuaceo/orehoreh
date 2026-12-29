@@ -3,7 +3,7 @@ import '../shared/net.js';
 import {createStage} from '../shared/orient.js';
 import {bootWithHot} from '../shared/save.js';
 import {audio} from '../shared/audio.js';
-import {h, U, setStage, setLayer, setIcon, clamp, modal, btn, toast} from './ui/kit.js';
+import {h, U, setStage, setLayer, setIcon, clamp, modal, btn, toast, topModal} from './ui/kit.js';
 import {Profile} from './ui/profile.js';
 import {Art} from './ui/art.js';
 import {loadCampaign} from './ui/camp.js';
@@ -49,7 +49,8 @@ function loop(t) { requestAnimationFrame(loop); const dt = Math.min(.1, (t - las
 document.addEventListener('visibilitychange', () => { if (document.hidden) app.cur?.hide?.(); });
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.init(), {capture: true});
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('dragstart', e => e.preventDefault());
-addEventListener('keydown', e => app.cur?.key?.(e)); stage.onResize(s => { el.classList.toggle('narrow', s.w / s.u < 740); el.classList.toggle('slim', s.w / s.u < 660); app.cur?.resize?.(s); });
+// 창이 떠 있으면 자판은 그 창에만 듣는다: Esc 는 닫기(또는 아니요), 단추가 하나뿐이면 Enter 로도 누른다
+addEventListener('keydown', e => { const m = topModal(); if (!m) return app.cur?.key?.(e); if (e.key === 'Escape') { e.preventDefault(); m.esc?.(); } else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { const b = m.m.querySelectorAll('.bt'); if (b.length === 1) b[0].click(); } }); stage.onResize(s => { el.classList.toggle('narrow', s.w / s.u < 740); el.classList.toggle('slim', s.w / s.u < 660); app.cur?.resize?.(s); });
 
 const G = window.__game = {
   ready: false, app, get state() { const c = app.cur, b = c?.battle?.state; return {screen: c?.name || null, params: c?.params || null, cleared: app.save.clearedCount, res: {...app.save.d.res}, power: app.save.totalPower, ...(b ? {battle: {t: b.t, timeLeft: b.timeLeft, phase: b.phase, mode: b.mode, enemy: b.enemy?.alive, ours: b.squads.reduce((a, q) => a + q.alive, 0), wave: b.wave}} : {})}; },

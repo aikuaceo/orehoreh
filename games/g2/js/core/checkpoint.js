@@ -46,6 +46,7 @@ export const Checkpoint = {
     this.snaps.length = i + 1;
     this.setPhase('load'); this.fxv.dark = 1; this.fadeOut = 1;
     await this.restore(s);
+    if (this.dead) return false;
     this.fadeOut = 0; this.busyRetry = false; this.retries = (this.retries || 0) + 1;
     this.setPhase('fight'); this.syncState();
     this.emit('retry', {t: Math.round(s.fightT), n: this.retries});
@@ -74,6 +75,7 @@ export const Checkpoint = {
     this.destr.forEach((d, k) => { if (d.dead && !s.broken.has(d)) this.rebuildDestr(d); d.hp = s.hpD[k]; d.fuse = null; d.fire = null; d.shots = 0 });
     // 4) 탈것
     await this.vehicles.restore(s.vehicles, VKEYS);
+    if (this.dead) return;                                     // 되감는 사이에 임무를 떠났다
     // 5) 사람
     for (const a of s.actors) this.actors.push(Actor.load(this, a));
     for (const f of s.flares) this.flare(f.p, {life: Math.max(3, f.left)});

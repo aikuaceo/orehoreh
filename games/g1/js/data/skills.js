@@ -10,7 +10,7 @@ export const SKILLS = {
   flare:     {name:'조명탄',          icon:'sk_flare',     cd:34, first:5,  target:'area', radius:330, dur:18,  desc:'낙하산 조명탄이 18초 동안 밝힙니다. 밤에 멀리 보이고 우리 사격이 정확해집니다.', auto:'night'},
   resupply:  {name:'지게 보급',       icon:'sk_resupply',  cd:48, first:16, target:'none', radius:260, dur:12,  desc:'지게부대가 탄약과 주먹밥을 지고 달려옵니다. 바로 다시 장전하고 12초 동안 빨리 쏩니다.', auto:'ammo'},
   smoke:     {name:'연막',            icon:'sk_smoke',     cd:36, first:8,  target:'area', radius:130, dur:15,  desc:'연막탄으로 가림막을 칩니다. 연기 너머로는 겨누기 어렵습니다.', auto:'smoke'},
-  volley:    {name:'집중 사격',       icon:'sk_focus',     cd:36, first:10, target:'area', radius:95,  dur:6,   desc:'모두가 한곳을 겨눕니다. 6초 동안 빠르고 정확하게 쏘아 적을 엎드리게 합니다.', auto:'cluster'},
+  volley:    {name:'집중 사격',       icon:'sk_focus',     cd:36, first:10, target:'area', radius:95,  dur:6,   desc:'모두가 한곳을 겨누고, 구령에 맞춰 세 번 한꺼번에 쏩니다. 더 멀리, 두 배 가까이 세게 맞아 적이 쓰러지고 엎드립니다.', auto:'cluster'},
   atvolley:  {name:'대전차 일제 사격', icon:'sk_atvolley',  cd:40, first:12, target:'area', radius:80,  dur:2,   desc:'로켓포가 한 표적에 잇달아 날아갑니다. 전차에 큰 피해를 줍니다.', auto:'tank'},
   tank:      {name:'전차 지원',       icon:'sk_tank',      cd:88, first:30, target:'none', radius:0,   dur:36,  desc:'전차 두 대가 뒤에서 올라와 36초 동안 함께 싸웁니다.', auto:'always'},
   mortarfire:{name:'박격포 효력사',   icon:'sk_mortarfire',cd:38, first:10, target:'area', radius:95,  dur:4,   desc:'박격포가 한자리에 열 발을 잇달아 떨어뜨립니다.', auto:'cluster'},

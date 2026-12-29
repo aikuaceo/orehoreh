@@ -49,7 +49,7 @@
 .mate .n{position:absolute;left:35u;top:4u;font:700 10.5t/12u var(--fn);white-space:nowrap}
 .mate .n em{font-style:normal;font-weight:400;font-size:9.5t;opacity:.85;margin-right:3u}
 .mate .hb{position:absolute;left:35u;top:19u;width:62u;height:4.4u;background:rgba(14,10,8,.75);padding:.9u}
-.mate .hb i{display:block;height:100%;background:#8fae76;transform-origin:left;transition:transform .2s}
+.mate .hb i{display:block;height:100%;background:#6fa6dd;transform-origin:left;transition:transform .2s}
 .mate.down .im{filter:grayscale(1) brightness(.6)}
 
 /* 가운데 위: 장 이름, 물결, 지킨 사람, 큰 적 */
@@ -66,7 +66,7 @@
 .waves i.b{width:10u;height:10u;border-radius:2u;transform:rotate(45deg)}.waves i.b.c{transform:rotate(45deg) scale(1.15)}
 .waves span{font:700 9.5t/10u var(--fn);margin-left:3u}
 .save{position:absolute;left:50%;top:50u;transform:translateX(-50%);display:flex;align-items:center;gap:6u;height:22u;padding:0 12u;white-space:nowrap;font:700 11.5t/1 var(--fn);transition:opacity .3s}
-.save .ic{font-size:16u;color:#ffe2a8}
+.save .ic{font-size:16u;color:#9dcbff}
 .save::before{content:'';position:absolute;inset:0;z-index:-1;background:rgba(20,16,12,.66);-webkit-mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_a.webp) center/100% 100% no-repeat}
 .save b{font-size:14t}.save.hop b{animation:hop .3s}
 @keyframes hop{40%{transform:scale(1.5) translateY(-2u);color:#ffd98a}}
@@ -79,7 +79,7 @@
 .boss .bb .f,.boss .bb .l{position:absolute;inset:1u 1u;transform-origin:left;background:linear-gradient(180deg,#e8482f,#a71f15)}
 .boss .bb .l{background:#f4dcae;opacity:.7}
 .boss .bb .tk{position:absolute;top:0;bottom:0;width:1.6u;background:#14100d}
-.boss .pt{position:absolute;left:4u;top:30u;display:flex;gap:9u;font:700 9.5t/11u var(--fn)}
+.boss .pt{position:absolute;left:50%;top:30u;transform:translateX(-50%);display:flex;gap:8u;white-space:nowrap;font:700 9.5t/11u var(--fn)}
 .boss .pt span{display:flex;align-items:center;gap:3u}.boss .pt span i{width:22u;height:3.6u;background:rgba(14,10,8,.75);padding:.7u}.boss .pt span i b{display:block;height:100%;background:#e6c27a;transform-origin:left}
 .boss .pt span.x{opacity:.55;text-decoration:line-through}
 
@@ -213,8 +213,8 @@
 .feat{position:absolute;left:50%;top:39%;transform:translate(-50%,-50%);font:400 34u/1 var(--fw);color:#fff3da;white-space:nowrap;text-shadow:0 0 1.5u #1a100b,0 0 3u #1a100b,0 1.5u 2u #1a100b;animation:feat 1.1s both}
 .feat.big{font-size:52u;color:#ffdca0;text-shadow:0 0 2u #5c120a,0 0 4u #5c120a,0 2u 2u #2a0703}
 @keyframes feat{0%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}14%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1;transform:translate(-50%,-58%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}
-.prt{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3u;margin:-34u 0 0 -30u;width:60u;justify-content:center;font:700 10t/14u var(--fn);color:#ffe9bd;white-space:nowrap}
-.prt .ic{font-size:14u}.prt.st{color:#ff9f86}
+.prt{position:absolute;left:0;top:0;display:flex;align-items:center;gap:3u;margin:-34u 0 0 -30u;width:60u;justify-content:center;font:700 10t/14u var(--fn);color:#c4e0ff;white-space:nowrap}
+.prt .ic{font-size:14u}.prt .sp{display:none;font:700 8.5t/12u var(--fn);color:#fff;background:rgba(20,16,12,.78);border-radius:6u;padding:0 5u}.prt.st .sp{display:block}
 .goal{position:absolute;left:0;top:0;width:44u;height:44u;margin:-22u 0 0 -22u}
 .goal i{position:absolute;inset:0;background:url(../assets/ui/ring.webp) center/100% 100% no-repeat;filter:invert(1) sepia(.4) drop-shadow(0 0 1u #000);transform:rotate(var(--r))}
 .goal i::after{content:'';position:absolute;right:-7u;top:50%;width:13u;height:16u;margin-top:-8u;background:var(--redl);clip-path:polygon(0 0,100% 50%,0 100%,28% 50%)}
@@ -246,3 +246,5 @@
 .ally::before{content:'';position:absolute;inset:0;z-index:-1;background:#f3e9d3;-webkit-mask:url(../assets/ui/pane_l.webp) center/100% 100% no-repeat;mask:url(../assets/ui/pane_l.webp) center/100% 100% no-repeat}
 .ally .nfl{height:38u}.ally .nfl svg{height:38u;max-width:70u}.ally small{display:block;font:400 11.5t/1.2 var(--fb);color:var(--ink2)}.ally b{display:block;font:400 17t/1.2 var(--ft)}.ally .gr{padding-left:12u;border-left:1u solid rgba(60,45,30,.3)}.ally em{display:block;font:700 17t/1.3 var(--fn);color:var(--red);white-space:nowrap}.ally span{display:block;font:400 11.5t/1.35 var(--fb);color:var(--ink2);white-space:nowrap}
 .hasally .lm,.hasally .mates{opacity:0;transition:opacity .25s}
+/* 파인 화면: 양옆에 붙은 것을 안으로(base.css 의 --sl --sr) */
+.me,.mates,.lm,.bl,.talk,.ally,.djt,.djl{margin-left:var(--sl)}.tr,.m7,.sk-c,.pst,.combo,.dja,.dju{margin-right:var(--sr)}

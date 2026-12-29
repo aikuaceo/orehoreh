@@ -3,7 +3,7 @@
 import { clamp, lerp, smooth, alongPath, pathLength } from '../kit/kit.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
 import { loadJSON } from '../kit/tex.js';
-import { leanShadow, columns, airy, blaze, embers, fumes } from '../kit/kit_g2env_c.js';
+import { nearCut, underfoot, shelled, leanShadow, columns, airy, blaze, embers, fumes } from '../kit/kit_g2env_c.js';
 import { terrain, relight, skyZoom } from '../kit/kit_g2env_b.js';
 import { glows, pools, stars, flareSky, paddyField, railway, poleLine, houses, pathDist, tuned, nestSnow, snowOn, plumes, addGround, brassUp } from '../kit/kit_g2env_f.js';
 import { station, chute, foxhole, footprints, groundWire, shovel } from '../kit/kit_g2env_f_village.js';
@@ -40,7 +40,7 @@ export async function build(k) {
   const iced = (q, X, Z, a) => { const n = N.fbm(X * .10 + 3, Z * .10, 3); f.paint(q, 1, a * clamp(.25 + n * 1.2) * .8); f.wet[q] = Math.max(f.wet[q], a * smooth(.02, .30, n) * .95); f.tint[q] -= a * .10 };
   const P = [[-72, -146, 74, 74, .10, 3, 4, .15], [40, -190, 66, 74, -.12, 3, 4, .20], [-78, -44, 62, 56, .14, 3, 3, .25], [74, -140, 58, 70, -.12, 3, 4, .15], [66, -40, 26, 64, -.45, 2, 4, .2], [-12, -226, 40, 60, .10, 2, 3, .6]].map(([x, z, w, d, yaw, nx, nz, y]) => paddyField(k, { x, z, w, d, yaw, nx, nz, y, step: .08, dyke: .40, floor: iced, ridge: (q, X, Z, a) => f.paint(q, 0, a * .8) }));
   const pad = (x, z) => { for (const p of P) { const r = p.pd(x, z); if (r[1] > 0) return r } return null };
-  for (const [x, z, r] of [[-6, -31, 1.7], [6.5, -37, 2.1], [19, -60, 2.2], [-22, -49, 1.6], [4, -91, 1.9], [-20, -112, 2.3], [-50, -138, 2.4], [-34, -152, 2.0], [30, -152, 2.6], [47, -170, 2.2], [22, -106, 2.0], [-62, -108, 2.1], [66, -118, 2.3], [11, -140, 1.7], [-88, -152, 2.3], [38, -118, 1.6]]) f.crater(x, z, r, r * .30, { layer: 2, burn: .7, wet: .2 });
+  shelled(k, [[-6, -31, 1.7], [6.5, -37, 2.1], [19, -60, 2.2], [-22, -49, 1.6], [4, -91, 1.9], [-20, -112, 2.3], [-50, -138, 2.4], [-34, -152, 2.0], [30, -152, 2.6], [47, -170, 2.2], [22, -106, 2.0], [-62, -108, 2.1], [66, -118, 2.3], [11, -140, 1.7], [-88, -152, 2.3], [38, -118, 1.6]], { layer: 2, burn: .65, wet: .2, deep: .30, seed: 9 });
   for (const [x, z, yaw] of [[-2.5, -14.6, .15], [3.1, -17.4, -.1], [-6.6, -24.6, .2], [-15, -18, .2], [18.6, -20.6, -.2]]) foxhole(f, x, z, { yaw });
   for (const p of [[[-.7, -2.4], [-1.2, -6.2], [-2.0, -9.6]], [[.4, -2.4], [.7, -5.4], [1.7, -7.8]], [[-1.5, -11.2], [.6, -10.4], [2.4, -13], [2.9, -16]], [[-2.6, -14.6], [-4.4, -19], [-6, -23]], [[3.2, -18.6], [4.6, -22], [6, -26]], [[-7, -15.5], [-3, -14.8], [2, -16.4], [9, -17.6]]]) f.road(p, { width: .62, shoulder: .5, layer: 1, wet: .1, ruts: 0, cut: 0, paint: .95 });
   await k.packs('mil', 'farm', 'bridge', 'nature', 'nest'); brassUp(k); const B = breakables(k);
@@ -101,7 +101,7 @@ export async function build(k) {
   (k.fireSpots ||= []).push({ pos: [10.6, 1.4, -70], size: 2.4 }, { pos: [-29, 1.3, -124], size: 1.3 });
   footprints(k, [[-.5, -3.2], [-1.05, -6.0], [-1.55, -8.6]], { seed: 1 }); footprints(k, [[.35, -3.2], [.72, -5.4], [1.25, -7.2]], { seed: 3 }); footprints(k, [[-1.4, -9.4], [-.2, -9.2], [.9, -8.2]], { seed: 5 }); footprints(k, [[-2.9, -11.4], [-3.6, -13], [-3.4, -15]], { seed: 6 }); footprints(k, [[2.6, -7.6], [3.8, -9.6], [4.6, -13]], { seed: 7 });
   groundWire(k, [[-.98, -1.9], [-1.0, -3.4], [-1.45, -5.4], [-1.7, -7.8], [-1.65, -10.2]], { seed: 2 });
-  await k.flush({ wet: .1, snow: .82, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 185 }); skyZoom(k); relight(k); lamp?.(); nestSnow(k, .62); snowOn(k, 'chutes', .10); B.build();
+  await k.flush({ wet: .1, snow: .82, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 185 }); skyZoom(k); await underfoot(k, { sheet: G, ids: { low: ['gr_w'], tall: ['gr_w', 'gr_w', 'reed_w'] }, raw: [w0 * 1.23, w0 * 1.08, w0 * .92] }); nearCut(k); relight(k); lamp?.(); nestSnow(k, .62); snowOn(k, 'chutes', .10); B.build();
   const g1 = L.glow; glows(k, [{ x: 10.6, y: 2.0, z: -69, r: 7, c: [.95 * g1, .36 * g1, .09 * g1], core: 0, flick: .35 }, { x: -29, y: 1.8, z: -123, r: 5, c: [.65 * g1, .25 * g1, .07 * g1], core: 0, flick: .35 }]);
   if (night) pools(k, [{ x: 10.6, z: -66, r: 13, c: [.34, .135, .035], flick: .3 }, { x: -29, z: -121, r: 9, c: [.20, .08, .02], flick: .3 }]);
   settle(k); return k.finish({ player: { pos: [0, ey, 0], yaw: 0, pitch: -.12, yawRange: [-.66, .66], pitchRange: [-.42, .24] }, photo: { pos: [-10, ey + 9, 10], look: [2, 2, -96], fov: 46 }, grade: L.grade, flare: flareSky(k) });

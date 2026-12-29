@@ -24,13 +24,13 @@ export class Unit {
     // 소속
     this.g = null; this.sq = -1; this.ox = 0; this.oy = 0; this.cov = null; this.inCov = false; this.leader = -1; this.skill = null; this.skCd = 0; this.skMax = 1; this.sel = false;
     // 효과 남은 시간(초)
-    this.chargeT = 0; this.rallyT = 0; this.ammoT = 0; this.focusT = 0; this.focusX = 0; this.focusY = 0; this.shieldT = 0; this.bugleT = 0; this.healT = 0; this.flash = 0; this.flashC = 0;
+    this.chargeT = 0; this.rallyT = 0; this.ammoT = 0; this.focusT = 0; this.focusX = 0; this.focusY = 0; this.focusM = 1; this.shieldT = 0; this.bugleT = 0; this.rushT = 0; this.healT = 0; this.flash = 0; this.flashC = 0;
     // 기록
     this.dealt = 0; this.taken = 0; this.healed = 0; this.kills = 0; this.lastBy = null; this.woundT = 0; this.reviver = null; this.sayT = 0;
     // 종류별
     this.veh = null; this.civ = false; this.actor = false; this.ally = false; this.hold = false; this.exitX = 0; this.exitY = 0; this.fxT = 0; this.stepT = 0; this.swimT = 0; this.auraT = 0; this.workT = 0;
     this.brace = 1; this.solidB = true; this.wire = null; this.exiting = false; this.lean = 1; this.low = false; this.aimed = 0; this.oa = undefined; this.dodge = 0; this.bumpT = 0; this.crushT = 0; this.lifeT = 0; this.cheer = 0; this.gone1 = false; this.canWound = false; this.nowound = false; this.rev = 0; this.waitT = 0; this.blindT = 0; this.reT = 0; this.healAcc = 0;
-    this.path = null; this.pathI = 0; this.convoy = false; this.breath = 1; this.gates = null; this.done = false; this.cargo = false; this.out1 = false; this.scare = false; this.wait = false; this.atGoal = false; this.anLock = false; this.homeX = undefined; this.homeY = undefined; this.tgt2 = null; this.posd = false; this.wasLive = false; this.maxN = 1; this.tank0 = false; this.seed = 0; this.vis2 = 1; this.lx = 0; this.ly = 0; this.load = null; this.wg = null; this.para = 0; this.pass = false;
+    this.path = null; this.pathI = 0; this.convoy = false; this.breath = 1; this.gates = null; this.done = false; this.cargo = false; this.out1 = false; this.scare = false; this.wait = false; this.atGoal = false; this.anLock = false; this.homeX = undefined; this.homeY = undefined; this.tgt2 = null; this.posd = false; this.wasLive = false; this.maxN = 1; this.bx = 0; this.by = 0; this.kx = 0; this.ky = 0; this.kx0 = undefined; this.ky0 = undefined; this.tank0 = false; this.seed = 0; this.vis2 = 1; this.lx = 0; this.ly = 0; this.load = null; this.wg = null; this.para = 0; this.pass = false;
   }
 }
 

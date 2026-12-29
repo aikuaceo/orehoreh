@@ -8,7 +8,8 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
-import people, dress, bake, mh
+import people, dress, bake, mh, strokes, collars
+from raster import normals
 from raster import tri_of
 from rig import *
 from pack import Pack
@@ -16,17 +17,36 @@ OUT = os.environ.get('CHARS_OUT') or GAMES + '/g2/assets/chars/body'; LV = ('nea
 MEN = ('kr', 'eu', 'af', 'tr', 'sea'); SKIN = np.array([.700, .520, .405])
 # 이름: 옷 틀, 몸 모양, 색 바꾸기(부품 -> 곱하는 값), 목 안쪽에 보이는 속옷 색, belt = 허리띠에 눌린 주름의 세기, crisp = 솔기와 주름 골을 색으로 또렷하게 하는 정도, flow = 흐르는 주름의 세기, iron = 부품마다 (둥근 물결, 얼룩)을 남기는 비율
 LOOKS = {
- 'nk': dict(outfit='tunic', who=('kr',), tint={}, under=(.72, .70, .62), belt=1., crisp=1.),
- 'field': dict(outfit='field', who=MEN, tint={}, under=(.34, .35, .24), belt=1., crisp=1.),
- 'm43': dict(outfit='m43', who=MEN, tint={}, under=(.34, .35, .24), belt=.9, crisp=1.),
- 'summer': dict(outfit='summer', who=('kr',), tint={}, under=(.70, .68, .60), belt=.9, crisp=1.),
- 'student': dict(outfit='student', who=('kr',), tint={}, under=(.80, .80, .78), belt=.8, crisp=.8),
+ 'nk': dict(cuff=0.22, collar='shut', legs=dict(taper=.03, fill=.03), outfit='tunic', who=('kr',), tint={}, under=(.72, .70, .62), belt=1., crisp=1.),
+ 'field': dict(cuff=0.20, collar='open', legs={}, outfit='field', who=MEN, tint={}, under=(.34, .35, .24), belt=1., crisp=1.),
+ 'm43': dict(cuff=0.18, collar='wide', legs={}, outfit='m43', who=MEN, tint={}, under=(.34, .35, .24), belt=.9, crisp=1.),
+ 'summer': dict(cuff=0.20, collar='open', legs=dict(taper=.05), outfit='summer', who=('kr',), tint={}, under=(.70, .68, .60), belt=.9, crisp=1.),
+ 'student': dict(cuff=0.12, legs=dict(taper=.04), outfit='student', who=('kr',), tint={}, under=(.80, .80, .78), belt=.8, crisp=.8),
  'hanbok': dict(outfit='hanbok', who=('kr',), tint={}, under=(.78, .76, .70), belt=0., crisp=.6, side=0., hull=dict(jacket=(1.25, .95, .9)), flow=1.05, iron=dict(jacket=(.32, .10), trousers=(.28, .10))),
  'chima': dict(outfit='chima', who=('kr',), tint={}, under=(.80, .79, .75), belt=0., crisp=.6, side=0., hull=dict(skirt=(1.17, .74, 1.)), loose=.010),
- 'pva': dict(outfit='quilted', who=('kr',), tint={}, under=(.30, .31, .33), belt=.6, crisp=.7, flow=.7, iron=dict(jacket=(.95, .5), trousers=(.9, .5))),
- 'parka': dict(outfit='parka', hood=1, who=MEN, tint={}, under=(.33, .33, .23), belt=.9, crisp=1.),
+ 'pva': dict(cuff=0.14, quilt=dict(jacket=((.068, .855, .170, .968), (.260, .855, .360, .968), (.232, .61, .256, .90))), new=dict(jacket=dict(amp=.55, strokes=.25, net=dict(fine=0.)), trousers=dict(amp=.55, strokes=.25, net=dict(fine=0.))), collar='pad', legs=dict(taper=.08), outfit='quilted', who=('kr',), tint={}, under=(.30, .31, .33), belt=.6, crisp=.7, flow=.7, iron=dict(jacket=(.95, .5), trousers=(.9, .5))),
+ 'parka': dict(cuff=0.14, legs={}, outfit='parka', hood=1, who=MEN, tint={}, under=(.33, .33, .23), belt=.9, crisp=1.),
 }
 _h = {}; KEEP = os.environ.get('CHARS_CACHE')      # 손 그림을 적어 두는 파일(제 손으로 구운 것만 읽는다)
+def fingers(p, n, uv, tri, q, shape):
+    """손의 잔모습: 손톱(뿌리·끝의 때), 마디 주름, 손등의 힘줄과 핏줄, 손바닥 금, 묻은 때 -> (색 곱수, 높이 m, 1m 의 그림 점 수)"""
+    vn, ss, gs, st, rg = strokes.vn, strokes.ss, strokes.gs, strokes.st, strokes.rg; X, c = bake.fill(q, uv, np.c_[p.v, n][tri].astype(np.float32)); K0 = np.where(c.ravel() > 0)[0]; X = X.reshape(-1, 6)[K0]; P, N = X[:, :3].astype(float), unit(X[:, 3:].astype(float)); used = np.unique(tri); W = p.W; _, i = cKDTree(p.v[used]).query(P); wi = W[used][i]; o = np.ones((len(P), 3)); h = np.zeros(len(P)); J = p.rig.P
+    e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; a = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2; t3 = p.v[tri]; A = np.linalg.norm(np.cross(t3[:, 1] - t3[:, 0], t3[:, 2] - t3[:, 0]), axis=1) / 2; k = np.sqrt(np.median((a / np.maximum(A, 1e-12))[A > 1e-9])) * q
+    def tint(w, m): w = np.clip(w, 0, 1)[:, None]; o[:] = o * (1 - w + w * np.asarray(m))
+    n1, n2, n3_ = vn(P * 55 + 3, 1), vn(P * 170 + 9, 2), vn(P * 420, 3); tint(np.ones(len(P)), 1 + .0 * SKIN); o *= (1 + .05 * n1 + .05 * n2 + .04 * n3_)[:, None]
+    for sd in 'lr':
+        D = []; hand = J[IDX['hand_' + sd]]
+        for fg in ('thumb', 'index', 'middle', 'ring', 'pinky'):
+            j1, j2, j3 = (J[IDX[f'{fg}_0{q_}_{sd}']] for q_ in (1, 2, 3)); d12, d3 = unit(j2 - j1), unit(j3 - j2); ax = np.cross(d12, d3); w3, w2, w1 = (wi[:, IDX[f'{fg}_0{q_}_{sd}']] for q_ in (3, 2, 1)); vw = p.W[:, IDX[f'{fg}_03_{sd}']]; tip = ((p.v[vw > .6] - j3) @ d3).max(); mid = p.v[vw > .6]; back = -np.cross(unit(ax), d3) if np.linalg.norm(ax) > .04 else (D[-1] if D else np.array([0, 1., 0])); D.append(back) if fg != 'thumb' else None; lat = np.cross(d3, back)
+            ctr = mid[((mid - j3) @ d3) > tip * .3]; cl = np.median((ctr - j3) @ lat); t = (P - j3) @ d3; x = (P - j3) @ lat - cl; up = N @ back; on = w3 > .5; nw = dict(thumb=.0072, index=.0056, middle=.0058, ring=.0055, pinky=.0046)[fg]; ln = nw * 1.12; tt = tip - t; u, v = x / nw, (tt - ln * .62) / (ln * .62 + .0006); inside = np.abs(u) ** 2.6 + np.abs(v) ** 3.2; nail = on * (up > .05) * ss(1.10 - inside, 0, .16); rim = on * (up > -.1) * np.exp(-((inside - 1.12) / .20) ** 2)
+            tint(rim * .85, (.62, .50, .46)); tint(nail, (1.13, 1.09, 1.12)); tint(nail * ss(v, .45, .95), (1.06, 1.07, 1.09)); tint(nail * ss(-v, .62, .9), (.74, .68, .60)); tint(nail * gs(u, -.25, .28) * .6, (1.12, 1.12, 1.13)); h += .00045 * nail * (1 - .35 * u * u) - .00030 * rim
+            for jj, dd, ww, r in ((j3, d3, np.maximum(w3, w2), 1.), (j2, unit(j3 - j1), np.maximum(w2, w1), 1.15)):      # 마디: 손등 쪽은 가로 잔주름과 붉은 기, 바닥 쪽은 접힌 금 하나
+                z = (P - jj) @ dd; m = (ww > .3); dor = ss(up, .1, .7) * m; pal = ss(-up, .1, .7) * m; wob = .0007 * n2; ln3 = sum(np.exp(-((z - q_ + wob) / .00055) ** 2) for q_ in (-.0034, -.0012, .0010, .0032)); tint(dor * gs(z, 0, .0062) * .75, (1.03, .84, .80)); tint(dor * ln3 * .42 * r, (.70, .60, .56)); h -= .00028 * dor * ln3; h += .0007 * dor * gs(z, 0, .0055); cr = np.exp(-((z + wob) / .0008) ** 2); tint(pal * cr * .55, (.66, .50, .46)); h -= .0005 * pal * cr
+            kn = j1; r = np.linalg.norm(P - kn, axis=1); dh = np.mean(D, 0) if D else back; wh = wi[:, IDX['hand_' + sd]]; du = N @ unit(dh)
+            if fg != 'thumb':
+                tint(ss(du, .1, .8) * gs(r, .004, .011) * .55, (1.05, .82, .78)); ax_ = unit(kn - hand); z = (P - hand) @ ax_; q_ = P - hand - z[:, None] * ax_; l_ = q_ @ np.cross(ax_, unit(dh)); L_ = np.linalg.norm(kn - hand); m = (wh + w1 > .3) * ss(du, .15, .7) * ss(z, .02, .045) * ss(L_ + .002 - z, 0, .02); td = np.exp(-(l_ / .0021) ** 2); tint(m * td * .6, (1.07, 1.06, 1.05)); tint(m * gs(np.abs(l_), .0058, .0028) * .45, (.86, .82, .80)); h += .0009 * m * td
+        dh = unit(np.mean(D, 0)); m = np.isin(np.argmax(wi, 1), [IDX[x + sd] for x in ('hand_', 'lowerarm_', 'index_01_', 'middle_01_', 'ring_01_', 'pinky_01_')]) * ss(N @ dh, .1, .7); vein = rg(vn(P * [62, 62, 62] + n1[:, None] * .25, 21) * 1.5, 5.); tint(m * vein * .34, (.80, .86, .92)); h += .0006 * m * vein; pm = np.isin(np.argmax(wi, 1), [IDX['hand_' + sd]]) * ss(-(N @ dh), .2, .8); cr = rg(vn(P * [34, 34, 60] + 4, 31) * 2.2, 9.); tint(pm * cr * .5, (.70, .54, .50)); h -= .0006 * pm * cr; tint(pm * .5, (1.06, 1.00, .98))
+    g = ss(n1 * .6 + n2 * .5 + .10, .18, .75); tint(g * .42, (.74, .67, .58)); tint(ss(n2 * .7 + n3_ * .5, .30, .8) * .30, (.70, .62, .54)); M = np.ones((shape[0] * shape[1], 3), np.float32); M[K0] = o; H = np.zeros(shape[0] * shape[1], np.float32); H[K0] = h; return M.reshape(*shape, 3), H.reshape(shape), k
 def handset():
     """손의 그림 조각들: 원래 UV 에서 이어진 조각마다 {점, 상자}, 그리고 HR 크기 그림"""
     if _h: return _h
@@ -34,7 +54,7 @@ def handset():
     if KEEP and os.path.exists(KEEP):
         k, d = pickle.load(open(KEEP, 'rb'))
         if k == key: _h.update(d); return _h
-    o = dress.load('field', 'man_kr'); H = {l: o.skin(l, ('hands',)) for l in LV}; b = mh.base()['uv']; q = mh.faces('body'); u = mh.face_uv('body'); t = cKDTree(b); use = {l: t.query(H[l]['uv'])[1] for l in LV}; r = people.region(); C = np.zeros(len(b), bool); C[np.concatenate(list(use.values()))] = True; f2 = (r[q] == 2).all(1); C[u[f2]] = True
+    o = dress.load('field', 'man_kr'); H = {l: o.skin(l, ('hands',)) for l in LV}; b = mh.base()['uv']; q = mh.faces('body'); u = mh.face_uv('body'); t = cKDTree(b); use = {l: t.query(H[l]['uv'])[1] for l in LV}; r = people.region(); C = np.zeros(len(b), bool); C[np.concatenate(list(use.values()))] = True; f2 = (r[q] == 2).all(1); C[u[f2]] = True; C[u[C[u].any(1)]] = True      # 손목 끝의 한 줄까지 같은 조각에 넣는다(빠지면 줄무늬가 생긴다)
     vi = np.zeros(len(b), int); vi[u.ravel()] = q.ravel(); f = C[u].all(1); par = np.arange(len(b))
     def find(i):
         while par[i] != i: par[i] = par[par[i]]; i = par[i]
@@ -46,8 +66,8 @@ def handset():
     isl = [np.where(lab == k)[0] for k in range(len(ids))]
     p = people.get('man_kr'); n = people.smooth_normals(p.v, q); fh = (np.isin(q, np.unique(q[f2]))).any(1) | f; qf, tf = q[fh], u[fh]; tri = np.concatenate([qf[:, [0, 1, 2]], qf[:, [0, 2, 3]]]); tu = np.concatenate([tf[:, [0, 1, 2]], tf[:, [0, 2, 3]]]); used = np.unique(tri); occ = np.ones(len(p.v)); occ[used] = bake.occlusion(p.v[used], n[used], [(p.v, tri_of(q))], nd=96, res=600, bias=.003, maxd=.05)
     W = people.get('man_kr').W; g = lambda e: W[:, [i for i, x in enumerate(NAMES) if x[:-2].endswith(e) and x[:-6].endswith(tuple(FING)) or (e == '_t' and x[:-2] in ('lowerarm', 'lowerarm_twist_01'))]].sum(1); at = np.stack([occ, g('_03'), g('_02'), g('_01'), g('_t')], 1)[tri]; X, c = bake.fill(HR, b[tu], at.astype(np.float32)); a = np.clip((X[..., 0] - .15) / .6, 0, 1); a = np.maximum(a, np.clip(X[..., 4] * 2.2, 0, 1)); nz = bake.noise(512, 14, 3); nz = np.asarray(Image.fromarray(nz.astype(np.float32)).resize((HR, HR))); X = X.astype(np.float32); a = a.astype(np.float32)
-    j = 4 * X[..., 1] * X[..., 2] + 4 * X[..., 2] * X[..., 3]; col = SKIN * (1 - .16 * X[..., 1:2] * [-.2, .8, .9]) * (1 - .15 * np.clip(j, 0, 1)[..., None] * [.6, 1, 1.1]) * (.50 + .50 * a[..., None] ** .8 * [1, 1, 1]) * (1 + .07 * nz[..., None]); col[c == 0] = SKIN * .75
-    _h.update(H=H, use=use, lab=lab, isl=isl, uv=b, img=np.clip(col, 0, 1) * 255, ao=np.clip(a, 0, 1) * 255)
+    j = 4 * X[..., 1] * X[..., 2] + 4 * X[..., 2] * X[..., 3]; col = SKIN * (1 - .16 * X[..., 1:2] * [-.2, .8, .9]) * (1 - .15 * np.clip(j, 0, 1)[..., None] * [.6, 1, 1.1]) * (.50 + .50 * a[..., None] ** .8 * [1, 1, 1]) * (1 + .07 * nz[..., None]); fm, hh, kh = fingers(p, n, b[tu], tri, HR, col.shape[:2]); col = col * fm; hh = gaussian_filter(hh, .7); gy, gx = np.gradient(hh * kh); on = gaussian_filter((c > 0).astype(np.float32), 1.) > .97; gx[~on] = gy[~on] = 0; nor = np.stack([-gx, gy, np.ones_like(gx)], -1); nor /= np.linalg.norm(nor, axis=-1, keepdims=True); col[c == 0] = SKIN * .75
+    _h.update(H=H, use=use, lab=lab, isl=isl, uv=b, img=np.clip(col, 0, 1) * 255, ao=np.clip(a, 0, 1) * 255, nor=(nor * .5 + .5) * 255)
     if KEEP: pickle.dump((key, dict(_h)), open(KEEP, 'wb'))
     return _h
 def shelf(sizes, w, h, gap=5):
@@ -93,39 +113,81 @@ def hull(m, W, k, y0, y1, a):
 def soft(a, w, s):
     """옷이 있는 자리(w)만 섞는 흐리기. 넓은 흐리기는 작게 줄여서 한다(셈과 메모리를 아낀다)"""
     f = max(1, int(s / 3.5)); H, W = a.shape; z = (max(8, W // f), max(8, H // f)); dn = lambda x: x if f == 1 else np.asarray(Image.fromarray(x.astype(np.float32)).resize(z, Image.BOX)); n, d = gaussian_filter(dn(a * w), s / f), gaussian_filter(dn(w), s / f); o = n / np.maximum(d, 1e-3); return o if f == 1 else np.asarray(Image.fromarray(o).resize((W, H), Image.BILINEAR))
-def iron(p, c, ao, w, k, keep, wash):
+def iron(p, c, ao, w, k, keep, wash, s0=.0085):
     """다림질: 위장 무늬나 때처럼 보이던 1~6cm 의 둥근 물결(기울기 p)과 그 색(c)·그늘(ao)을 줄인다. 가는 주름·솔기·주머니와 큰 그늘은 그대로. k = 1m 의 그림 점 수, keep·wash = 남기는 비율"""
     f = np.float32; m = w > 0
-    for i in range(2): x = p[..., i]; p[..., i] = (x - f(1 - keep) * (soft(x, w, .0085 * k) - soft(x, w, .060 * k))) * w
-    for i in range(4): x = c[..., i] if i < 3 else ao; l = np.log(np.maximum(x, 6.)); l = np.minimum(np.exp(l - f(1 - wash) * (soft(l, w, .0060 * k) - soft(l, w, .075 * k))), 255); x[m] = l[m]
+    for i in range(2): x = p[..., i]; p[..., i] = (x - f(1 - keep) * (soft(x, w, s0 * k) - soft(x, w, .060 * k))) * w
+    for i in range(4): x = c[..., i] if i < 3 else ao; l = np.log(np.maximum(x, 6.)); l = np.minimum(np.exp(l - f(1 - wash) * (soft(l, w, min(s0, .0060) * k) - soft(l, w, .075 * k))), 255); x[m] = l[m]
     return p, c, ao
+def unquilt(d, c, ao, w, k, boxes):
+    """자로 그은 듯한 누비 줄을 지우고 바탕만 남긴다. boxes = 그대로 둘 자리(주머니, 단추 줄) (x0, y0, x1, y1) 그림의 비율"""
+    q = w.shape[0]; keep = np.zeros((q, q), np.float32)
+    for x0, y0, x1, y1 in boxes: keep[int(y0 * q):int(y1 * q), int(x0 * q):int(x1 * q)] = 1
+    keep = gaussian_filter(keep, q / 260); m = w > 0
+    for i in range(2): d[..., i] = d[..., i] * keep
+    for i in range(4):
+        x = c[..., i] if i < 3 else ao; y = np.minimum(soft(np.minimum(x, 250), w, .014 * k), 255); x[m] = (y * (1 - keep) + x * keep)[m]
+    return d, c, ao
 def rid(u, w=.85): return np.exp(-((((u + np.pi) % (2 * np.pi)) - np.pi) / w) ** 2)
 def seg(P, a, b): d = b - a; L = np.linalg.norm(d); u = d / L; t = (P - a) @ u; q = P - a - t[:, None] * u; return t, q, np.linalg.norm(q, axis=1) + np.maximum(-t, 0) + np.maximum(t - L, 0), u, L
-def folds(o, p, q, b, amp):
-    """옷 그림에 더하는 주름의 높이(m)를 기울기로 바꾼 것 -> (gx, gy, 그늘, 1m 의 그림 점 수, 덮인 자리). 주름은 당겨지는 곳에서 한 방향으로 흐르는 선이다: 오금, 무릎 아래, 허벅지, 사타구니, 발목, 팔꿈치, 겨드랑이, 허리띠"""
-    m = o.mesh('near', p); a = np.abs(np.cross(*(lambda u: (u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]))(np.c_[m['uv'], np.zeros(len(m['uv']))][m['tri']]))[:, 2]); v3 = m['v'][m['tri']]; A = np.linalg.norm(np.cross(v3[:, 1] - v3[:, 0], v3[:, 2] - v3[:, 0]), axis=1); k = np.sqrt(np.median((a / np.maximum(A, 1e-9))[A > 1e-6])) * q
-    ARM = [i for i, x in enumerate(NAMES) if x.startswith(('upperarm', 'lowerarm', 'hand')) or x[:-6].endswith(tuple(FING))]
-    X, c = bake.fill(q, m['uv'][m['tri']], np.c_[m['v'], m['W'][:, ARM].sum(1)][m['tri']].astype(np.float32)); f4 = np.float32; K0 = np.where(c.ravel() > 0)[0]; x, y, z, arm = (X[..., i].ravel()[K0].astype(f4) for i in range(4)); del X; h = np.zeros_like(x); sh = np.ones_like(x); ax = np.abs(x); ss = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); gs = lambda v, r: np.exp(-(v / r) ** 2); pi2 = 2 * np.pi
-    n1, n2 = n3(x * 6 + 5, y * 6, z * 6 + 9), n3(x * 14 + 3, y * 9 + 7, z * 14); gate = np.clip(.65 + .8 * n1, .15, 1.2)
-    if p == 'jacket':
-        th = np.arctan2(x, z - .025); tor = 1 - np.clip((arm - .1) / .3, 0, 1)
-        if b:
-            e = lambda d, r: np.exp(-np.clip(d, 0, 9) / r) * np.clip(d / .010, 0, 1); up, dn = e(y - 1.037, .050) * np.clip(.65 + n1, .1, 1.3), e(.987 - y, .085) * np.clip(.65 - n1, .1, 1.3); r1, r2 = np.abs(np.cos((24 * th + 3 * n2) / 2)) ** .7, np.abs(np.cos((19 * th + 2.4 * n2 + 2) / 2)) ** .7
-            h += tor * b * (.0034 * up * r1 + .0030 * dn * r2); sh *= 1 - tor * b * (.22 * gs(np.abs(y - BELT) - .028, .012) + .14 * up * (1 - r1) + .13 * dn * (1 - r2))
-        d, g = np.hypot(ax - .160, y - 1.265), np.arctan2(y - 1.265, .160 - ax); h += amp * tor * .0026 * gs(d - .050, .040) * rid(g * pi2 / .34 + 1.5 * n1) * gate      # 겨드랑이에서 가슴과 등으로
-        P = np.stack([ax, y, z], 1); p0, p1, p2 = (np.array(v) for v in ((.199, 1.355, .011), (.387, 1.142, .010), (.515, 1.021, .190))); t1, q1, d1, u1, L1 = seg(P, p0, p1); t2, q2, d2, u2, L2 = seg(P, p1, p2); fl = u2 - u1 * (u2 @ u1); fl /= np.linalg.norm(fl); on = np.clip((arm - .3) / .4, 0, 1); lo = d2 < d1; t = np.where(lo, L1 + t2, t1); qq = np.where(lo[:, None], q2, q1); r = np.linalg.norm(qq, axis=1) + 1e-6; inn = (qq @ fl) / r; sd = qq @ np.cross(u1, fl) / r
-        h += amp * on * (.0030 * np.clip(inn * 1.3 + .1, 0, 1) * gs(t - L1, .048) * rid(pi2 * (t + .004 * n2) / .021) + .0022 * np.clip(.5 - inn, 0, 1) * gs(t - L1 - .045, .035) * rid(pi2 * (t - .020 * inn) / .030) + .0024 * ss(t, .03, .10) * (1 - ss(t, L1 - .10, L1 - .03)) * rid(pi2 * (t + .034 * sd - .012 * inn + .006 * n1) / .050) * gate + .0026 * ss(t, L1 + .12, L1 + L2 * .92) * rid(pi2 * (t + .010 * sd + .008 * n2) / .029))
-    if p == 'trousers':
-        xa, za = np.interp(y, [.092, .499, .92], [.184, .141, .104]), np.interp(y, [.092, .499, .92], [.007, .02, -.014]); ph = np.arctan2(ax - xa, z - za); cp, sp = np.cos(ph), np.sin(ph); F, B = np.clip(cp * 1.3 + .1, 0, 1), np.clip(-cp * 1.3 + .15, 0, 1); y0 = m['v'][:, 1].min() + .006
-        h += amp * (.0032 * B * gs(y - .497, .046) * rid(pi2 * (y - .010 * cp * cp + .004 * n2) / .021)      # 오금
-            + .0028 * F * gs(y - .438, .036) * rid(pi2 * (y - .032 * (1 - cp)) / .029) + .0021 * F * gs(y - .560, .032) * rid(pi2 * (y + .030 * (1 - cp)) / .031)      # 무릎 아래와 위
-            + .0034 * np.clip(F + .6 * np.clip(sp, 0, 1), 0, 1) * gs(y - .690, .075) * rid(pi2 * (y - .066 * sp + .010 * n1) / .054) * gate + .0028 * B * gs(y - .680, .080) * rid(pi2 * (y + .050 * sp + .010 * n1) / .052) * gate)      # 허벅지: 바깥 골반에서 안쪽 무릎으로
-        d, g = np.hypot(ax * .8, y - .790), np.arctan2(y - .790, ax + .006); h += amp * .0036 * gs(d - .062, .040) * rid(g * pi2 / .36 + n1) * (.4 + .6 * np.abs(cp))      # 사타구니에서 부챗살로
-        h += amp * .0036 * np.exp(-np.clip(y - y0, 0, 9) / .060) * ss(y, y0, y0 + .012) * rid(pi2 * (y + .008 * np.cos(ph + 2 * n1) + .007 * n2) / .027)      # 발목에 쌓인 주름
-    w = n3(x * 7, y * 7, z * 7 + 4) * .22; a1 = n3(x * 12 + w * 9, y * 27 + w * 14, z * 12 + 3); h += np.clip(.5 + .9 * n3(x * 5 + 2, y * 6, z * 5 + 8), .12, 1) * .0009 * (1 - np.abs(a1)) ** 5; H = np.zeros(q * q, f4); H[K0] = h; O = np.ones(q * q, f4); O[K0] = sh; w = (c > 0).astype(f4); H = gaussian_filter(H.reshape(q, q), .9); gy, gx = np.gradient(H * f4(k)); e = gaussian_filter(w, 1.2) > .97; gx[~e] = gy[~e] = 0; return gx, gy, O.reshape(q, q), k, w
+def folds(o, p, q, L, CO=None):
+    """주름(strokes.py: 겨드랑이·팔꿈치·허리·사타구니·무릎·발목에서 흘러나오는 골)과 때 -> (gx, gy, 그늘, 색 곱수, 1m 의 그림 점 수, 덮인 자리)"""
+    m = o.mesh('near', p); s = strokes.Cloth(m, q, p, L.get('seed', 5)); nw = L.get('new', {}); k = nw.get(p, {}); st = k.get('strokes', .5); v = L.get('belt', 0)
+    if p == 'skirt': strokes.skirt_net(s, k.get('amp', 1.))
+    elif p == 'boots': strokes.leather(s, k.get('amp', 1.))
+    else:
+        if st: strokes.FOLDS[p](s, amp=st, **({'belt': v} if p == 'jacket' else {}))
+        strokes.net(s, k.get('amp', 1.), belt=v, **k.get('net', {}))
+    if L.get('quilt'): strokes.quilt(s, **L['quilt'].get('how', {}))
+    gx, gy, sh = s.out(dark=k.get('dark', .42))
+    if CO and p == 'jacket': sh.reshape(-1)[s.ix] *= CO.shade(s.p, s.n)
+    return gx, gy, sh, strokes.soil(s, **k.get('soil', {})), s.k, s.on.astype(np.float32)
+def renorm(v0, v1, n0, tri):
+    """모양을 바꾼 만큼만 법선을 돌린다(솔기에서 갈라지지 않게 같은 자리의 점은 하나로 본다)"""
+    _, i, j = np.unique(np.round(v0, 4), axis=0, return_index=True, return_inverse=True); w = i[j.ravel()]; n = n0 + normals(v1, tri, w) - normals(v0, tri, w); return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+def legs(m, w, amt=.65, taper=.10, fill=.04):
+    """바짓가랑이의 겉선: 무릎에서 홀쭉해졌다가 종아리에서 풍선처럼 부푸는 것을 곧게 편다"""
+    g = people.get('man_' + w).rig; k = g.height / 1.68; A, K_, H_ = (g.P[IDX[n]] for n in ('foot_l', 'calf_l', 'thigh_l')); ys = [A[1], K_[1], H_[1]]; v = m['v']; yy = v[:, 1]; lo = yy.min(); s = strokes.ss; gs = strokes.gs
+    def polar(v): xa, za = np.interp(v[:, 1], ys, [A[0], K_[0], H_[0]]), np.interp(v[:, 1], ys, [A[2], K_[2], H_[2]]); a, b = np.abs(v[:, 0]) - xa, v[:, 2] - za; return np.arctan2(a, b), np.hypot(a, b), a, b, xa, za
+    f0, r0 = polar(v)[:2]
+    def f(v, n, tri):
+        fa, r, a, b, xa, za = polar(v); y = v[:, 1]; q = np.exp(-((y[:, None] - yy[None]) / (.036 * k)) ** 2 - (np.abs((fa[:, None] - f0[None] + np.pi) % (2 * np.pi) - np.pi) / .42) ** 2) + 1e-9; rb = (q * r0).sum(1) / q.sum(1); T = 1 - taper * gs(y / k, .33, .075) + fill * gs(y / k, .535, .045); c = amt * s(y - lo, .02 * k, .10 * k) * s(.735 * k - y, 0, .07 * k); z = (r + (rb * T - r) * c) / np.maximum(r, 1e-6); u = v.copy(); u[:, 0] = np.where(c > 0, np.sign(v[:, 0]) * (xa + a * z), v[:, 0]); u[:, 2] = np.where(c > 0, za + b * z, v[:, 2]); return u, renorm(v, u, n, tri)
+    return f
+def cowl(h, w, CO, c0, seed):
+    """누운 모자의 그림: 가로 = 목을 돌아, 세로 = 안감 -> 털 테두리 -> 자루 -> 밑면"""
+    Lu, Lv = CO.size; v, u = np.meshgrid((np.arange(h) + .5) / h, (np.arange(w) + .5) / w, indexing='ij'); X, Y = u * Lu, v * Lv; vs = CO.vs * Lv; P = np.stack([X, Y, 0 * X], -1).reshape(-1, 3); n = lambda f, sd: strokes.vn(P * f, seed + sd).reshape(h, w); s = strokes.ss; ins = 1 - s(Y, vs[1] - .012, vs[1] - .002); fur = s(Y, vs[1] - .010, vs[1] - .002) * (1 - s(Y, vs[2] + .004, vs[2] + .011)); under = s(Y, vs[7] - .004, vs[7] + .006); mid = np.abs(X - Lu / 2); seams = sum(np.exp(-((X - q * Lu + .002 * n((9, 9, 1), 9)) / .0016) ** 2) for q in (.5, .335, .665)) * (1 - fur) * (1 - ins); hemst = np.exp(-((Y - vs[2] - .020) / .0012) ** 2)
+    pile = np.clip(.5 + .5 * n((210, 90, 1), 1) + .4 * n((420, 180, 1), 2), 0, 1); hair = np.clip(.5 + .55 * n((330, 70, 1), 3) + .35 * n((700, 160, 1), 4), 0, 1); c = np.ones((h, w, 3)) * c0 * (1 + .05 * n((22, 26, 1), 5) + .035 * n((150, 150, 1), 6))[..., None]; lay = lambda k, m: c.__imul__(1 - np.clip(k, 0, 1)[..., None] + np.clip(k, 0, 1)[..., None] * np.array(m)); put_ = lambda k, col: c.__iadd__((col - c) * np.clip(k, 0, 1)[..., None]); put_(ins, np.array([112., 102., 78.]) * (.45 + .75 * pile[..., None])); put_(fur, np.array([134., 114., 84.]) * (.35 + .95 * hair[..., None]))
+    out = (1 - ins) * (1 - fur); lay(out * s(Y, vs[3], vs[4]) * (1 - s(Y, vs[5], vs[6])) * .7, (1.10, 1.09, 1.05)); lay(seams * .8, (.62, .60, .56)); lay(hemst * out * (.55 + .45 * np.sign(np.sin(X * 2 * np.pi / .0055))) * .7, (.64, .62, .58)); lay(under, (.50, .49, .46)); lay(out * s(n((17, 24, 1), 7), .2, .75) * .45, (.84, .81, .75))
+    a = np.abs(X / Lu - .5); w1 = n((6, 9, 1), 8); H = out * (.0085 * strokes.rg(n((11, 30, 1), 10) + .25 * w1, 1.7) * s(Y, vs[2] + .006, vs[3] + .01) + .0050 * strokes.rg(n((26, 13, 1), 11) + .2 * w1, 1.7) * s(Y, vs[5] - .03, vs[6]) + .0010 * strokes.rg(n((44, 44, 1), 12))) + .0030 * (fur * hair + .6 * ins * pile) - .0018 * seams; H = gaussian_filter(H, .7); gy, gx = np.gradient(H); gx *= w / Lu; gy *= h / Lv; N = np.stack([-gx, gy, np.ones_like(gx)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); lo = gaussian_filter(H, (.012 * h / Lv, .012 * w / Lu)); ao = 255 * (1 - .50 * ins * (1 - v)) * (1 - .55 * under) * (1 - .42 * np.clip((lo - H) / .0020, 0, 1)); return np.clip(c, 0, 255), (N * .5 + .5) * 255, ao
+def stub(HW, W0, uv, W, tri, deep=.050):
+    """손목을 소매 속까지 잇는다: 손 메시의 잘린 가장자리를 팔꿈치 쪽으로 밀어 넣은 고리 -> 점, 법선, uv, 무게, 면"""
+    v = HW[W0]['v']; _, i, j = np.unique(np.round(v, 4), axis=0, return_index=True, return_inverse=True); j = j.ravel(); T = j[tri]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); N_ = len(i); key = E[:, 0] * N_ + E[:, 1]; rev = E[:, 1] * N_ + E[:, 0]; B = E[~np.isin(key, rev)]; ids, q = np.unique(B, return_inverse=True); q = q.reshape(-1, 2); rep = i[ids]; n = len(rep); V, NN = {}, {}; sd = np.where(v[rep, 0] > 0, 0, 1); far = np.zeros(n, bool)
+    for w in HW:
+        g = people.get('man_' + w).rig; a = HW[w]['v'][rep]; new = np.empty_like(a); nr = np.empty_like(a)
+        for k, s in enumerate('lr'):
+            m = sd == k; h, e = g.P[IDX['hand_' + s]], g.P[IDX['lowerarm_' + s]]; u = unit(e - h); d = (a[m] - h) @ u; r = a[m] - h - d[:, None] * u; new[m] = h + u * deep + r * .96; nr[m] = unit(r); far[m] = d > -.045
+        V[w] = np.concatenate([a, new]); NN[w] = np.concatenate([HW[w]['n'][rep], nr])
+    t = np.concatenate([np.stack([q[:, 1], q[:, 0], q[:, 0] + n], 1), np.stack([q[:, 1], q[:, 0] + n, q[:, 1] + n], 1)]); t = t[far[t % n].all(1)]; Wn = np.zeros((n * 2, W.shape[1])); Wn[:n] = W[rep]
+    for k, s in enumerate('lr'): Wn[n:][sd == k, IDX['lowerarm_twist_01_' + s] if 'lowerarm_twist_01_' + s in IDX else IDX['lowerarm_' + s]] = 1
+    return V, NN, np.concatenate([uv[rep], uv[rep]]), Wn, t
+def cuffs(m, w, amt=.20):
+    """손목에서 단추로 여민 소매: 끝 7cm 를 손목 쪽으로 오므린다"""
+    g = people.get('man_' + w).rig; k = g.height / 1.68; ARM = [i for i, x in enumerate(NAMES) if x.startswith(('lowerarm', 'hand')) or x[:-6].endswith(tuple(FING))]; J = {}; v = m['v']; W = m['W']; on = W[:, ARM].sum(1) > .5
+    for s, sg in (('l', 1), ('r', -1)):
+        e, h = g.P[IDX['lowerarm_' + s]], g.P[IDX['hand_' + s]]; u = unit(h - e); q = v[on & (v[:, 0] * sg > 0)]; t = (q - e) @ u; end = t.max(); r = q[t > end - .025 * k]; c = r.mean(0); J[sg] = (e, u, end, c - e - u * ((c - e) @ u))
+    def f(v, n, tri, W):
+        o = v.copy(); a = W[:, ARM].sum(1)
+        for sg, (e, u, end, c) in J.items(): t = (v - e) @ u; ax = e + u * t[:, None] + c; z = 1 - amt * strokes.ss(t, end - .080 * k, end - .022 * k) + amt * .30 * strokes.gs(t, end - .105 * k, .030 * k); i = (v[:, 0] * sg > 0) & (a > .5); o[i] = (ax + (v - ax) * z[:, None])[i]
+        return o, renorm(v, o, n, tri)
+    return f
+def band(h, w, CO, c0, seed):
+    """접은 깃의 그림: 세로 = 깃을 따라, 가로 = 목 안쪽 -> 꺾임 -> 자락 끝 -> 밑면. 가장자리 박음질, 바랜 꺾임, 때 묻은 안쪽"""
+    Lu, Lv = CO.size; u, v = np.meshgrid((np.arange(h) + .5) / h, (np.arange(w) + .5) / w, indexing='ij'); X, Y = u * Lu, v * Lv; vs = CO.vs * Lv; P = np.stack([X, Y, 0 * X], -1).reshape(-1, 3); n = lambda f, sd: strokes.vn(P * f, seed + sd).reshape(h, w); s = strokes.ss; T, O_, E = vs[2], vs[3], vs[6]; ins = 1 - s(Y, T - .006, T + .001); end = np.minimum(X, Lu - X); edge = np.minimum(E - Y, np.where(Y > T, end, 9)); st = np.exp(-((edge - .0062) / .0011) ** 2) * (Y > T); dash = .55 + .45 * np.sign(np.sin(np.where(np.abs(E - Y) < end, X, Y) * 2 * np.pi / .0052)); under = s(Y, E - .0005, E + .0015)
+    c = np.ones((h, w, 3)) * c0 * (1 + .05 * n((24, 40, 1), 1) + .04 * n((160, 160, 1), 2))[..., None]; mix = lambda k, m: c.__imul__(1 - np.clip(k, 0, 1)[..., None] + np.clip(k, 0, 1)[..., None] * np.array(m)); mix(ins, (.74, .70, .64)); mix(np.exp(-((Y - (T + O_) / 2) / .006) ** 2) * (.7 + .5 * n((70, 60, 1), 3)), (1.20, 1.18, 1.12)); mix(s(Y, O_, O_ + .01) * (1 - under) * .8, (1.07, 1.06, 1.03)); mix(st * dash * .8, (.62, .60, .56)); mix(np.exp(-(np.maximum(edge, 0) / .0022) ** 2) * (Y > T) * (.55 + .7 * n((110, 110, 1), 4)), (1.26, 1.24, 1.18)); mix(under, (.55, .53, .50)); mix(s(n((38, 38, 1), 5), .25, .8) * .5, (.86, .83, .77))
+    H = .0034 * strokes.rg(n((15, 9, 1), 6), 1.5) * s(Y, O_ - .004, O_ + .016) + .0012 * strokes.rg(n((46, 30, 1), 7)) - .0009 * st + .0011 * s(edge, .0, .0055) * (Y > T); H[Y > E] = H[Y <= E].mean(); H = gaussian_filter(H, .7); gy, gx = np.gradient(H); gx *= w / Lv; gy *= h / Lu; N = np.stack([-gx, gy, np.ones_like(gx)], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); lo = gaussian_filter(H, (.010 * h / Lu, .010 * w / Lv)); ao = 255 * (1 - .42 * ins) * (1 - .5 * under) * (1 - .30 * np.clip((lo - H) / .0012, 0, 1)); return np.clip(c, 0, 255), (N * .5 + .5) * 255, ao
 def crisp(c, n, m, a):
     """주름 그림에서 등줄기와 골을 찾아 색에 옮긴다: 솔기·주머니·주름이 흐린 날과 먼 거리에서도 읽힌다"""
-    e = gaussian_filter(m.astype(float), 1.2) > .97; nx, ny = [np.where(m, n[..., i] / 127.5 - 1, 0) for i in (0, 1)]; d = np.gradient(nx, axis=1) - np.gradient(ny, axis=0); d[~e] = 0; s1, s2 = gaussian_filter(d, .7), gaussian_filter(d, 2.0); v = 2.1 * s1 + 1.2 * s2; f = 1 + a * (.13 * np.clip(v, 0, 1) - .30 * np.clip(-v, 0, .9)); return c * f[..., None]
+    e = gaussian_filter(m.astype(float), 1.2) > .97; nx, ny = [np.where(m, n[..., i] / 127.5 - 1, 0) for i in (0, 1)]; d = np.gradient(nx, axis=1) - np.gradient(ny, axis=0); d[~e] = 0; s1, s2 = gaussian_filter(d, .7), gaussian_filter(d, 2.0); v = 2.1 * s1 + 1.2 * s2; f = 1 + a * (.09 * np.clip(v, 0, 1) - .32 * np.clip(-v, 0, .9)); return c * f[..., None]
 def hood(m, w):
     """등에 얹힌 모자: 겉쪽은 가슴 등뼈만 따르게 한다. 목을 따르면 조준하느라 목을 굽힐 때 등에서 7cm 까지 들린다. 목에 닿는 안쪽 깃만 목을 따른다"""
     # 뒤쪽 점에만 건다: 옆과 앞깃은 목을 따라야 목과 깃 사이가 벌어지지 않는다
@@ -148,35 +210,44 @@ def build(name):
     L = LOOKS[name]; o = dress.load(L['outfit'], 'man_kr'); h = handset(); H = h['H']; R, src = {}, {}
     PT = {'skirt': 'trousers'}; b0, cr = L.get('belt', 0), L.get('crisp', 0)      # 치마는 바지 자리에 놓는다
     for p in o.parts: uv = np.concatenate([o.mesh(l, p)['uv'] for l in LV]); src[p] = np.r_[np.maximum(uv.min(0) - .005, 0), np.minimum(uv.max(0) + .005, 1)]
+    W0 = L['who'][0]; OF = {w: o if w == 'kr' else dress.load(L['outfit'], 'man_' + w) for w in L['who']}; CO = collars.Collar(o, OF, L['who'], L['collar']) if L.get('collar') else collars.Hood(o, OF, L['who']) if L.get('hood') else None; CG = {l: CO.lay(l) for l in ('near', 'mid')} if CO else {}; JC = None
     im = lambda f, m: np.asarray(Image.open(f).convert(m), np.float32); TS = {p: Image.open(o.tex[p]['c']).size for p in o.parts}; sz = {PT.get(p, p): ((src[p][2] - src[p][0]) * TS[p][0], (src[p][3] - src[p][1]) * TS[p][1]) for p in o.parts}      # 그림은 쓸 때 한 부품씩만 읽는다(메모리)
     s = min((S - 4) / (sz['jacket'][1] + sz['trousers'][1]), .66); R['jacket'] = (0, 0, sz['jacket'][0] * s, sz['jacket'][1] * s); R['trousers'] = (0, R['jacket'][3] + 4, sz['trousers'][0] * s, sz['trousers'][1] * s); x = max(R['jacket'][2], R['trousers'][2]) + 6; w = S - x - 1; k = min(w / sz['boots'][0], 480 / sz['boots'][1]); R['boots'] = (x, 0, sz['boots'][0] * k, sz['boots'][1] * k); y = R['boots'][3] + 6; R['throat'] = (x, y, w, 64); y += 70; hx, hy = x, y
+    if L.get('hood'): b = src['jacket']; m = o.mesh('near', 'jacket'); u = m['uv'][CO.drop['near']]; u = u[u[:, 1] > .54]; f_ = lambda x, y: (R['jacket'][0] + (x - b[0]) / (b[2] - b[0]) * R['jacket'][2], R['jacket'][1] + (b[3] - y) / (b[3] - b[1]) * R['jacket'][3]); (xa_, ya_), (xb_, yb_) = f_(u[:, 0].min(), u[:, 1].max()), f_(u[:, 0].max(), u[:, 1].min()); R['collar'] = (xa_ + 1, ya_ + 1, xb_ - xa_ - 2, yb_ - ya_ - 2)      # 옛 모자 조각이 있던 자리
+    elif CO: cw = 66; R['collar'] = (S - 2 - cw, hy + 2, cw, min(300, S - hy - 6)); w -= cw + 8
     R = {a: tuple(int(round(v)) for v in b) for a, b in R.items()}; box = [np.r_[h['uv'][i].min(0) - .003, h['uv'][i].max(0) + .003] for i in h['isl']]; k, at = shelf([((b[2] - b[0]) * HR * 2, (b[3] - b[1]) * HR * 2) for b in box], w, S - hy - 2)
     C = np.zeros((S, S, 3), np.float32); C[:] = im(o.tex['jacket']['c'], 'RGB')[TS['jacket'][1] // 2].mean(0); N = np.tile(np.array([128., 128., 255.], np.float32), (S, S, 1)); O = np.full((S, S, 3), 255., np.float32); O[..., 1] *= .95; ID = dict(jacket=255., trousers=170., boots=85.)
     rs = lambda a, m, b, w, h: np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), m).resize((w, h), Image.LANCZOS, box=b), float)
     def put(M, a, x, y): e = M[y:y + a.shape[0], x:x + a.shape[1]]; e[:] = a[:e.shape[0], :e.shape[1]]
     for p in o.parts:
         (x, y, w_, h_), (u0, v0, u1, v1) = R[PT.get(p, p)], src[p]; c, n, ao = im(o.tex[p]['c'], 'RGB').copy(), im(o.tex[p]['n'], 'RGB'), im(o.tex[p]['ao'], 'L').copy(); q = c.shape[0]
-        if p != 'boots' and cr:
-            gx, gy, sh, k_, w = folds(o, p, q, b0, 0. if p == 'skirt' else L.get('flow', 1.)); f4 = np.float32; n = n / f4(127.5) - 1; d = n[..., :2] / np.maximum(n[..., 2:], .25); del n
-            if p != 'skirt': d, c, ao = iron(d, c, ao, w, k_, *L.get('iron', {}).get(p, (.45, .14) if p == 'jacket' else (.40, .15)))
-            d[..., 0] -= gx; d[..., 1] += gy; n = np.concatenate([d, np.ones_like(d[..., :1])], -1); n /= np.sqrt((n * n).sum(-1, keepdims=True)); n = (n * f4(.5) + f4(.5)) * 255; del gx, gy, d; ao = ao * sh.astype(f4)
+        if cr:
+            gx, gy, sh, dirt, k_, w = folds(o, p, q, L, CO); f4 = np.float32; n = n / f4(127.5) - 1; d = n[..., :2] / np.maximum(n[..., 2:], .25); del n
+            if L.get('quilt') and p != 'boots': d, c, ao = unquilt(d, c, ao, w, k_, L['quilt'].get(p, ()))
+            if p not in ('skirt', 'boots'): d, c, ao = iron(d, c, ao, w, k_, *L.get('iron', {}).get(p, (.12, .10)), .0038)
+            d[..., 0] -= gx; d[..., 1] += gy; n = np.concatenate([d, np.ones_like(d[..., :1])], -1); n /= np.sqrt((n * n).sum(-1, keepdims=True)); n = (n * f4(.5) + f4(.5)) * 255; del gx, gy, d; ao = ao * sh.astype(f4); JC = np.median(c[(w > 0) & (ao > 60)], 0) if p == 'jacket' else JC; c = np.clip(c * dirt, 0, 255)
         b = (u0 * q, (1 - v1) * q, u1 * q, (1 - v0) * q); c, n, ao = rs(c, 'RGB', b, w_, h_), rs(n, 'RGB', b, w_, h_), rs(ao, 'L', b, w_, h_)
-        if cr: c = crisp(c, n, ao > 0, cr * (1 if p == 'jacket' else .6))
+        if cr and p != 'boots': c = crisp(c, n, ao > 0, cr * .40)
         c = c * np.array(L['tint'].get(p, (1, 1, 1))); put(C, c * (1 - .20 * (1 - ao[..., None] / 255.)), x, y); put(N, n, x, y); put(O, np.stack([ao, np.full_like(ao, 255 * o.info['rough'][p]) * (1 - .12 * (p == 'boots') * (ao / 255.)), np.full_like(ao, ID[PT.get(p, p)])], -1), x, y)
+    if CO: x, y, w_, h_ = R['collar']; c, n, ao = (cowl if L.get('hood') else band)(h_, w_, CO, JC * np.array(L['tint'].get('jacket', (1, 1, 1))), L.get('seed', 5)); put(C, c, x, y); put(N, n, x, y); put(O, np.stack([ao, np.full_like(ao, 255 * o.info['rough']['jacket']), np.full_like(ao, 255.)], -1), x, y)
     x, y, w_, h_ = R['throat']; g = np.linspace(0, 1, h_)[:, None, None]; sk, un = SKIN * .93 * 255, np.array(L['under']) * 255; e = np.clip((g - .50 - .10 * np.cos(np.linspace(-1.6, 1.6, w_))[None, :, None]) / .05, 0, 1); th = (sk * (1 - e) + un * e) * (1 - .55 * np.clip((g - .55) / .45, 0, 1)); put(C, np.broadcast_to(th, (h_, w_, 3)), x, y); put(O, np.broadcast_to(np.array([228., 215., 0.]), (h_, w_, 3)), x, y); O[int(hy) - 2:, max(0, int(hx) - 3):, 2] = 0
     for i, (a, b, w_, h_) in at.items():
-        x, y, w_, h_ = int(hx + a), int(hy + b), max(4, int(w_)), max(4, int(h_)); u = box[i]; q = (u[0] * HR, (1 - u[3]) * HR, u[2] * HR, (1 - u[1]) * HR); put(C, rs(h['img'], 'RGB', q, w_, h_), x, y); put(O, np.stack([rs(h['ao'], 'L', q, w_, h_), np.full((h_, w_), 150.), np.zeros((h_, w_))], -1), x, y); at[i] = (x, y, w_, h_)
+        x, y, w_, h_ = int(hx + a), int(hy + b), max(4, int(w_)), max(4, int(h_)); u = box[i]; q = (u[0] * HR, (1 - u[3]) * HR, u[2] * HR, (1 - u[1]) * HR); put(C, rs(h['img'], 'RGB', q, w_, h_), x, y); put(N, rs(h['nor'], 'RGB', q, w_, h_), x, y); put(O, np.stack([rs(h['ao'], 'L', q, w_, h_), np.full((h_, w_), 150.), np.zeros((h_, w_))], -1), x, y); at[i] = (x, y, w_, h_)
     sv = lambda a, f, q: Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.uint8)).save(f'{OUT}/{f}.tmp.webp', quality=q, method=5) or os.replace(f'{OUT}/{f}.tmp.webp', f'{OUT}/{f}.webp'); sv(C, name + '_c', 86); sv(N, name + '_n', 88); Image.fromarray(np.clip(O, 0, 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(f'{OUT}/{name}_o.tmp.webp', quality=84, method=5); os.replace(f'{OUT}/{name}_o.tmp.webp', f'{OUT}/{name}_o.webp')
     HU = {}
     for p in L.get('hull', {}):
         for w in L['who']: m = dress.load(L['outfit'], 'man_' + w).mesh('near', p); HU[w, p] = hull(m, m['W'], people.get('man_' + w).rig.height / 1.68, *L['hull'][p])
+    LG = {w: legs(OF[w].mesh('near', 'trousers'), w, **L.get('legs', {})) for w in L['who']} if 'trousers' in o.parts and L.get('legs') is not None else {}
+    CF = {w: cuffs(OF[w].mesh('near', 'jacket'), w, L['cuff']) for w in L['who']} if L.get('cuff') else {}
     def puff(m, w, p):      # 허리띠 위아래로 옷을 살짝 부풀린다(세 단계가 같은 식이라 바뀔 때 튀지 않는다)
         if p in L.get('hull', {}): return HU[w, p](m['v'], m['W'], m['n'])
+        if p == 'trousers' and LG: return LG[w](m['v'], m['n'], m['tri'])
         if p == 'jacket' and L.get('loose'): y = m['v'][:, 1] / people.get('man_' + w).rig.height * 1.68; return m['v'] + m['n'] * (L['loose'] * np.clip((y - 1.16) / .08, 0, 1) * np.clip((.30 - np.abs(m['v'][:, 0])) / .08, 0, 1))[:, None], m['n']      # 몸에 붙는 저고리: 목 부품의 어깨 살이 비치지 않게
         if p != 'jacket' or not cr: return m['v'], m['n']
+        if CF: v_, n_ = CF[w](m['v'], m['n'], m['tri'], m['W']); m = {**m, 'v': v_, 'n': n_}
         k = people.get('man_' + w).rig.height / 1.68; d, gy, gt, th = swell(m['v'], m['W'], k, b0, L.get('side', .016)); r = np.stack([np.sin(th), 0 * th, np.cos(th)], 1); t = np.stack([np.cos(th), 0 * th, -np.sin(th)], 1); s = np.sign((m['n'] * r).sum(1, keepdims=True)); n = m['n'] - s * (gy[:, None] * [0, 1, 0] + gt[:, None] * t); return m['v'] + r * d[:, None], n / np.linalg.norm(n, axis=1, keepdims=True)
     def tuv(uv, r, b): x, y, w, h_ = r; return np.stack([(x + (uv[:, 0] - b[0]) / (b[2] - b[0]) * w) / S, (y + (b[3] - uv[:, 1]) / (b[3] - b[1]) * h_) / S], 1)
-    K = Pack(dict(kind='body', name=name, lod={}, who=list(L['who']), quant=Q, scale={w: round(people.get('man_' + w).scale, 5) for w in L['who']}, rects=R, hand=[round(hx / S, 4), round(hy / S, 4), 1.01, 1.01])); tot = []; W0 = L['who'][0]; TH = {w: throat(w) for w in L['who']}; OF = {w: o if w == 'kr' else dress.load(L['outfit'], 'man_' + w) for w in L['who']}; X = Pack(dict(kind='body_more', name=name))
+    K = Pack(dict(kind='body', name=name, lod={}, who=list(L['who']), quant=Q, scale={w: round(people.get('man_' + w).scale, 5) for w in L['who']}, rects=R, hand=[round(hx / S, 4), round(hy / S, 4), 1.01, 1.01])); tot = []; TH = {w: throat(w) for w in L['who']}; X = Pack(dict(kind='body_more', name=name))
     for l in LV:
         V, NN, U, J, Wt, T_, base = {w: [] for w in L['who']}, {w: [] for w in L['who']}, [], [], [], [], 0
         def add(pos, nor, uv, W, tri):
@@ -185,8 +256,10 @@ def build(name):
             U.append(uv); j = np.argsort(-W, 1)[:, :4]; J.append(j); Wt.append(np.take_along_axis(W, j, 1)); T_.append(tri + base); base += len(uv)
         for p in o.parts:
             M = {w: OF[w].mesh(l, p) for w in L['who']}
-            m = M[W0]; add({w: puff(M[w], w, p)[0] for w in M}, {w: puff(M[w], w, p)[1] for w in M}, tuv(m['uv'], R[PT.get(p, p)], src[p]), hood(m, W0) if p == 'jacket' and L.get('hood') else m['W'], m['tri'])
-        if L.get('hood') and l != 'far': j_ = {w: OF[w].mesh('near', 'jacket') for w in L['who']}; ln = {w: lining(j_[w], w) for w in L['who']}; z = ln[W0]; add({w: ln[w][0] for w in ln}, {w: ln[w][1] for w in ln}, tuv(j_[W0]['uv'], R['jacket'], src['jacket'])[z[2]], z[3], z[4])
+            if CO and p == 'jacket' and l in CG:      # 띠 모양 깃을 떼고 접은 깃을 단다
+                dr = CO.drop[l]; keep = np.where(~dr)[0]; new = np.full(len(dr), -1); new[keep] = np.arange(len(keep)); t = M[W0]['tri']; t = new[t[~dr[t].any(1)]]; M = {w: {**{k_: M[w][k_][keep] for k_ in ('v', 'n', 'uv', 'W')}, 'tri': t} for w in M}
+                ps, ns, u, wt, t = CG[l]; x, y, w_, h_ = R['collar']; u = u if L.get('hood') else u[:, ::-1]; add(ps, ns, np.stack([(x + 1 + u[:, 0] * (w_ - 2)) / S, (y + 1 + u[:, 1] * (h_ - 2)) / S], 1), wt, t)
+            m = M[W0]; add({w: puff(M[w], w, p)[0] for w in M}, {w: puff(M[w], w, p)[1] for w in M}, tuv(m['uv'], R[PT.get(p, p)], src[p]), m['W'], m['tri'])
         if l != 'far': t = TH[W0]; x, y, w_, h_ = R['throat']; add({w: TH[w][0] for w in TH}, {w: TH[w][2] for w in TH}, np.stack([(x + t[4][:, 0] * w_) / S, (y + t[4][:, 1] * h_) / S], 1), t[3], t[1])
         if 'skirt' in o.parts:      # 치마 밑의 종아리: 살 색 한 점만 쓴다
             q = {w: OF[w].skin(l, ('body', 'feet')) for w in L['who']}; m = q[W0]; t = m['tri'][(m['v'][m['tri']][:, :, 1] < .46).all(1)]; u, t = np.unique(t, return_inverse=True); x, y, w_, h_ = R['throat']
@@ -194,6 +267,7 @@ def build(name):
         m = H[l]; li = h['lab'][h['use'][l]]; uv = np.zeros((len(m['v']), 2))
         for i in at: k = li == i; uv[k] = tuv(m['uv'][k], at[i], box[i])
         HW = {w: OF[w].skin(l, ('hands',)) for w in L['who']}; assert all(len(HW[w]['v']) == len(m['v']) for w in HW); add({w: HW[w]['v'] for w in HW}, {w: HW[w]['n'] for w in HW}, uv, m['W'], m['tri'])
+        if l != 'far': add(*stub(HW, W0, uv, m['W'], m['tri']))
         W4 = np.concatenate(Wt); W4 = np.round(W4 / W4.sum(1, keepdims=True) * 255); W4[:, 0] += 255 - W4.sum(1); J4 = np.where(W4 > 0, np.concatenate(J), 0); tri = np.concatenate(T_)
         for w in L['who']: Z = K if w == W0 else X; Z.add(f'{l}_p_{w}', np.round(np.concatenate(V[w]) / Q).astype(np.int16)); Z.add(f'{l}_n_{w}', np.round(np.concatenate(NN[w]) * 127).astype(np.int8))
         K.add(f'{l}_uv', np.round(np.clip(np.concatenate(U), 0, 1) * 65535).astype(np.uint16)); K.add(f'{l}_j', J4.astype(np.uint8)); K.add(f'{l}_w', W4.astype(np.uint8)); K.add(f'{l}_i', tri.astype(np.uint16).ravel()); K.m['lod'][l] = [len(W4), len(tri)]; tot.append(len(tri))

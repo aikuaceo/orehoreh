@@ -17,14 +17,14 @@ export default async ({page, shot, ev, sleep, log}) => {
     const until = async (f, ms = 20000, step = 25) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { let v; try { v = f(); } catch {} if (v) return v; await wait(step); } return null; };
     const btnBy = t => $$('button').filter(vis).find(b => b.textContent.replace(/\s+/g, ' ').includes(t)), at = (n, ms) => until(() => app.cur?.name === n && !app.busy, ms || 40000), S = () => app.cur?.battle?.state;
     // 이야기는 한 줄씩 눌러 끝까지 본다
-    const talk = async first => { if (!await until(() => app.cur?.player, first)) return 0; let n = 0; while (app.cur?.player && n < 260) { const el = app.cur.player.el; press(el.querySelector('.sbx') || el); app.cur.step?.(.4, false); n++; await wait(4); } return n; };
+    const talk = async first => { if (!await until(() => app.cur?.player || (first > 5000 && S()?.phase === 'fight'), first) || !app.cur?.player) return 0; let n = 0; while (app.cur?.player && n < 260) { const el = app.cur.player.el; press(el.querySelector('.sbx') || el); app.cur.step?.(.4, false); n++; await wait(4); } return n; };
     Object.assign(W, {wait, press, until, btnBy, at, talk, S, $, $$, vis});
     // 카드 → 작전 시작 → 앞 이야기 → 싸움
     W.open = async (id, order) => {
       const o = {id, order, bad: []}, bad = w => o.bad.push(w); W.o = o; const T0 = performance.now(); G.unlock(order); app.auto = true;
       await G.goto('brief:' + id); if (!await at('map')) { bad('지도가 안 열림'); return o; } const go = await until(() => btnBy('작전 시작') || btnBy('다시 싸우기'), 8000); if (!go) { bad('작전 시작 단추 없음'); return o; }
       const T1 = performance.now(); press(go); if (!await until(() => app.cur?.name === 'battle' && !app.busy, 90000)) { bad('전투가 안 열림'); return o; }
-      o.load = Math.round(performance.now() - T1); if (!app.cur.battle.world) bad('엔진 대신 간이 전투가 떴음'); window.__hold?.(1); o.pre = await talk(6000);
+      o.load = Math.round(performance.now() - T1); if (!app.cur.battle.world) bad('엔진 대신 간이 전투가 떴음'); window.__hold?.(1); o.pre = await talk(30000);   /* 붐비는 기계에서는 이야기가 6초 뒤에야 뜨기도 한다 */
       if (!await until(() => S()?.phase === 'fight', 8000)) bad('싸움이 시작되지 않음 ' + S()?.phase); o.obj = S().objectives.map(q => q.text).join(' / '); o.max = {draws: 0, sprites: 0, step: 0}; o.mid = 0; o.t0 = T0; return o;
     };
     // 혼자 두고 게임 시간 until 초까지. 실제 시간 budget 초가 지나면 돌아온다

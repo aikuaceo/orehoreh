@@ -8,9 +8,19 @@ export class Field {
   constructor(n) { this.d = new Uint16Array(n); this.ver = -1; this.key = -1; this.t = -99; this.x = 0; this.y = 0; }
 }
 const FAR = 65535;
+// 칸마다 갈 수 있는 여덟 이웃을 비트로 적어 둔다(왼 1, 오른 2, 위 4, 아래 8, 모서리 16~128). 지도가 바뀔 때만 다시 센다
+const OFF = new Int32Array(8); let NONE = new Uint8Array(0);
+function around(M, cost) {
+  const key = cost === M.vcost ? 'nearV' : 'nearC', {nw, nh} = M; let q = M[key]; if (q && q.ver === M.navVersion) return q.m; if (!q) q = M[key] = {ver: 0, m: new Uint8Array(nw * nh)}; q.ver = M.navVersion; const m = q.m;
+  for (let y = 0, c = 0; y < nh; y++) for (let x = 0; x < nw; x++, c++) {
+    const l = x > 0 && cost[c - 1] !== 255, r = x < nw - 1 && cost[c + 1] !== 255, u = y > 0 && cost[c - nw] !== 255, w = y < nh - 1 && cost[c + nw] !== 255;
+    m[c] = (l ? 1 : 0) | (r ? 2 : 0) | (u ? 4 : 0) | (w ? 8 : 0) | (l && u && cost[c - nw - 1] !== 255 ? 16 : 0) | (r && u && cost[c - nw + 1] !== 255 ? 32 : 0) | (l && w && cost[c + nw - 1] !== 255 ? 64 : 0) | (r && w && cost[c + nw + 1] !== 255 ? 128 : 0);
+  }
+  return m;
+}
 // 출발 칸들(목적지)에서 거리를 채운다. cost: 칸 비용(255 막힘), extra: 붐비는 정도(없으면 null)
 export function flood(M, cost, src, ns, F, extra) {
-  const {nw, nh} = M, n = nw * nh, d = F.d; if (P < n * 8) { P = n * 8; nxt = new Int32Array(P); cel = new Int32Array(P); }
+  const {nw, nh} = M, n = nw * nh, d = F.d, near = around(M, cost); if (NONE.length < n) NONE = new Uint8Array(n); const ex = extra || NONE; OFF[0] = -1; OFF[1] = 1; OFF[2] = -nw; OFF[3] = nw; OFF[4] = -nw - 1; OFF[5] = -nw + 1; OFF[6] = nw - 1; OFF[7] = nw + 1; if (P < n * 8) { P = n * 8; nxt = new Int32Array(P); cel = new Int32Array(P); }
   d.fill(FAR); let pn = 0, left = 0, cur = 0;
   for (let i = 0; i < ns; i++) { const c = src[i]; if (c < 0 || c >= n || d[c] === 0) continue; d[c] = 0; cel[pn] = c; nxt[pn] = head[0]; head[0] = pn++; left++; }
   while (left > 0) {
@@ -18,12 +28,8 @@ export function flood(M, cost, src, ns, F, extra) {
     while (i >= 0) {
       head[b] = nxt[i]; left--; const c = cel[i];
       if (d[c] === cur) {
-        const x = c % nw, y = (c / nw) | 0, L = x > 0, Rr = x < nw - 1, U = y > 0, D = y < nh - 1;
-        const l = L && cost[c - 1] !== 255, r = Rr && cost[c + 1] !== 255, u = U && cost[c - nw] !== 255, w = D && cost[c + nw] !== 255;
-        for (let k = 0; k < 8; k++) {
-          let o, m; if (k === 0) { if (!l) continue; o = c - 1; m = 10; } else if (k === 1) { if (!r) continue; o = c + 1; m = 10; } else if (k === 2) { if (!u) continue; o = c - nw; m = 10; } else if (k === 3) { if (!w) continue; o = c + nw; m = 10; }
-          else if (k === 4) { if (!l || !u) continue; o = c - nw - 1; m = 14; } else if (k === 5) { if (!r || !u) continue; o = c - nw + 1; m = 14; } else if (k === 6) { if (!l || !w) continue; o = c + nw - 1; m = 14; } else { if (!r || !w) continue; o = c + nw + 1; m = 14; }
-          let e = cost[o]; if (e === 255) continue; if (extra) e += extra[o]; let step = (e * m / 10) | 0; if (step > 500) step = 500; const v = cur + step;
+        for (let k = 0, m = near[c]; m; k++, m >>= 1) {
+          if (!(m & 1)) continue; const o = c + OFF[k]; let v = cost[o] + ex[o]; if (k > 3) v = (v * 14 / 10) | 0; if (v > 500) v = 500; v += cur;
           if (v < d[o] && v < FAR && pn < P) { d[o] = v; cel[pn] = o; nxt[pn] = head[v & (B - 1)]; head[v & (B - 1)] = pn++; left++; }
         }
       }

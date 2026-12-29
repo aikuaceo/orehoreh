@@ -135,6 +135,7 @@ export class Atlas {
 
   // ── 병사 ──
   async _loadUnit(id) {
+    for (const k of this.kin(id)) if (k !== id) this._once('u:' + k, () => this._loadUnit(k));      // 같은 병과의 다른 사람들도 함께(그림이 오면 그때부터 섞인다)
     const d = this.index.units[id], src = d && await this._source(d.png);
     if (!src) { this.missing.add('unit:' + id); this._units.set(id, this._unitFrom(...standInUnit(id))); return; }
     this._units.set(id, this._unitFrom(d, src));
@@ -154,6 +155,14 @@ export class Atlas {
       U.anims[name] = {n: a.n, fps: a.fps || 8, loop: !!a.loop, spr, end};
     }
     U.first = U.anims.idle || Object.values(U.anims)[0]; return U;
+  }
+  // 같은 병과라도 얼굴·모자·장구가 다른 사람들: <이름>_b _c _d, 눈밭에서는 흰 옷 _w 도(tools/g1/soldiers/looks.py). 동작과 칸 수는 모두 같다
+  kin(id) { const K = this._kin ||= new Map(), key = (this.snow ? '*' : '') + id; let L = K.get(key); if (!L) { L = [id]; if (!/_[bcdw]$/.test(id)) for (const t of this.snow ? 'bcdw' : 'bcd') if (this.index.units[id + '_' + t]) L.push(id + '_' + t); if (this.index.units[id]) K.set(key, L); } return L; }
+  winter(on) { this.snow = !!on; if (on) for (const id of [...this._units.keys()]) for (const k of this.kin(id)) if (k !== id) this._once('u:' + k, () => this._loadUnit(k)); }      // 눈밭이면 흰 옷 입은 사람들도 부른다
+  // 이 사람의 모습(그림 이름). 사람마다 늘 같다. 배우·지휘관과 아직 그림이 오지 않은 모습은 본디 그림
+  lookOf(u) {
+    if (u._lu !== u.uid || u._la !== u.art) { u._lu = u.uid; u._la = u.art; u._lk = null; const L = this.kin(u.art); if (L.length > 1 && !(u.leader >= 0) && !u.actor && u.uid !== undefined) { let h = 7; for (const c of String(u.uid)) h = Math.imul(h ^ c.charCodeAt(0), 0x9E3779B1) >>> 0; h ^= h >>> 15; u._lk = L[(h >>> 3) % L.length]; } }
+    return u._lk && this._units.has(u._lk) ? u._lk : u.art;
   }
   _unitOf(id) {
     let U = this._units.get(id);

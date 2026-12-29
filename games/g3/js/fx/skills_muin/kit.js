@@ -15,6 +15,15 @@ export function makeKit(k, { S, K, toon, THREE, camera, TABLE }) {
   /** 겨눈 자리(없으면 앞 f m) */
   M.aim = (c, o, f) => o.target ? { x: o.target.x, z: o.target.z } : { x: c.px(f), z: c.pz(f) };
   M.tgt = (c, o, i, f = 6) => { const L = o.targets; if (L && L.length) { const q = L[i % L.length]; if (q && Number.isFinite(q.x)) return { x: q.x, z: q.z }; } const a = c.dir + (i % 7 - 3) * .3; return { x: c.x + Math.sin(a) * f, z: c.z + Math.cos(a) * f }; };
+  // ── 보는 쪽: 맞는 자리는 치는 쪽(c.dir)을 따르고, 신은 카메라에 맞춰 세운다. 카메라 쪽으로 쳐도 얼굴과 옆모습이 보이고 화면을 가리지 않는다
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  M.view = (c) => { const p = camera?.position, x = c.x - (p?.x ?? c.x), z = c.z - (p?.z ?? c.z); return x * x + z * z > 4 ? Math.atan2(x, z) : c.dir; };
+  /** 치는 쪽이 보는 쪽에서 돌아간 만큼(-π~π). 0 = 등 뒤에서 보기, ±π = 카메라 쪽으로 치기 */
+  M.turn = (c) => wrap(c.dir - M.view(c)); M.wrap = wrap;
+  /** 치는 쪽으로 f 걸음 가도 화면에 남는 걸음 */
+  M.reach = (c, f, pad = 1.5) => { const p = camera?.position, d = M.turn(c), D = Math.min(13, Math.hypot(c.x - (p?.x ?? c.x), c.z - (p?.z ?? c.z - 10.4))) || 10.4, s = Math.abs(Math.sin(d)), q = Math.cos(d), side = s - .78 * q; return Math.max(3.2, Math.min(f, side > .05 ? (D * .78 - pad) / side : f, q < -.05 ? (D * .41) / -q : f)); };
+  /** 겨눈 자리가 무인보다 카메라에 가까우면 신은 뒤로 물러서 선다(무인보다 m 걸음 저편). 맞는 자리는 그대로 */
+  M.stage = (c, C0, m = 1.5) => { const v = M.view(c), s = Math.sin(v), q = Math.cos(v), k = Math.max(0, m - ((C0.x - c.x) * s + (C0.z - c.z) * q)); return { x: C0.x + s * k, z: C0.z + q * k, k, v }; };
   /** 신을 부른다. 아직 없으면 아무 일도 하지 않는 손잡이 */
   /** 필살기가 시작될 때 무대를 비운다: 앞선 기술의 신과 조각이 얼굴과 네 신을 가리지 않게 거둔다. 앞선 기술의 남은 판정은 제때 그대로 들어간다(soft = 전장이 스스로 때를 센다) */
   M.hush = (c) => { M.later = []; for (const q of [...(M.casts || [])]) if (q !== c && !q.dead) { q.cancel(); q.soft = true; } for (const p of [...(S?.live || [])]) p.stop?.(); M.ice?.clear?.(); };

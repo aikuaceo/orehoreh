@@ -4,7 +4,7 @@ import { settle } from '../kit/kit_g2env_f_spots.js';
 import { folk } from '../kit/kit_g2env_f_people.js';
 import { iceBlocks, iceRidge, leftBehind } from '../kit/kit_g2env_f_village.js';
 import { loadJSON } from '../kit/tex.js';
-import { leanShadow, columns, willows, airy, blaze, embers, fumes, glints } from '../kit/kit_g2env_c.js';
+import { nearCut, underfoot, drab, leanShadow, columns, willows, airy, blaze, embers, fumes, glints } from '../kit/kit_g2env_c.js';
 import { terrain, relight, skyZoom } from '../kit/kit_g2env_b.js';
 import { glows, pools, moon, flareSky, pathDist, curve1, addGround, tuned, nestSnow, plumes, brassUp, snowOn } from '../kit/kit_g2env_f.js';
 import { breakables, belongings } from '../kit/kit_g2env_d.js';
@@ -77,11 +77,11 @@ export async function build(k) {
   k.far([{ r: 760, d: 420, h: 96, base: -6, f: .0022, col: L.far[0], col2: L.far[1], rows: 9 }, { r: 1300, d: 640, h: 170, base: -10, f: .0026, col: L.far[1], col2: L.far[1].map(v => v * .6), rows: 16, peaks: [[-8.1, 158, 2.5, .55], [-6.0, 186, 3.4, .78], [-3.8, 166, 2.7, .66], [-11.6, 128, 5.5, .98], [-1.2, 132, 5, .98], [3.6, 112, 6, 1.1], [-17, 108, 8, 1.1], [11, 100, 9, 1.2], [-26, 108, 10, 1.2]] }], { n: 460, az: [-75, 75] }); // 북한산 세 봉우리
   if (Z) { await fumes(k, Z.fumes); glints(k, [[38, -262, { w: 8, k: .85 }], [-54, -256, { w: 6.5, k: .7 }], [-19, -190, { w: 3.4, k: .55 }], [80, -180, { w: 3, k: .5 }]], { y: .09, still: true, water: (x, z) => dN(x, z) < -2 && dS(x, z) < -2 }) }
   await columns(k, Z ? [{ x: -150, y: 7, z: -470, w: 170, h: 160, dark: .7, lean: .24, glow: .5, seed: 1 }, { x: 170, y: 8, z: -420, w: 150, h: 150, dark: .7, lean: .22, glow: .5, seed: 15.3 }] : [{ x: 44, y: 5, z: -330, w: 150, h: 175, dark: .85, lean: .20, glow: .6, seed: 8.1 }, { x: -14, y: 7, z: -450, w: 150, h: 150, dark: .78, lean: .24, seed: 1 }, { x: 138, y: 8, z: -300, w: 110, h: 130, dark: .75, lean: .2, glow: .4, seed: 15.3 }, { x: -120, y: 6, z: -540, w: 190, h: 190, dark: .7, lean: .24, seed: 31 }], L.smoke); k.mist([[-10, 0, -120, 140, 4, .4], [-50, 0, -190, 170, 7, .6], [40, 4, -210, 190, 14, .5], [0, 8, -320, 340, 30, .6]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a: a * (storm ? 1.35 : 1) })), { color: L.mist }); (k.fireSpots ||= []).push({ pos: [40, 6, -326], size: 2 });
-  await k.flush({ wet: .1, snow: .78, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 225 }); skyZoom(k); relight(k); lamp?.(); nestSnow(k, .60); snowOn(k, 'packs', .30); B.build();
+  await k.flush({ wet: .1, snow: .78, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 225 }); skyZoom(k); await underfoot(k, { sheet: G, ids: { low: ['gr_w'], tall: ['gr_w', 'gr_w', 'reed_w'] }, raw: [w0, w0, w0], no: [3] }); nearCut(k); relight(k); lamp?.(); nestSnow(k, .60); snowOn(k, 'packs', .30); B.build();
   // ---- 피란민 줄 ----
   const P = await folk(k, { tint: night ? [.95, 1, 1.1] : [1, 1, 1] }); /* 밤은 병사들끼리의 싸움(횡성)이라 피란민을 세우지 않는다: 아이가 총탄 앞에 서면 안 된다. 필요하면 variant.crowd 로 부른다 */ const c = k.v.crowd ?? (night ? 0 : 1); if (c > 0) { const go = [8, 36, -4, -150], near = (id, n, gap, w, o) => P.line(id, { n: Math.round(n * c), gap: gap / c, width: w, speed: 1.2, from: P.sAt(id, -121), until: 0, ...o }), wait = (id, n, gap, w, o) => P.line(id, { n: Math.round(n * c), gap: gap / c, width: w, speed: 0, to: P.sAt(id, -156), leave: go, ...o });
     // 강 위의 사람은 처음 40초 안에 가운데를 지나 우리 쪽으로 오고, 건너편에 남은 사람은 싸움이 번지기 전에 흩어진다
     near('ice_m', 58, 1.75, 2.3, { carts: 2, sleds: 3 }); near('ice_l', 60, 2.3, 2.0, { carts: 2, sleds: 3 }); near('ice_r', 40, 2.6, 1.7, { carts: 1, sleds: 3 }); wait('ice_m', 36, 1.75, 2.3); wait('ice_l', 46, 2.3, 2.0); wait('ice_r', 15, 2.6, 1.7);
-    P.crowd(-1, -177, { n: Math.round(26 * c), w: 9, d: 7, yaw: 0, leave: go }); P.crowd(8, -200, { n: Math.round(22 * c), w: 7, d: 12, yaw: 0, leave: go }) } P.build();
+    P.crowd(-1, -177, { n: Math.round(26 * c), w: 9, d: 7, yaw: 0, leave: go }); P.crowd(8, -200, { n: Math.round(22 * c), w: 7, d: 12, yaw: 0, leave: go }) } drab(P.build());
   settle(k); const E = k.finish({ player: { pos: [0, ey, 0], yaw: 0, pitch: -.12, yawRange: [-.66, .66], pitchRange: [-.42, .24] }, photo: { pos: [-6, ey + 5, 10], look: [4, 2, -110], fov: 50 }, grade: L.grade, flare: flareSky(k) }); E.folk = P; E.act = n => { if (n === 'empty') P.empty(true); if (n === 'full') P.empty(false) }; return E;
 }

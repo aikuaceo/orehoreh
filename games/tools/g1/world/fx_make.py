@@ -72,16 +72,17 @@ def _(d):
         if f < 4: q = np.zeros_like(C); flame(q, 14, 48, (64, 92, 74, 40)[f], (17, 21, 16, 9)[f], f + 5, FC4, (1, 1, .8, .6)[f], (.62, .66, .5, 0)[f]); C = over(C, q)
         o.append(C); lt.append(round([1, 1, .7, .4, .2, .1][f], 2) if f < 6 else 0)
     return o, lt
-@fx('tracer', 30, 5, 27, 2, 1, 1, additive=1)
-def _(d):
+def streak(cols):
+    """예광탄: 화살처럼 보이지 않게 머리를 뭉툭하게 만들지 않고, 뒤로 갈수록 가늘고 옅은 한 줄로 그린다"""
     C = np.zeros((5, 30, 4), np.uint8)
-    for x in range(29): k = x / 28; c = FIRE[7] if k > .8 else FIRE[6] if k > .55 else FIRE[5] if k > .3 else FIRE[4]; C[2, x] = list(c) + [int(40 + 215 * k)]
-    C[1:4, 24:28] = list(FIRE[6]) + [180]; C[2, 22:29] = list(FIRE[7]) + [255]; return [C]
+    for x in range(30):
+        k = x / 29; c = cols[3] if k > .82 else cols[2] if k > .56 else cols[1] if k > .3 else cols[0]; C[2, x] = list(c) + [int(12 + 243 * k ** 1.7)]
+        if k > .5: C[1, x] = C[3, x] = list(cols[1]) + [int(70 * (k - .5) / .5)]
+    C[1, 29] = C[3, 29] = 0; return C
+@fx('tracer', 30, 5, 27, 2, 1, 1, additive=1)
+def _(d): return [streak([FIRE[4], FIRE[5], FIRE[6], FIRE[7]])]
 @fx('tracer_nk', 30, 5, 27, 2, 1, 1, additive=1)
-def _(d):
-    C = np.zeros((5, 30, 4), np.uint8); G = pal('#1f6b3a #35a34d #7ddc6a #ccf7a0 #f4ffe0')
-    for x in range(29): k = x / 28; c = G[4] if k > .8 else G[3] if k > .55 else G[2] if k > .3 else G[1]; C[2, x] = list(c) + [int(40 + 215 * k)]
-    C[1:4, 24:28] = list(G[2]) + [170]; C[2, 22:29] = list(G[4]) + [255]; return [C]
+def _(d): return [streak(pal('#1f6b3a #35a34d #7ddc6a #ccf7a0'))]
 
 # ── 맞는 자리 ──
 def hit(W, H, ax, ay, n, fps, dirt, dust, seed, S=1.0, njet=4):
@@ -155,12 +156,17 @@ def puffs8(W, H, ax, ay, n, fps, p, seed, m, v, r, up=10, life=(.26, .44), g=0):
     R = np.random.default_rng(seed); P = [Puff(x=U(R, -3, 3), vx=U(R, -v, v), vy=U(R, -v, v) * .5, z=1.5, vz=U(R, 4, 34), drag=4, t0=U(R, 0, .05), life=U(R, *life), r0=r * .45, r1=r * U(R, .7, 1.15), p=p, s=int(R.integers(99)), ero=.22, up=up, fade=1, bump=.4) for i in range(m)]; return [draw(P, (f + .4) / fps, W, H, ax, ay)[0] for f in range(n)]
 fx('dust_run', 26, 20, 13, 15, 7, 18)(lambda d: puffs8(26, 20, 13, 15, 7, 18, DUST, 3, 5, 24, 4.6)); fx('dust_veh', 52, 40, 26, 30, 10, 16)(lambda d: puffs8(52, 40, 26, 30, 10, 16, DUST, 5, 10, 60, 8.6, 14, (.36, .6))); fx('snow_puff', 44, 36, 22, 27, 9, 18)(lambda d: puffs8(44, 36, 22, 27, 9, 18, SNOWP, 7, 9, 52, 7, 12, (.3, .48))); fx('snow_run', 26, 20, 13, 15, 7, 18)(lambda d: puffs8(26, 20, 13, 15, 7, 18, SNOWP, 9, 5, 24, 4.4))
 def splash(S, W, H, ax, ay, n, fps, seed):
-    R = np.random.default_rng(seed); J = [dict(a=a + U(R, -.08, .08), x=a * 7 * S, L=U(R, .7, 1.05) * L_ * S, w=U(R, 3.6, 5.4) * S, T=U(R, .36, .52), t0=U(R, 0, .03), p=WATERP, s=int(R.integers(99))) for a, L_ in ((-.62, 40), (-.32, 58), (0, 72), (.3, 60), (.6, 42), (-.12, 64), (.14, 66))]; P = [Puff(x=np.cos(a) * 5 * S, vx=np.cos(a) * 90 * S, vy=np.sin(a) * 90 * S, z=1, vz=U(R, 10, 60) * S, drag=5, t0=.02, life=U(R, .26, .46), r0=3 * S, r1=U(R, 5, 7.4) * S, p=WATERP, s=i, ero=.2, fade=1, bump=.42) for i, a in enumerate(np.linspace(0, 6.28, 15)[:-1])]; cl = clods(R, int(24 * S), 90 * S, 330 * np.sqrt(S), r=(.6, max(.9, 1.6 * S)), p=WATERP, g=640); o = []
+    """물기둥: 뾰족한 가시가 아니라 둥근 물덩이가 줄줄이 솟았다가 떨어지고, 둘레에 왕관처럼 튀는 물과 물방울이 난다"""
+    R = np.random.default_rng(seed); q = np.sqrt(S); P = []
+    for i in range(int(10 + 9 * S)):
+        k = i / (9 + 9 * S); P.append(Puff(x=U(R, -4, 4) * S, vx=U(R, -34, 34) * S * (1.2 - k), vy=U(R, -10, 10) * S, z=1, vz=(90 + 250 * k) * q, g=820, drag=1.1, t0=U(R, 0, .035), life=U(R, .30, .40) + .13 * k * q, r0=U(R, 3.6, 5.2) * S * (1.1 - .55 * k), r1=U(R, 1.6, 2.8) * S, p=WATERP, s=int(R.integers(99)), ero=.30, fade=1, bump=.5))
+    for i, a in enumerate(np.linspace(0, 6.283, int(13 + 6 * S))[:-1]): P.append(Puff(x=np.cos(a) * 5 * S, y=np.sin(a) * 3 * S, vx=np.cos(a) * U(R, 60, 104) * S, vy=np.sin(a) * U(R, 60, 104) * S, z=1, vz=U(R, 40, 150) * q, g=560, drag=3.2, t0=U(R, 0, .03), life=U(R, .24, .44), r0=2.5 * S, r1=U(R, 3.4, 5.6) * S, p=WATERP, s=i * 3, ero=.24, fade=1, bump=.45))
+    cl = clods(R, int(20 + 12 * S), 96 * S, 300 * q, r=(.6, max(.9, 1.5 * S)), p=WATERP, g=640); o = []
     for f in range(n):
         t = (f + .4) / fps; C = np.zeros((H, W, 4), np.uint8)
-        for q, dl in ((1, 0), (.72, .1)): 
-            if t > dl: ring(C, ax, ay, (8 + 74 * (t - dl) * (1 - (t - dl) * .5)) * S * q, 1.6, (214, 236, 238), 220 if t < .3 else 130, brk=-.25 + t * .5, seed=seed)
-        B, _ = draw(P, t, W, H, ax, ay); C = over(C, B); [jet(C, q, t, ax, ay) for q in J]; drawclods(C, cl, t, ax, ay, .03); o.append(C)
+        for r_, dl in ((1, 0), (.72, .1)):
+            if t > dl: ring(C, ax, ay, (8 + 74 * (t - dl) * (1 - (t - dl) * .5)) * S * r_, 1.6, (214, 236, 238), 200 if t < .3 else 110, brk=-.25 + t * .5, seed=seed)
+        B, _ = draw(P, t, W, H, ax, ay); C = over(C, B); drawclods(C, cl, t, ax, ay, .03); o.append(C)
     return o
 fx('splash', 92, 96, 46, 78, 14, 22)(lambda d: splash(1.0, 92, 96, 46, 78, 14, 22, 4)); fx('splash_l', 168, 176, 84, 146, 17, 20)(lambda d: splash(1.85, 168, 176, 84, 146, 17, 20, 8)); fx('splash_s', 40, 40, 20, 32, 9, 22)(lambda d: splash(.42, 40, 40, 20, 32, 9, 22, 6)); fx('hit_water', 40, 40, 20, 32, 9, 24)(lambda d: splash(.36, 40, 40, 20, 32, 9, 24, 12))
 

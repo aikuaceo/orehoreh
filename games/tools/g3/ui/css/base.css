@@ -4,7 +4,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;background:#0f0d0b;overflow:hidden;overscroll-behavior:none}
 body{font-family:var(--fn);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:none}
-#stage{--t:var(--u);background:#14110e;font-size:12t;line-height:1.4;contain:strict}
+#stage{--t:var(--u);background:#14110e;font-size:12t;line-height:1.4;contain:strict;word-break:keep-all;overflow-wrap:break-word}
 #stage.big{--t:calc(var(--u)*1.12)}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #ui,.layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -12,6 +12,7 @@ body{font-family:var(--fn);color:var(--ink);-webkit-user-select:none;user-select
 button,.btn{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 img{display:block;-webkit-user-drag:none}
 b,strong{font-weight:700}
+h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .num{font-family:var(--fn);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .bn{display:inline-flex;vertical-align:-.07em}.bn x-d{display:block;height:100%;background:currentColor;-webkit-mask:url(../assets/ui/combo.webp) 0 0 no-repeat;mask:url(../assets/ui/combo.webp) 0 0 no-repeat}
 .hascell{isolation:isolate}.cell{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:0;transition:opacity .3s}.cell.in{opacity:1}.bgc{object-fit:cover}.buc{object-fit:contain;object-position:center bottom;transition-duration:.12s}
@@ -60,6 +61,10 @@ b,strong{font-weight:700}
 .full,.layer{isolation:isolate}
 .full{position:absolute;inset:0;background:#e9dfca url(../assets/ui/paper.webp) 0 0/420u;overflow:hidden;animation:fade .2s}
 .full.dk{background:#171411 url(../assets/ui/paper_dk.webp) 0 0/380u;color:#efe5d0}
+/* 화면이 파인 휴대폰을 가로로 들면 한쪽 47~59px 이 가려진다. 그림은 끝까지 채우고, 옆에 붙은 것만 그만큼 안으로 들인다(hud.css 끝, story.css .stop).
+   시험할 때는 #stage 에 --sl --sr 을 손으로 적으면 된다(art/g3lead/notch.mjs) */
+#stage{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}#stage[data-rot="90"]{--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px)}
+#menu>.full{left:var(--sl);right:var(--sr);box-shadow:0 0 0 90px #e9dfca}#menu>.full.dk{box-shadow:0 0 0 90px #171411}
 .top{position:absolute;left:0;right:0;top:0;height:42u;display:flex;align-items:center;gap:8u;padding:0 10u 0 4u;z-index:5}
 .top .back{width:52u;height:42u;display:grid;place-items:center;font-size:24u}
 .top h1{font:400 22t/1 var(--ft);letter-spacing:.02em}

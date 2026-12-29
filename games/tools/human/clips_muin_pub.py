@@ -4,7 +4,8 @@ import sys, os, json, base64
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, people, sets
 from rig import *
-import clips_muin as CM
+import clips_muin as CM, grips
+grips.FP['fist'] = grips.FP['fist'].copy(); grips.FP['fist'][0] = grips._f((26, 38, 36, -34, -20), *[(0, 0, 0)] * 4)[0]      # on this body the thumb folds over the fingers with the opposite turn (it stuck out)
 OUT = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../../g3/assets/chars/clips_muin.json')
 FAST = ('combo', 'spin', 'upper', 'slam', 'dash', 'leap', 'flurry', 'stomp', 'roar', 'wings', 'glide', 'throw', 'hit', 'cast_push', 'land', 'four', 'coil', 'jump', 'push', 'getup', 'down', 'cast_ring')
 ORDER = 'idle ready guard walk run sprint dash combo1 combo2 combo3 combo4 combo5 upper spin slam jump fall land flurry leap stomp roar wings coil glide throw push cast_push cast_ring cast_sky four heal carry hit down getup victory talk sit kneel bow salute'.split()

@@ -2,6 +2,8 @@
 import {h, U, btn, tap, icon, num, setText, add} from './kit.js';
 import {TYPES} from '../data/roster.js';
 const face = (n, px, k) => h('i.rface.' + n, {style: {width: U(px), height: U(px), backgroundImage: `url(${new URL(`../../shared/img/${n}_${k || 'face'}.jpg`, import.meta.url).href})`}, aria: n === 'leo' ? '레오' : '레온'});
+// 소대 색: 파랑, 초록, 옅은 하늘. 붉은색은 적, 노란색은 사람에게 쓰지 않는다(세 게임이 같은 규칙)
+export const SQC = ['#4b92dc', '#66b84e', '#c4e6ee'];
 export const leoFace = px => face('leo', px), leonFace = px => face('leon', px);
 export function resBar(app) {
   const s = h('b'), t = h('b'), el = h('div.resb.pn-dark', h('span', {aria: '보급품'}, icon('supply', 16), s), h('span', {aria: '훈련 점수'}, icon('train', 16), t)); let a = app.save.d.res.supply, b = app.save.d.res.train;
@@ -10,7 +12,7 @@ export function resBar(app) {
 }
 export const stars = (n, px = 14) => h('span.stars', [0, 1, 2].map(i => icon(i < n ? 'star' : 'star0', px)));
 // 화면 머리: 뒤로, 제목, 오른쪽 것들
-export function head(app, title, back, right = [], sub) { return h('div.shead.pn-canvas.dk', btn(null, 'steel sm', back, {icon: 'back', sfx: 'ui_back', aria: '뒤로'}), h('div.h1.sht', title, sub ? h('span.g9', sub) : null), h('div.grow'), ...right); }
+export function head(app, title, back, right = [], sub) { return h('div.shead.pn-canvas.dk', btn(null, 'steel sm', back, {icon: 'back', sfx: 'ui_back', aria: '뒤로'}), h('div.h1.sht', h('span', title), sub ? h('span.g9', sub) : null), h('div.grow'), ...right); }
 // 병사 작은 칸(편성, 병영)
 export function chip(app, uid, {winter, sel} = {}) { const s = app.save.info(uid), T = TYPES[s.type]; const el = h('div.chip' + (sel ? '.sel' : ''), {data: {uid}}, h('i.pic.px'), h('i.br', icon('t_' + (T ? s.type : 'rifle'), 15)), h('span.nm', s.name), h('span.lv.g9', 'Lv.' + s.lv)); app.art.portrait(el.firstChild, s.marine ? 'rok_marine' : winter ? T.art.replace(/^rok_/, 'rokw_') : T.art, uid); return el; }
 export const bar = (f, cls = '') => h('div.bar' + (cls ? '.' + cls : ''), h('i', {style: {transform: `scaleX(${Math.max(0, Math.min(1, f))})`}}));

@@ -10,6 +10,8 @@ import * as THREE_ from 'three';
 import * as toon_ from './core/toon.js';
 import {fromB64,unz,grab} from '../shared/bin.js';
 const DIR=new URL('../assets/chars/crowd/',import.meta.url).href, CAP=256, FADE=.11, LINE='#2a1a20';
+// 적과 우리 편을 한눈에: 적은 붉은 먹선, 우리 편과 지킬 사람은 더 굵은 푸른 선(머리 위 방패는 core/sides.js). c 빛깔, k (테두리 섞기, 가장자리 빛, 테두리 밝기), w 굵기
+const FOE=/^(nk|pva|pvas)_/, SIDE={foe:{c:[.72,.050,.030],k:[.82,.30,.70],w:1.15},us:{c:[.050,.347,.955],k:[.94,.30,.96],w:1.6}};
 // 이름이 없을 때 가장 가까운 병종. 왼쪽부터 차례로 찾는다.
 const FALL=[[/^pva_.*_white$/,'pva_rifle_white','pva_rifle'],[/^pvas_/,'pvas_rifle','pva_rifle'],[/^pva_/,'pva_rifle','pvas_rifle'],[/^nk_/,'nk_rifle'],[/^(student|kp)/,'student_rifle','rok_rifle'],[/^(rok|kr)_/,'rok_rifle'],[/^porter/,'porter','civ'],[/^(civ|refugee|woman|elder|child)/,'civ'],[/^in_/,'in_medic','gb_rifle'],
   [/^(au|nz|cw)_/,'cw_rifle','gb_rifle'],[/^(gb|uk|ca)_/,'gb_rifle','cw_rifle'],[/^(be|lux|nl|no|se|dk|it|za)_/,'nl_rifle','gb_rifle'],[/^(us|un|usmc)/,'us_rifle'],[/_(rifle|smg|mg|line|medic|officer)/,'us_rifle','rok_rifle']];
@@ -30,11 +32,11 @@ export async function loadCrowd({THREE=THREE_,toon=toon_,quality='high'}={}){
   // ── 재질: 툰 재질에 고르기(모자·짐), 얼굴 칸, 색 흔들림, 한 덩어리 테두리를 끼운다
   const atlas=f=>{ let a=atlases.get(f); if(!a){ const t=new THREE.Texture(); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=low?1:4; t.flipY=true; a={t,p:null}; atlases.set(f,a) } return a };
   const atlasOf=f=>{ const a=atlas(f); return a.p??=imgOf(f+'?v='+M.ver).then(im=>{ a.t.image=im; a.t.needsUpdate=true },e=>{ a.p=null; throw e }) };
-  const matOf=(map,face,far)=>{ const u={uW:{value:1.15},uLineC:{value:new THREE.Color(LINE)},uFaceW:{value:face},uRes:toon.G.uRes,uLineK:toon.G.uLineK};
-    const m=toon.toonMat({map,vat,rim:.52,rimPower:.56,step1:.40,step2:.60,soft:.03,name:'crowd'+(far?'_far':''),hooks:{key:'crowdK9',uniforms:u,end:'gl_FragColor.a=.75;',
+  const matOf=(map,face,far,foe)=>{ const sd=SIDE[foe?'foe':'us'], u={uSide:{value:new THREE.Vector3(...sd.c)},uSideK:{value:new THREE.Vector3(...sd.k)},uPeekV:toon.G.uPeekV,uW:{value:sd.w},uLineC:{value:new THREE.Color(LINE)},uFaceW:{value:face},uRes:toon.G.uRes,uLineK:toon.G.uLineK};
+    const m=toon.toonMat({map,vat,rim:.52,rimPower:.56,step1:.40,step2:.60,soft:.03,name:'crowd'+(far?'_far':''),hooks:{key:'crowdK11',uniforms:u,end:'gl_FragColor.a=.75;',
       vertPars:'attribute vec4 aPk; attribute vec4 aLook; varying vec2 vPk; varying vec3 vTint; uniform float uFaceW,uW,uLineK; uniform vec2 uRes;',
       vert:`{ int po=int(aPk.x+.5); if(po>0&&((int(aLook.x+.5)>>(po-1))&1)==0) transformed=vec3(0.,-999.,0.); vPk=aPk.yz; bool sk=aPk.y>2.5; if(sk) vMapUv.x+=aLook.y*uFaceW; float gy=smoothstep(.02,1.15,vOb.y); vec3 gc=mix(vec3(.70,.68,.80),vec3(1.05),gy); vTint=aPk.y<.5?gc:sk?vec3(1.+aLook.w*.05,1.,1.-aLook.w*.03)*(1.06+aLook.z*.06):gc*(1.+aLook.z*(aPk.y>1.5?.05:.15))*vec3(1.+aLook.w*.06,1.,1.-aLook.w*.08); }`,
-      fragPars:'varying vec2 vPk; varying vec3 vTint; uniform vec3 uLineC;', frag:'diffuseColor.rgb*=vTint;', out:'outgoingLight+=diffuseColor.rgb*(vPk.x>2.5?uMid*.42+uSun*.10:uMid*.20)*(1.-inkA)*(1.-clamp(vSt.x,0.,1.)); if(vPk.y>.5){ vec3 lc=diffuseColor.rgb*.30; lc*=min(1.,.085/max(max(lc.r,lc.g),max(lc.b,1e-4))); outgoingLight=mix(min(mix(uLineC,lc,.60),outgoingLight*.42+.002),uFlashC,clamp(vSt.x*.6,0.,1.))*(1.-inkA)+uInkC*inkA; }'}});
+      fragPars:'varying vec2 vPk; varying vec3 vTint; uniform vec3 uLineC,uSide,uSideK; uniform vec4 uPeekV;', /* 카메라 코앞에 선 사람은 옅게(주인공까지 거리의 절반이 안 되는 곳). 가까이 보여 주는 짧은 장면에서는 끈다(uPeekV.w 0) */ frag:'if(uPeekV.w>0.){ float nk=1.-smoothstep(.28,.47,vViewPosition.z/max(1.,-uPeekV.z)); if(nk>0.&&ign(gl_FragCoord.xy)<nk*.92) discard; } diffuseColor.rgb*=vTint;', out:'outgoingLight+=diffuseColor.rgb*(vPk.x>2.5?uMid*.42+uSun*.10:uMid*.20)*(1.-inkA)*(1.-clamp(vSt.x,0.,1.)); outgoingLight+=uSide*(uSideK.y*smoothstep(.40,.86,1.-clamp(dot(normal,tV),0.,1.)))*(1.-inkA)*(1.-clamp(vSt.x,0.,1.)); if(vPk.y>.5){ vec3 lc=diffuseColor.rgb*.30; lc*=min(1.,.085/max(max(lc.r,lc.g),max(lc.b,1e-4))); outgoingLight=mix(mix(min(mix(uLineC,lc,.60),outgoingLight*.42+.002),uSide*uSideK.z,uSideK.x),uFlashC,clamp(vSt.x*.6,0.,1.))*(1.-inkA)+uInkC*inkA; }'}});
     { const f0=m.onBeforeCompile; m.onBeforeCompile=(s,r)=>{ f0(s,r); s.vertexShader=s.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>\n if(aPk.z>.5){ vec2 hd=transformedNormal.xy*vec2(projectionMatrix[0][0],projectionMatrix[1][1]); hd/=max(length(hd),1e-5); float hk=clamp(11.5/max(-mvPosition.z,.1),.36,1.05); gl_Position.xy+=hd*uW*hk*uLineK*2./uRes*gl_Position.w; gl_Position.z+=.0006*gl_Position.w; }`) } }
     return m };
   // ── 병종 자료: 한 집안(북한군, 중공군 겨울 …)의 조각을 한 파일에 담고, 병종은 조각의 목록이다
@@ -47,7 +49,7 @@ export async function loadCrowd({THREE=THREE_,toon=toon_,quality='high'}={}){
   const geoAttr=q=>{ const r=raw(q); r.rg=new Uint8Array(q.nv); return build({q:{pieces:[[0,q.nv,0,q.nt]]},r},[[0,0]]) };
   const visTris=(k,l,v)=>{ let n=0; for(const [p,o] of l) if(!o||v.includes(k.opts[o-1])) n+=k.pieces[p][3]; return n };
   const typeOf=name=>{ let T=types.get(name); if(T) return T; const e=M.types[name]; T={name,ready:false,e,near:null,far:null,wait:[],height:e.h||1.7,variants:e.variants,opts:e.opts,faces:e.faces||null,size:e.size||null,clips:M.sets[e.set]||M.sets.foe,vary:M.vary[M.sets[e.set]?e.set:'foe']||{},atlas:atlas(e.atlas)};
-    T.matN=matOf(T.atlas.t,e.fw,false); T.matF=matOf(T.atlas.t,e.fw,true);
+    { const foe=FOE.test(name); T.matN=matOf(T.atlas.t,e.fw,false,foe); T.matF=matOf(T.atlas.t,e.fw,true,foe) }
     T.get=()=>T.p||(()=>{ const p=T.p=Promise.all([packOf(e.pack),atlasOf(e.atlas)]).then(([K])=>{ const g=K.q.types[e.geo]; T.near=build(K,g.near); T.far=build(K,g.far); T.ready=true; for(const f of T.wait.splice(0)) f() }); p.catch(er=>{ T.p=null; console.warn(er.message); if(T.wait.length) setTimeout(()=>T.wait.length&&T.get(),5000) }); return p })(); T.get(); types.set(name,T); return T };
   // ── 장면마다: 병종 묶음과 함께 쓰는 그림자
   const dyn=n=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(CAP*n),n); a.setUsage(THREE.DynamicDrawUsage); return a };

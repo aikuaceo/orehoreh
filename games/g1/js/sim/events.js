@@ -8,6 +8,7 @@ import {shell, explode} from './combat.js';
 import {query} from './physics.js';
 import {moveOrder} from './group.js';
 import {whenOk} from './script.js';
+import {cluster} from './skills.js';
 
 const Q = new Array(200);
 export function initEvents(w) {
@@ -17,11 +18,12 @@ export function initEvents(w) {
 }
 export function stepEvents(w) {
   for (const e of w.evList) {
-    if (e.done || (e.at !== undefined && w.t < e.at) || !whenOk(w, e.when)) continue; if (e.delay && !e.dl) { e.dl = w.t + e.delay; e.at = e.dl; continue; }
+    if (e.done || (e.at !== undefined && w.t < e.at) || !whenOk(w, e.when)) continue; if (e.until && whenOk(w, e.until)) { e.done = true; continue; }   // until: 이 조건이 맞으면 더는 일어나지 않는다 if (e.delay && !e.dl) { e.dl = w.t + e.delay; e.at = e.dl; continue; }
     if (e.every && ++e.k < (e.times || 99)) e.at = w.t + e.every; else e.done = true; runEvent(w, e);
   }
 }
-const spot = (w, e) => { const z = typeof e.to === 'string' ? w.zones[e.to] : null; return z ? {x: z.x, y: z.y, r: z.r} : e.to ? {x: e.to[0] * T, y: e.to[1] * T, r: (e.to[2] || 4) * T} : {x: w.cam.x, y: w.cam.y, r: 160}; };
+// to: 'ours' = 그 순간 우리가 가장 몰려 있는 곳
+const spot = (w, e) => { if (e.to === 'ours') { const c = cluster(w, 0, 84, 3); if (c) return {x: c.x, y: c.y, r: (e.r || 2.8) * T}; } const z = typeof e.to === 'string' ? w.zones[e.to] : null; return z ? {x: z.x, y: z.y, r: z.r} : e.to ? {x: e.to[0] * T, y: e.to[1] * T, r: (e.to[2] || 4) * T} : {x: w.cam.x, y: w.cam.y, r: 160}; };
 export function runEvent(w, e) {
   if (e.banner) w.out('banner', {title: e.banner, sub: e.sub || '', kind: e.kind || 'info'}); if (e.say) w.out('radio', {who: e.who || '중대 본부', text: e.say}); const f = DO[e.do]; if (f) f(w, e, spot(w, e)); else if (e.do) console.warn('모르는 사건', e.do);
 }
@@ -30,7 +32,7 @@ const DO = {
   // 손 사이렌: 둘레의 적이 멈칫하고 사기가 꺾인다
   siren(w, e, p) { w.emit('siren', p.x, p.y, 20, p.r, 0, 0, null); w.emit('ring', p.x, p.y, 0, p.r, 1.6, .7, null, 'rally'); const n = query(w, p.x, p.y, p.r, 1, Q); for (let i = 0; i < n; i++) { const u = Q[i]; if (!u.live || u.veh) continue; u.supp = 1; u.assault = false; u.bugleT = 0; if (u.st === S.FREE) w.setSt(u, S.STUN, w.rng.range(.7, 1.6)); } for (const g of w.groups) if (g.side === 1 && Math.hypot(g.cx - p.x, g.cy - p.y) < p.r) { g.morale -= 26; g.bugle = 0; } },
   // 포격: 그 둘레에 n 발. side:'ours' 면 우리 포격. warn 초 전에 표시가 뜬다
-  shell(w, e, p) { const n = e.n || 8, gap = e.gap || .5, warn = e.warn ?? 1.6, side = e.side === 'ours' ? 0 : 1; w.emit('mark', p.x, p.y, 0, p.r, warn + n * gap * .7, 0, null, side ? 'barrage' : 'naval'); for (let k = 0; k < n; k++) w.later(warn * .4 + k * gap, () => { const a = w.rng.next() * 6.283, q = Math.sqrt(w.rng.next()) * p.r, u = {x: p.x, y: p.y, side, dmgMul: 1, cls: 'mortar', dealt: 0, kills: 0, live: false, name: '포격'}, big = !!e.big; shell(w, u, {name: '포탄', kind: 'mortar', dmg: (e.dmg || (big ? 96 : 52)) * (side ? w.diff.edmg : 1), r: big ? 84 : 56, imp: big ? 580 : 400, scatter: 4, flight: 1.15, boom: big ? 'l' : 'm'}, p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, 1, {x: p.x + (side ? -220 : 220), y: p.y + (side ? -640 : 640), H: 200, far: true, big: big ? 1 : 0}); }); },
+  shell(w, e, p) { const n = e.n || 8, gap = e.gap || .5, warn = e.warn ?? 1.6, side = e.side === 'ours' ? 0 : 1, big = !!e.big; w.emit('mark', p.x, p.y, 0, p.r, warn + n * gap * .7, 0, null, side ? 'barrage' : 'naval'); if (side) { const F = {x: p.x, y: p.y, r: p.r + (big ? 60 : 36), t: w.t, T: w.t + warn * .4 + 1.15 + n * gap}; w.falls = w.falls.filter(q => q.T > w.t); w.falls.push(F); w.out('cue', {id: 'shell', x: p.x, y: p.y, r: F.r, sec: F.T - w.t}); } for (let k = 0; k < n; k++) w.later(warn * .4 + k * gap, () => { const a = w.rng.next() * 6.283, q = Math.sqrt(w.rng.next()) * p.r, u = {x: p.x, y: p.y, side, dmgMul: 1, cls: 'mortar', dealt: 0, kills: 0, live: false, name: '포격'}; shell(w, u, {name: '포탄', kind: 'mortar', dmg: (e.dmg || (big ? 96 : 52)) * (side ? w.diff.edmg : 1), r: big ? 84 : 56, imp: big ? 580 : 400, scatter: 4, flight: 1.15, boom: big ? 'l' : 'm'}, p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, 1, {x: p.x + (side ? -220 : 220), y: p.y + (side ? -640 : 640), H: 200, far: true, big: big ? 1 : 0}); }); },
   // 폭발 하나(다리 폭파, 탄약 더미)
   boom(w, e, p) { const n = e.n || 1; for (let k = 0; k < n; k++) w.later(k * (e.gap || .18), () => explode(w, p.x + (k ? w.rng.range(-1, 1) * p.r * .5 : 0), p.y + (k ? w.rng.range(-1, 1) * p.r * .4 : 0), 0, {r: e.big === false ? 60 : 96, dmg: e.dmg ?? 90, imp: 560, side: e.side === 'foe' ? 1 : e.side === 'ours' ? 0 : -1, by: null, size: e.big === false ? 'm' : 'l'})); w.shake(9, p.x, p.y); },
   // 하늘: kind 'strike' 기총과 로켓 · 'drop' 낙하산 보급 · 'recon' 지나가기만

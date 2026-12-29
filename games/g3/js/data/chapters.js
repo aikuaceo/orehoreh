@@ -7,7 +7,9 @@ const ACTS=[11,16,28,45]; export const orderOf=b=>ORDER.indexOf(b)+1;
 /** 권하는 레벨(g3ui 의 recLv 와 같은 셈) */
 export const levelOf=n=>Math.max(1,Math.round(1+(n-1)*1.6));
 const all=new Map(), packs=[REF,A,B,C,D].map(m=>Object.values(m).filter(Array.isArray).flat().filter(c=>c&&c.battle));
-for(const pack of packs) for(const c of pack){ const n=orderOf(c.battle)||99, act=1+ACTS.findIndex(k=>n<=k)||4, no=n-(act>1?ACTS[act-2]:0); all.set(c.battle,{length:'normal',waves:[],hpK:n<6?.76+n*.04:1,dmgK:n<8?.5+n*.07:1,tokens:Math.min(10,5+Math.floor(n/5)),level:levelOf(n),...c,id:'g3-'+String(n).padStart(2,'0'),order:n,act,no}) }
+/** 첫 막은 손이 서툰 사람도 갈 수 있게 조금 덜 아프다(장마다 곱하는 몫) */
+const SOFT=[.9,.8,.84,.75,.84,.84,.73,.88,.9,.93,.96];
+for(const pack of packs) for(const c of pack){ const n=orderOf(c.battle)||99, act=1+ACTS.findIndex(k=>n<=k)||4, no=n-(act>1?ACTS[act-2]:0); all.set(c.battle,{length:'normal',waves:[],hpK:n<6?.76+n*.04:1,dmgK:n<8?.5+n*.07:1,tokens:Math.min(10,5+Math.floor(n/5)),level:levelOf(n),...c,id:'g3-'+String(n).padStart(2,'0'),order:n,act,no}); if(SOFT[n-1]) all.get(c.battle).dmgK*=SOFT[n-1] }
 export const CHAPTERS=[...all.values()].sort((a,b)=>a.order-b.order);
 /** 전투 id, 장 id('g3-07'), 차례 숫자(1~45) 가운데 아무것으로나 찾는다. 없으면 undefined */
 export const chapterOf=k=>CHAPTERS.find(c=>c.battle===k||c.id===k||String(c.order)===String(k));

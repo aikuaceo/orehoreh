@@ -6,7 +6,7 @@ import {G, makeCanvas} from './boot.mjs'; import path from 'node:path'; import {
 const A = process.argv.slice(2), o = {hand: 'idle', max: '60', q: 'high', fps: '20'}; for (let i = 1; i < A.length; i++) if (A[i].startsWith('--')) { const k = A[i].slice(2); o[k] = A[i + 1] === undefined || A[i + 1].startsWith('--') ? '1' : A[++i] }
 const imp = p => import(pathToFileURL(path.join(G, p)).href), say = console.log, errs = []; console.info = () => {}; for (const k of ['warn', 'error']) console[k] = (...a) => errs.push(a.map(String).join(' ').slice(0, 200));
 const {Kit} = await imp('g2/js/world/kit/kit.js'), {createMission} = await imp('g2/js/mission.js'), {MISSIONS} = await imp('g2/js/data/missions.js');
-let cards = []; const grow0 = Kit.prototype.grow; Kit.prototype.grow = function (F, opt) { for (const L of F.L) if (L[5] > .55) cards.push(L); return grow0.call(this, F, opt) };
+let cards = []; const grow0 = Kit.prototype.grow; Kit.prototype.grow = function (F, opt) { const r = grow0.call(this, F, opt); for (const L of F.L) if (L[5] > .55) cards.push(L); return r };   // 눈길을 비운 뒤(clearView)에 남은 것만 센다
 for (const id of A[0].split(',')) {
   const def = MISSIONS.find(m => m.id === id || m.battle === id); if (!def) { say('임무 없음', id); continue } cards = [];
   const D = {...def, env: {...def.env, variant: {seed: def.seed || 7, ...def.env.variant}}, supports: []}, m = await createMission({canvas: makeCanvas(), mission: D, viewport: {w: 195, h: 422, dpr: 1}, input: false, parts: {env: true, vehicles: true, fx: false, view: false, chars: false}, loadout: {rifle: 'm1903a4', parts: {}, support: []}, settings: {quality: o.q, seed: 1, renderScale: 1, bulletcam: 'off'}});

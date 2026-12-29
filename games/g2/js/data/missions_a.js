@@ -72,7 +72,7 @@ function holdSeats(M) {
 // 배(또는 화차)를 띄우고 사람을 태운다
 async function board(M, b, men) {
   const v = b.id && M.vehicles.get(b.id) || await M.addVehicle({crew: 0, untouchable: true, ...b});
-  if (!men) return v;
+  if (!v || !men) return v || [];
   const {seats, from = 0, ...g} = men, S = seats || (v.m.seats?.length > 4 ? v.m.seats.map(s => s.pos) : DECK);
   const L = M.spawnGroup({spread: 0, ai: 'guard', ...g, at: [v.pos.x, v.pos.z]});
   L.forEach((a, i) => { def(a, {on: v.id, seat: S[(i + from) % S.length]}); if (a.side !== 'civ') a.script = rider; sitOn(a); a.yaw = a.wantYaw = v.yaw });
@@ -93,6 +93,7 @@ function ashore(a, set) { def(a, {on: null, ...set}); a.script = null; a.special
 const OAR = '노 젓는 병사';
 async function launch(M, id, path, speed, n = 5, from = 0) {
   const L = await board(M, {id, type: 'fishing_boat', path, from, speed, oar: true, count: false}, {id: id + '_men', type: ['nk_rifle', 'nk_rifle', 'nk_smg'], n, alarmed: true, skill: .55});
+  if (!L.length) return;
   L[0].special = true; def(L[0], {label: OAR}); M.flags['oar_' + id] = L[0].id;
 }
 function oars(M) {
@@ -268,6 +269,7 @@ const HANGANG = {
   id: 'g2-03', battle: 'hangang', name: '마지막 나룻배', kind: 'escort', seed: 3,
   env: {id: 'han_river', variant: {seed: 5, season: 'summer', time: 'dawn', weather: 'mist'}},
   weapon: 'm1903a4', weaponFree: true, time: 150, wind: {speed: 1.2, dir: 0, gust: .3}, ambient: 'river',
+  cars: ['fishing_boat'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   allyKills: false, foeAcc: .35, enemyAcc: .7, smoke: false,
   brief: {place: '한강 남쪽, 노량진 강둑', date: '1950년 6월 30일 새벽', goal: '모래톱에 남은 사람들이 모두 강을 건너게 한다'},
   intro: [
@@ -363,6 +365,8 @@ const JUKMI = {
   id: 'g2-04', battle: 'jukmiryeong', name: '비 내리는 고개', kind: 'antitank', seed: 4,
   env: {id: 'road_pass', variant: {seed: 1, site: 'jukmi', season: 'summer', time: 'day', weather: 'rain'}},
   weapon: 'rr75', weaponFree: false, time: 150, wind: {speed: 3.2, dir: 0, gust: .4}, ambient: 'rain',
+  ranges: [{at: [8.5, -181], t: '굽이의 전차', sp: true}, {at: [36, -217], t: '전차 줄'}, {at: [62, -132], t: ''}, {at: [-58, -140], t: ''}],   // 준비 화면의 거리표에 적을 자리(코드로 나오는 적은 measure.js 가 못 찾는다). 임무에서 실제로 맞힌 자리
+  cast: ['nk_rifle', 'nk_smg', 'nk_mg'], cars: ['zis_truck'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   allyKills: false, foeAcc: .3, enemyAcc: .75, enemyFocus: .35, smoke: false,
   brief: {place: '경기 오산 북쪽, 죽미령', date: '1950년 7월 5일 아침', goal: '굽이에서 전차를 멈추고, 물러나는 보병의 등을 지킨다'},
   intro: [
@@ -446,6 +450,8 @@ const DAEJEON = {
   id: 'g2-05', battle: 'daejeon', name: '총탄 속의 미카 129호', kind: 'escort', seed: 5,
   env: {id: 'daejeon_rail', variant: {seed: 7, season: 'summer', time: 'dusk', weather: 'smoke', view: 'train', loco: false}},
   weapon: 'm1c', weaponFree: true, time: 170, wind: {speed: 2.2, dir: PI, gust: .3},
+  ranges: [{at: [-10.7, -73], t: '구내 기관총', sp: true}, {at: [-6, -139.6], t: '구름다리'}, {at: [7, -206.5], t: '기름차', sp: true}],   // 준비 화면의 거리표에 적을 자리(코드로 나오는 적은 measure.js 가 못 찾는다). 임무에서 실제로 맞힌 자리
+  cast: ['nk_rifle', 'nk_smg', 'nk_mg'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   enemyAcc: .55, foeAcc: .5, enemyFocus: .3, smoke: false, grenades: false, morale: false, stars: {acc: .5, time: 118},
   brief: {place: '대전역 구내에서 옥천 쪽 굴까지', date: '1950년 7월 19일 해 질 무렵', goal: '총탄 속을 달리는 기관차를 굴까지 지킨다'},
   intro: [
@@ -703,7 +709,7 @@ const POHANG = {
   groups: [{id: 'w1', type: ['nk_scout', 'nk_rifle', 'nk_rifle'], n: 6, path: 'road_gate', from: .36, cols: 2, colGap: 2.2, gap: 4.5, ai: 'assault', v: 3, skill: .6}],
   objectives: [
     {id: 'home', text: '학교에 온 학생 {n}/{of}', type: 'reach', group: STU, of: 7, main: true},
-    {id: 'yard', text: '책상 줄 지키기', type: 'breach', max: 3, main: true, failText: '책상 줄이 뚫렸습니다'},
+    {id: 'yard', text: '책상 줄 지키기', type: 'breach', max: 4, main: true, failText: '책상 줄이 뚫렸습니다'},
     {id: 'gun', text: '교문 기관총 {n}/{of}', type: 'special', ids: ['gm.0', 'gm2.0'], of: 2, main: false},
   ],
   script: [
@@ -716,7 +722,7 @@ const POHANG = {
     {when: {t: 36}, do: 'barrage', at: [4, -50], n: 3, spread: 6, size: .8, by: 'enemy'},
     inYard('w5', 'road_gate', 5, .52, 54),
     {when: {t: 62}, do: 'spawn', group: {id: 'gm2', type: ['nk_mg', 'nk_rifle'], n: 2, anchor: 'gate_mg2', spread: 1.2, ai: 'gunner', alarmed: true, special: true, label: '교문 기관총'}},
-    inYard('w6', 'wall_right', 5, .28, 70), inYard('w7', 'wall_left', 4, .3, 80), inYard('w8', 'road_gate', 5, .5, 92),
+    inYard('w6', 'wall_right', 5, .28, 70), inYard('w7', 'wall_left', 4, .3, 84), inYard('w8', 'road_gate', 5, .5, 92),
   ],
   ending: {
     win: '학도병들은 열한 시간 동안 버텼고, 많은 이가 돌아오지 못했습니다. 그 사이 사람들과 문서, 짐이 남쪽으로 빠져나갔습니다. 포항은 이레 뒤 되찾았습니다. 운동장에는 빈 책상이 남았습니다.',
@@ -781,6 +787,7 @@ const ANGANG = {
   id: 'g2-09', battle: 'angang', name: '바위 뒤의 눈', kind: 'sniper', seed: 9,
   env: {id: 'mountain_ridge', variant: {seed: 1, site: 'gorge', season: 'summer', time: 'day', weather: 'clear'}},
   weapon: 'unertl', weaponFree: false, time: 165, wind: {speed: 6.2, dir: .2, gust: .35}, temp: 28, ammo: {reserve: 30},
+  cast: ['nk_mg'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   allyKills: false, foeAcc: .12, enemyAcc: .55, enemyFocus: .7, smoke: false, grenades: false, morale: false, stars: {acc: .5, time: 125},
   brief: {place: '경북 안강 남쪽, 곤계봉', date: '1950년 9월 초순', goal: '포를 부르는 관측병 셋을 막아 비탈을 오르는 사람들을 지킨다'},
   intro: [
@@ -925,6 +932,7 @@ const INCHEON = {
   id: 'g2-12', battle: 'incheon', name: '물이 들어온 동안', kind: 'mounted', seed: 12,
   env: {id: 'incheon_wall', variant: {seed: 4, season: 'autumn', time: 'dusk', weather: 'rain'}},
   weapon: 'm1919', weaponFree: false, time: 128, wind: {speed: 3.2, dir: PI, gust: .3}, temp: 21, ambient: 'sea',
+  cast: ['nk_mg'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   allyKills: false, foeAcc: .34, enemyAcc: .55, enemyFocus: .45, smoke: false, grenades: false, stars: {time: 104},
   brief: {place: '인천 해벽', date: '1950년 9월 15일 저녁', goal: '물이 들어와 있는 동안 해병들이 해벽을 오르게 한다'},
   paths: {
@@ -996,6 +1004,7 @@ const HYEONGSAN = {
   id: 'g2-13', battle: 'hyeongsan', name: '머리 위로 쏘다', kind: 'escort', seed: 13,
   env: {id: 'han_river', variant: {seed: 5, season: 'autumn', time: 'day', weather: 'rain'}},
   weapon: 'm1c', weaponFree: true, zero: 250, time: 150, wind: {speed: 2.4, dir: 0, gust: .25}, temp: 20, ambient: 'rain',
+  cast: ['nk_mg', 'rok_mg'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   allyKills: false, foeAcc: .14, enemyAcc: .6, enemyFocus: .55, smoke: false, grenades: false, stars: {acc: .5, time: 112},
   brief: {place: '포항 남쪽 형산강, 끊어진 다리 옆', date: '1950년 9월 중순', goal: '강을 헤엄쳐 건너는 분대의 머리 위로 엄호한다'},
   paths: {

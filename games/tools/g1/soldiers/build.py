@@ -17,7 +17,7 @@ def save_png(a,path):
 PACE=dict(rifle=(46,80),bar=(44,74),mg=(34,56),mortar=(34,58),at=(42,68),engineer=(44,74),medic=(50,86),scout=(52,94),sniper=(42,70),officer=(48,84),porter=(42,64),porterw=(42,64),nurse=(48,84),smg=(52,92),crew=(44,74),grenadier=(50,90),bugler=(48,84),man=(34,64),seaman=(34,64),trainman=(34,64),granny=(26,46),woman=(34,60),elder=(26,46),child=(32,58))
 STEP=(3.88,5.9)      # 디딘 발이 한 장면에 뒤로 가는 거리(px): 걷기, 달리기
 def pace(id,J):
-    v=PACE.get(id.split('_')[-1],(46,80))
+    v=PACE.get([k for k in id.split('_') if k not in ('b','c','d','w')][-1],(46,80))
     for a,q,d in (('walk',v[0],STEP[0]),('run',v[1],STEP[1])):
         if a in J['anims']: J['anims'][a]['fps']=round(q/d)
     return J

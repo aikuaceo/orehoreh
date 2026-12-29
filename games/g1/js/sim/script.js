@@ -1,13 +1,14 @@
 // 스테이지 진행: 물결, 보스, 우군, 호송, 목표, 승패, 별. 자료 모양은 spec/g1_stage_guide.md 에 적혀 있다.
 import {S} from './unit.js';
 import {DT} from './physics.js';
-import {T} from './map.js';
+import {T, walkable} from './map.js';
+import {cellOf} from './nav.js';
 import {TYPES, nationArt, NATION_NAME} from '../data/units.js';
 import {moveOrder} from './group.js';
 import {clamp} from './geo.js';
 import {sail} from './movers.js';
 
-const count = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+const count = o => Object.values(o || {}).reduce((a, b) => a + b, 0), MOST = 120;   // 한꺼번에 살아 있는 적의 한도: 넘칠 것 같으면 앞의 적이 줄 때까지 다음 물결이 15초까지(150명을 넘길 때는 45초, 180명을 넘길 때는 2분까지) 기다린다
 export function initScript(w) {
   const st = w.stage; w.zones = {}; for (const [k, v] of Object.entries(st.zones || {})) w.zones[k] = {name: k, x: v[0] * T, y: v[1] * T, r: (v[2] || 3) * T, ours: 0, foes: 0, near: 0, lost: 0, held: 0};
   w.waveList = (st.waves || []).map((q, i) => ({...q, i, done: false, n: count(q.units)})); w.waveNo = 0; w.boss = null; w.bossDone = false; w.allyList = (st.allies || []).map(a => ({...a, done: false})); w.convoy = null; w.saved = {n: 0, of: 0, label: ''};
@@ -31,12 +32,12 @@ export function stepScript(w) {
   const st = w.stage;
   // 물결
   // 물결 당기기: 싸움터가 비어 가면 다음 물결이 조금 일찍 온다(stage.pull:false 나 물결의 pull:false 로 끈다). 앞 물결이 다 쓰러지고 우리만 남는 때를 없앤다.
-  let busy = 0; if (w.tick % 10 === 0) { for (const g of w.groups) if (g.side === 1 && g.n && !g.sleep && g.order !== 'hold') busy += g.n; w.busy = busy; } busy = w.busy || 0; const pull = st.pull === false ? 0 : (st.pullMax ?? 12);
-  for (const q of w.waveList) { if (q.done || (q.at !== undefined && w.t < q.at && !(pull && busy < 13 && q.pull !== false && !q.hold && !q.pre && w.t > 10 && w.t > q.at - pull && w.t > (w.waveT || 0) + 7)) || !whenOk(w, q.when) || !waited(w, q, pull && busy < 13 && q.pull !== false && !q.hold && w.t > (w.waveT || 0) + 7 ? pull : 0)) continue; if (w.liveN[1] > w.maxFoe && !q.hold) continue; q.done = true; spawnWave(w, q); }
+  if (w.tick % 10 === 0) { let a = 0, b = 0; for (const g of w.groups) if (g.side === 1 && g.n && !g.sleep && g.order !== 'hold') { a += g.n; b += g.n * (g.thd < 430 || g.age < 9 ? 1 : .2); } w.load = a; w.busy = b; } let busy = w.busy || 0;   /* busy: 싸움터 가까이 있거나 막 나온 적. load: 살아서 오고 있는 적 모두 */ const pull = st.pull === false ? 0 : (st.pullMax ?? 12), few = st.pullN ?? 18, full = (st.busyMax ?? 64) * (w.room ?? 1);   /* few 아래로 줄면 다음 물결이 일찍 오고, full 을 넘으면 앞 물결이 줄 때까지 기다린다 */
+  for (const q of w.waveList) { if (q.done || (q.at !== undefined && w.t < q.at && !(pull && busy < few && q.pull !== false && !q.hold && !q.pre && w.t > 10 && w.t > q.at - pull && w.t > (w.waveT || 0) + 7)) || !whenOk(w, q.when) || !waited(w, q, pull && busy < few && q.pull !== false && !q.hold && w.t > (w.waveT || 0) + 7 ? pull : 0)) continue; if (!q.hold && (w.liveN[1] > w.maxFoe || (!q.pre && !q.boat && w.liveN[1] > 45 && w.liveN[1] + q.n * w.diff.n > MOST && w.t - (q.wq ??= w.t) < (w.liveN[1] + q.n * w.diff.n > MOST + 60 ? 120 : w.liveN[1] + q.n * w.diff.n > MOST + 30 ? 45 : 15)) || ((w.load || 0) > full && !q.pre && (!q.when || (w.room < .95 && w.t - (q.wt ??= w.t) < 11))))) continue; q.done = true; spawnWave(w, q); if (!q.hold) { busy += q.n; w.busy = busy; w.load = (w.load || 0) + q.n; } }
   // 끝없는 방어: 어디에 걸려 오지 못하는 적 때문에 물결이 멎지 않게 한다. 16초 동안 싸움이 없으면 멀리 있는 적은 물러나고 다음 물결이 온다
   let dull = false; if (st.endless) { if (w.stat.kills !== w.eK) { w.eK = w.stat.kills; w.eT = w.t; } dull = w.t - (w.eT || 0) > 16 && w.t > (w.waveT || 0) + 18; if (dull) { w.eT = w.t; const G = w.groups.filter(g => g.side === 0 && g.n); for (const u of w.live[1].slice(0, w.liveN[1])) if (!G.some(g => Math.hypot(u.x - g.cx, u.y - g.cy) < 430)) w.remove(u); } }
   if (st.endless && st.nextWave && (w.liveN[1] < 7 + w.waveNo || dull) && w.t > (w.nextT || 0)) { w.nextT = w.t + 4; let k = 0; for (const q of [st.nextWave(w.waveNo + 1)].flat()) if (q) for (const m of [q, ...(q.more || [])]) { const i = w.waveList.length, n = count(m.units); w.waveList.push({...m, i, done: true, n, fill: k++ > 0}); w.total += n; spawnWave(w, w.waveList[i]); } }   // 한 물결이 두 무리로 와도 물결 수는 하나만 센다
-  if (w.phase === 'fight') refill(w, st, busy);
+  if (w.phase === 'fight') { refill(w, st, busy); if (w.tick % 15 === 0) roam(w, st); }
   if (st.boss && !w.boss && (st.boss.at === undefined || w.t >= st.boss.at) && whenOk(w, st.boss.when) && waited(w, w.bossQ ||= {delay: st.boss.delay})) spawnBoss(w, st.boss); if (w.passers && w.tick % 5 === 0) for (let i = w.passers.length - 1; i >= 0; i--) { const u = w.passers[i]; if (!u.live) w.passers.splice(i, 1); else if (u.atGoal || (u.pathI >= u.path.length - 1 && (u.x < -30 || u.y < -30 || u.x > w.M.w + 30 || u.y > w.M.h + 30))) { w.passers.splice(i, 1); w.passed++; w.bossGone ||= !!(w.boss && w.boss.units.includes(u)); w.remove(u); } }
   for (const a of w.allyList) if (!a.done && (a.at === undefined || w.t >= a.at) && whenOk(w, a.when) && waited(w, a)) { a.done = true; spawnAlly(w, a); }
   for (const c of w.convoyList) if (!c.done && (c.at === undefined || w.t >= c.at) && whenOk(w, c.when) && waited(w, c)) { c.done = true; startConvoy(w, c); }
@@ -54,6 +55,21 @@ function refill(w, st, busy) {
   let next = 1e9; for (const q of w.waveList) if (!q.done && !q.hold && q.at !== undefined && !q.when) next = Math.min(next, q.at); if (next < w.t + 15) return; const L = w.waveList.filter(q => q.done && !q.hold && !q.boat && !q.fill && (q.order === 'charge' || q.order === 'advance' || q.order === 'flank' || !q.order)); if (!L.length) return;
   const a = L[(w.refN = (w.refN || 0) + 1) % L.length], units = {}; let n = 0; for (const [k, v] of Object.entries(a.units)) if (!TYPES[k]?.veh && !/mortar|officer|bugler/.test(k)) { units[k] = Math.max(1, Math.round(v * (st.refillK ?? .62))); n += units[k]; } if (!n) return; const i = w.waveList.length, q = {...a, i, units, n, done: true, fill: true, pre: false, at: undefined, say: null, banner: null, bugle: false, order: a.order === 'flank' ? 'flank' : 'charge'}; w.waveList.push(q); w.total += n; w.refT = w.t + 9; spawnWave(w, q);
 }
+// 빈 길 채우기: 나아가는 전투에서 적 없이 걷는 때가 5초쯤 이어지면, 화면 밖 앞길에서 작은 무리가 덤벼든다(stage.roam:false 로 끈다, roamMax 번까지). 걷기만 하는 때를 없앤다.
+const ROAM = /^(capture|breakout|cross|street|escort|rescue|boss)$/;
+function roam(w, st) {
+  if (st.roam === false || st.endless || !ROAM.test(st.mode) || w.t < 22 || (w.roamN || 0) >= (st.roamMax ?? 5) || st.time - w.t < 20) return;
+  let x = 0, y = 0, n = 0; for (const q of w.squads) if (q.g.n) { x += q.g.cx * q.g.n; y += q.g.cy * q.g.n; n += q.g.n; } if (n < 14) return; x /= n; y /= n;
+  let near = 0; for (let i = 0; i < w.liveN[1]; i++) { const u = w.live[1][i]; if (Math.abs(u.x - x) < 500 && Math.abs(u.y - y) < 320) near += u.veh ? 6 : 1; }
+  w.calm = near < 8 && (w.load || 0) < 12 ? (w.calm || 0) + .5 : 0; if (w.calm < 4.5 || w.t < (w.waveT || 0) + 8) return;
+  const P = w.waveList.filter(q => q.done && !q.hold && !q.boat && q.n > 9).at(-1) || w.waveList.find(q => !q.hold && !q.boat && q.n > 9); if (!P) return; const units = {}, want = st.roamSize ?? 17; let m = 0; for (const [k, v] of Object.entries(P.units)) if (!TYPES[k]?.veh && !/mortar|officer|bugler|mg/.test(k)) m += v; if (!m) return; for (const [k, v] of Object.entries(P.units)) if (!TYPES[k]?.veh && !/mortar|officer|bugler|mg/.test(k)) units[k] = Math.max(1, Math.round(v / m * want));
+  const o = w.obj.find(o => !o.done && !o.fail && !o.optional && o.zone && !(o.after && !o.on && !whenOk(w, o.after))), Z = o && w.zones[o.zone], F = w.sideField[0], far = Z && Math.hypot(Z.x - x, Z.y - y) > 200, q0 = w.waveList[w.rng.int(w.waveList.length)], a0 = far ? Math.atan2(Z.y - y, Z.x - x) : Math.atan2(q0.from[1] * T - y, q0.from[0] * T - x), sg = w.rng.sign();
+  for (const d of [.25, -.5, .9, -1.2, 1.7, -2.2, 3]) {
+    const a = a0 + d * sg, c = Math.cos(a), s = Math.sin(a), R = Math.min(600 / (Math.abs(c) + .001), 345 / (Math.abs(s) + .001)), px = clamp(x + c * R, 20, w.M.w - 20), py = clamp(y + s * R, 20, w.M.h - 20);
+    if (Math.abs(px - x) < 560 && Math.abs(py - y) < 315 || !walkable(w.M, px, py)) continue; const D = F.d[cellOf(w.M, px, py)], L = Math.hypot(px - x, py - y); if (D >= 65000 || D > L / 16 * 26) continue; if (w.groups.some(g => g.side === 0 && g.n && Math.hypot(g.cx - px, g.cy - py) < 330)) continue;
+    const i = w.waveList.length, k = count(units), q = {i, units, n: k, done: true, fill: true, from: [px / T, py / T], to: [x / T, y / T, 5], order: 'charge', mods: P.mods, say: w.roamN ? null : '앞길에 숨어 있던 적입니다!'}; w.waveList.push(q); w.total += k; w.roamN = (w.roamN || 0) + 1; w.calm = 0; spawnWave(w, q); return;
+  }
+}
 export function spawnWave(w, q) {
   if (!q.pre) w.waveT = w.t; if (!q.fill) w.waveNo++; const side = 1, fx = q.from[0] * T, fy = q.from[1] * T, Z = zoneOf(w, q.to), g = w.addGroup(side, q.name || '물결 ' + w.waveNo, 'wave'); g.wave = q.i; g.zone = Z; g.order = q.hold ? 'hold' : q.order || 'advance'; g.then = q.then; g.patience = q.patience ?? w.rng.range(5, 8); g.wait = q.wait; g.stand = q.stand; g.fanatic = !!q.fanatic; g.counter = q.counter; g.sleep = q.pre ? q.at || 0 : 0;
   g.form = q.form || (g.order === 'charge' ? 'loose' : g.order === 'flank' ? 'column' : 'line'); const tx = Z ? Z.x : w.M.w / 2, ty = Z ? Z.y : w.M.h / 2; g.dir = q.face !== undefined ? q.face * Math.PI / 180 : Math.atan2(ty - fy, tx - fx); if (q.via) g.via = [q.via[0] * T, q.via[1] * T]; else if (g.order === 'flank') { const dx = tx - fx, dy = ty - fy, l = Math.hypot(dx, dy) || 1, sd = q.sideways === 'left' ? -1 : q.sideways === 'right' ? 1 : w.rng.sign(); g.via = [clamp(fx + dx * .6 - dy / l * 330 * sd, 40, w.M.w - 40), clamp(fy + dy * .6 + dx / l * 330 * sd, 40, w.M.h - 40)]; }
@@ -66,7 +82,8 @@ export function spawnWave(w, q) {
 }
 function callWave(w, q, g, fx, fy) {
   if (q.bugle) { g.bugle = 9; for (const u of g.units) u.bugleT = 7; w.emit('bugle', fx, fy, 0, 0, 0, 0, g.units[0]); }
-  if (q.say) w.out('radio', {who: q.who || '관측병', text: q.say}); if (q.banner) w.out('banner', {title: q.banner, sub: q.sub || '', kind: 'danger'}); if (!q.fill) w.out('wave', {n: w.waveNo, of: w.waveList.reduce((a, b) => a + (b.fill ? 0 : 1), 0)});
+  const late = q.pre && (q.at || 0) > 4;   // 미리 세워 둔 물결의 말과 띠는 깨어날 무렵에 나온다
+  if (q.say) { if (late) w.radioList.push({at: q.at - 2, who: q.who || '관측병', text: q.say}); else w.out('radio', {who: q.who || '관측병', text: q.say}); } if (q.banner) { if (late) w.radioList.push({at: q.at - 2, banner: q.banner, text: q.sub || '', kind: 'danger'}); else w.out('banner', {title: q.banner, sub: q.sub || '', kind: 'danger'}); } if (!q.fill) w.out('wave', {n: w.waveNo, of: w.waveList.reduce((a, b) => a + (b.fill ? 0 : 1), 0)});
 }
 // 길을 따라 지나가 버리는 차량. 쏘면서 가되 멈추지 않고 길 끝에서 사라진다.
 function setPass(w, u, P, k, gap, fx, fy, dir) { const a = Math.atan2(P[Math.min(1, P.length - 1)][1] - P[0][1], P[Math.min(1, P.length - 1)][0] - P[0][0]) || dir; u.x = u.px = P[0][0] - Math.cos(a) * k * gap; u.y = u.py = P[0][1] - Math.sin(a) * k * gap; u.veh.ang = u.veh.pang = u.veh.tur = u.veh.ptur = u.ang = a; u.path = P; u.pathI = Math.min(1, P.length - 1); u.pass = true; u.exiting = true; u.homeX = undefined; (w.passers ||= []).push(u); }
@@ -93,7 +110,7 @@ function hello(w, a, g, fx, fy) {
 const convoyOf = w => w.convoy ||= {units: [], need: w.convoyNeed, pend: w.convoyPend || 0};
 function startConvoy(w, c) {
   const path = c.path.map(p => [p[0] * T, p[1] * T]), dir = Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]); const g = w.addGroup(0, c.label || '호송', 'convoy'); g.ally = true; g.order = 'none'; const C = convoyOf(w); C.need ??= w.saved.of; const gates = c.gate ? [].concat(c.gate).map(q => ({...q, ok: false})) : null; if (gates) (w.gates ||= []).push(...gates);
-  const send = list => { let back = 0, m = 0; for (const it of list) for (let k = 0; k < (it.n || 1); k++) { C.pend--; const v = !!it.veh, bx = path[0][0] - Math.cos(dir) * back, by = path[0][1] - Math.sin(dir) * back, off = v ? 0 : (m % 3 - 1) * 20; const u = v ? w.spawn('tank', 0, bx, by, {veh: it.veh, ang: dir, name: it.name, mods: it.hp ? {hp: it.hp} : undefined}) : w.spawnCiv(it.civ || 'civ_man', bx - Math.sin(dir) * off, by + Math.cos(dir) * off); if (!u) continue; walkPath(u, path, off, dir); u.gates = gates; if (v) { u.cargo = true; u.role = 'cargo'; if (it.push) u.pass = true; w.join(g, u); } else u.run = !!it.run; C.units.push(u); m++; back += v ? 118 : (m % 3 === 0 ? 26 : 0); } };
+  const send = list => { let back = 0, m = 0; for (const it of list) for (let k = 0; k < (it.n || 1); k++) { C.pend--; const v = !!it.veh, bx = path[0][0] - Math.cos(dir) * back, by = path[0][1] - Math.sin(dir) * back, off = v ? 0 : (m % 3 - 1) * 20; const u = v ? w.spawn('tank', 0, bx, by, {veh: it.veh, ang: dir, name: it.name, mods: it.hp ? {hp: it.hp} : undefined}) : w.spawnCiv(it.civ || 'civ_man', bx - Math.sin(dir) * off, by + Math.cos(dir) * off); if (!u) continue; walkPath(u, path, off, dir); u.gates = gates; if (v) { u.cargo = true; u.role = 'cargo'; if (it.push) u.pass = true; if (it.veh === 'ox_cart') u.civ = true;   /* 피란민 달구지는 아무도 겨누지 않는다 */ w.join(g, u); } else u.run = !!it.run; C.units.push(u); m++; back += v ? 118 : (m % 3 === 0 ? 26 : 0); } };
   send(c.units.filter(u => !u.at)); for (const u of c.units) if (u.at) w.later(u.at, () => send([u])); w.saved.of = Math.max(w.saved.of, C.units.length); if (c.say) w.out('radio', {who: c.who || '안내병', text: c.say});
 }
 // 길목(gate): {i:3, when:{obj:'fix'}} 이면 그 조건이 될 때까지 길의 i 번째 점으로 가지 않고 그 앞에서 기다린다
@@ -115,7 +132,7 @@ function objectives(w) {
   for (const o of w.obj) {
     if (o.done || o.fail) { if (o.fail && !o.optional) return finish(w, false, o); continue; } const Z = o.zone ? w.zones[o.zone] : null;
     switch (o.type) {
-      case 'hold': { if (o.after && !o.on) { if (!whenOk(w, o.after)) { o.progress = null; break; } o.on = true; o.end = w.t + (o.time || 30); } const T1 = o.after ? o.end : o.time || st.time; const over = Z.foes > Math.max(Z.ours, Z.near * .7) * 1.15 + 1; o.t = over ? o.t + DT : Math.max(0, o.t - DT * .7); o.danger = clamp(o.t / (o.grace || 15), 0, 1); Z.lost = o.danger; if (o.danger > .35 && !o.warned) { o.warned = true; w.out('banner', {title: '거점이 위험합니다', sub: o.text, kind: 'danger'}); } else if (o.danger < .05) o.warned = false; o.progress = o.after ? [Math.max(0, Math.min(o.time || 30, (o.time || 30) - (T1 - w.t))) | 0, o.time || 30] : [Math.min(w.t | 0, T1), T1]; if (o.danger >= 1) o.fail = true; else if (w.t >= T1) o.done = true; break; }
+      case 'hold': { if (o.after && !o.on) { if (!whenOk(w, o.after)) { o.progress = null; break; } o.on = true; o.end = w.t + (o.time || 30); } const T1 = o.after ? o.end : o.time || st.time; const over = Z.foes > Math.max(Z.ours, Z.near * .7) * 1.8 + 2;   /* 줄이 버티는 동안은 앞에 몰린 적이 두 배여도 거점은 우리 것이다 */ o.t = over ? o.t + DT : Math.max(0, o.t - DT * .7); o.danger = clamp(o.t / (o.grace || (o.after ? 24 : 15)), 0, 1); Z.lost = o.danger; if (o.danger > .35 && !o.warned) { o.warned = true; w.out('banner', {title: '거점이 위험합니다', sub: o.text, kind: 'danger'}); } else if (o.danger < .05) o.warned = false; o.progress = o.after ? [Math.max(0, Math.min(o.time || 30, (o.time || 30) - (T1 - w.t))) | 0, o.time || 30] : [Math.min(w.t | 0, T1), T1]; if (o.danger >= 1) o.fail = true; else if (w.t >= T1) o.done = true; break; }
       // 고지 주인: 시간이 끝날 때 우리가 쥐고 있어야 한다. 주인이 바뀔 때마다 알린다.
       case 'own': { const need = o.flip || 7, a = Z.ours, b = Z.foes, lead = a >= 4 && a > b * 1.5 + 1 ? 0 : b >= 4 && b > a * 1.5 + 1 ? 1 : -1, T1 = o.time || st.time; if (o.owner === undefined) { o.owner = o.first === 'foe' ? 1 : 0; o.flips = 0; } if (lead >= 0 && lead !== o.owner) o.t += DT * clamp(Math.abs(a - b) / 9, .7, 1.6); else o.t = Math.max(0, o.t - DT * (lead === o.owner ? 1.5 : .4)); const k = clamp(o.t / need, 0, 1); o.danger = o.owner === 0 ? k : 1 - k; Z.owner = o.owner; Z.held = o.owner === 1 ? k : 0; Z.lost = o.owner === 0 ? k : 0; o.progress = [Math.min(w.t | 0, T1), T1];
         if (k >= 1) { o.owner = 1 - o.owner; o.t = 0; o.flips++; w.emit('captured', Z.x, Z.y, 0, o.owner, 0, 0, null); w.out('banner', o.owner ? {title: o.lostText || '고지를 빼앗겼습니다', sub: o.lostSub || '다시 모아서 되찾으세요', kind: 'danger'} : {title: o.wonText || '고지를 되찾았습니다', sub: o.wonSub || '곧 되받아칩니다. 참호에 붙으세요', kind: 'good'}); w.out('flip', {id: o.id, owner: o.owner ? 'foe' : 'ours', n: o.flips}); }

@@ -7,8 +7,10 @@
 //   stow:{clips:/^(throw|talk)$/, bone:'spine_03', at:[x,y,z], dir:[..], up:[..]}  그 동작 동안 손의 무기를 몸에 멘다(쉬는 자세의 자리, 총구 방향, 윗면 방향),
 //   wear:{winter:1} 계절마다 저절로 입는 옷 번호(outfits 의 차례). 부른 쪽이 옷을 고르면 그것이 먼저다. 계절은 chars/season.js
 //   show:{덧뼈:/보이는 동작/} 또는 {덧뼈:{not:/숨는 동작/}} }
+/** 테두리 빛깔: 우리 편은 푸르게, 적은 붉게(군중은 chars_crowd.js 의 SIDE) */
+export const US_LINE='#2f7fd6', FOE_LINE='#a3221a';
 const SW=(n,tip)=>({pack:`hero/sword${n}.json`,tex:'hero/swords.webp',blade:{base:.12,tip}});
-const al=(n,h)=>({height:h,line:1.3,kin:'#4a84b8',outfits:[{body:`ally/${n}.json`,tex:`ally/${n}.webp`},{body:`ally/${n}_w.json`,tex:`ally/${n}_w.webp`}],wear:{winter:1},weapons:[]});      // 둘째 옷 = 겨울 외투(굽기 tools/g3/chars/winter.py)
+const al=(n,h)=>({height:h,line:1.3,lineColor:US_LINE,kin:'#4a84b8',outfits:[{body:`ally/${n}.json`,tex:`ally/${n}.webp`},{body:`ally/${n}_w.json`,tex:`ally/${n}_w.webp`}],wear:{winter:1},weapons:[]});      // 둘째 옷 = 겨울 외투(굽기 tools/g3/chars/winter.py)
 /** 겨울옷이 구워져 있는 참전국 전우(정의는 actors_allies.js) */
 export const WINTER_GUESTS=['tefera','mehmet','pieter','marcel','thomas','jack','ramon','carlos','somchai','nikos'];
 export const DEFS={
@@ -22,5 +24,5 @@ export const DEFS={
   museon:{id:'museon',name:'무선',clips:'ally',...al('museon',1.68),muzzle:[0,.03,.60],alias:{talk:'radio'},stow:{clips:/^(talk|radio|heal|victory|bow|wave|carry)$/,at:[-.215,1.02,-.05],dir:[-.03,1,-.10],up:[-.25,.1,-1]},show:{hs_a:{not:/^(talk|radio)$/},hs_b:/^(talk|radio)$/}},
   bau:{id:'bau',name:'바우',clips:'ally',...al('bau',1.76),muzzle:[0,.042,.912]},
   // 우두머리: 겨울에는 누비 외투와 털모자, 여름·봄·가을에는 홑옷과 천 모자 차림의 돌격대장. 큰칼은 몸 묶음 안에 있다(칼날 자리는 blade)
-  captain_pva:{id:'captain_pva',name:'돌격대장',clips:'hero',height:1.88,line:1.5,rim:.6,outfits:[{body:'boss/captain.json',tex:'boss/captain.webp'},{body:'boss/captain_s.json',tex:'boss/captain_s.webp'}],wear:{summer:1,spring:1,autumn:1},weapons:[],blade:{base:.10,tip:.915}},
+  captain_pva:{id:'captain_pva',name:'돌격대장',clips:'hero',height:1.88,line:1.5,lineColor:FOE_LINE,rim:.6,outfits:[{body:'boss/captain.json',tex:'boss/captain.webp'},{body:'boss/captain_s.json',tex:'boss/captain_s.webp'}],wear:{summer:1,spring:1,autumn:1},weapons:[],blade:{base:.10,tip:.915}},
 };

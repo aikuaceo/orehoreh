@@ -229,6 +229,7 @@ export function createFX(o) {
     preload(list) { const L = []; for (const n of list) for (const s of PRELOAD[n] || [n]) { const q = atlas.need(s); if (q) L.push(q.pack.loading); } return Promise.all(L); },
     clear() { parts.clear(); debris.clear(); beams.clear(); lights.clear(); decals.clear(); shake.clear(); timers.length = 0; for (const h of handles) { h.on = false; if (h.done) h.done(); } handles.clear(); flares.length = 0; weather.set(null); weather.k = 0; screen.clear(); },
     stats() { return { particles: parts.drawn, alive: parts.live.length, debris: debris.mesh.count, beams: beams.items.length, area: +parts.area.toFixed(2), draws: [decals.mesh, debris.mesh, parts.mesh, beams.mesh, weather.drops, weather.veil, weather.splash, screen.mesh].filter(m => m.visible).length, handles: handles.size }; },
+    again() { atlas.again(); },   // 그림 기억을 돌려받은 뒤
     dispose() { alive = false; fx.clear(); scene.remove(group); for (const m of [parts, debris, beams, decals, weather, lights, screen, atlas]) m.dispose(); },
     _: { atlas, parts, debris, beams, decals, weather, lights, U, cam, wind, rnd, puff, add },
   };

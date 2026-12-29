@@ -1,5 +1,6 @@
 """Film strips and measurements for solved clips (anim.Anim). No Blender, no browser: about 0.2 s per clip.
     check.strip(anim, 'x.jpg', n=10, prop='rifle')    side + three-quarter rows
+    check.clash(anim) -> [(parts, depth cm, seconds, time)]: limbs, head, trunk and weapon that go through each other
     check.measure(anim) -> dict: foot slide (cm), sinking (cm), hand-to-grip error (cm), joint limits, jerk
 """
 import os, numpy as np
@@ -86,6 +87,50 @@ def measure(a, floor=.006, grip=None, hands=(), floor_y=0.):
         d = np.degrees(2 * np.arccos(np.clip(np.abs((a.lq[0] * a.lq[-1]).sum(-1)), 0, 1))).max(); v0 = (a.P[1] - a.P[0]) * a.fps; v1 = (a.P[-1] - a.P[-2]) * a.fps; o['loop_deg'] = round(float(d), 2); o['loop_vel'] = round(float(np.linalg.norm(v0 - v1, axis=-1).max()), 2)
     r = a.meta.get('_report', {}); o.update({k: round(v * 100, 1) for k, v in r.items() if v > .001}); return o
 GROUPS = [('pelvis', ('pelvis', 'spine_01')), ('chest', ('spine_02', 'spine_03', 'clavicle')), ('head', ('head', 'neck')), ('uaL', ('upperarm_l', 'upperarm_twist_01_l')), ('faL', ('lowerarm_l', 'lowerarm_twist_01_l')), ('haL', ('hand_l', 'thumb_01_l', 'index_01_l', 'middle_01_l', 'middle_02_l', 'middle_03_l', 'ring_01_l', 'pinky_01_l')), ('uaR', ('upperarm_r', 'upperarm_twist_01_r')), ('faR', ('lowerarm_r', 'lowerarm_twist_01_r')), ('haR', ('hand_r', 'thumb_01_r', 'index_01_r', 'middle_01_r', 'middle_02_r', 'middle_03_r', 'ring_01_r', 'pinky_01_r')), ('thL', ('thigh_l',)), ('caL', ('calf_l',)), ('foL', ('foot_l', 'ball_l')), ('thR', ('thigh_r',)), ('caR', ('calf_r',)), ('foR', ('foot_r', 'ball_r'))]
+def _tube(P, A, B, ra, rb):
+    """how deep points P (T,n,3) lie in the round limb A -> B with radii ra, rb (m, negative = outside)"""
+    d = (B - A)[:, None]; t = np.clip(((P - A[:, None]) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-9), 0, 1); return ra + (rb - ra) * t - np.linalg.norm(P - A[:, None] - d * t[..., None], axis=-1)
+def clash(a, prop='auto', limit=.022, least=.045):
+    """parts of the body and the weapon that go through each other: [(what, depth cm, seconds, worst time)], simple round limbs, so touching clothes do not count.
+    limit = depth (m) that counts, least = seconds that it must last"""
+    h = a.R.height / 1.68; P, Q = a.P, a.Q; T = len(P); I = IDX; line = lambda A, B, n, lo=0., hi=1.: A[:, None] + (B - A)[:, None] * np.linspace(lo, hi, n)[None, :, None]; o = []; dt = 1 / a.fps
+    def add(n, d, lim=limit):
+        d = d.reshape(T, -1).max(1); m = d > lim * h
+        if m.any() and m.sum() * dt >= least: i = int(d.argmax()); o.append((n, round(float(d[i]) * 100, 1), round(float(m.sum() * dt), 2), round(float(a.t[i]), 2)))
+    tip = {k: P[:, I['hand_' + k]] + qrot(Q[:, I['hand_' + k]], np.array([0, .10, .0]) * h) for k in S2}; arm = {k: np.concatenate([line(P[:, I['lowerarm_' + k]], P[:, I['hand_' + k]], 8, .1, 1), line(P[:, I['hand_' + k]], tip[k], 3, .4, 1)], 1) for k in S2}; ra = np.r_[np.linspace(.036, .026, 8), [.02] * 3] * h
+    toe = {k: P[:, I['ball_' + k]] for k in S2}; leg = {k: (P[:, I['thigh_' + k]], P[:, I['calf_' + k]], P[:, I['foot_' + k]]) for k in S2}; hd = P[:, I['head']] + qrot(Q[:, I['head']], np.array([0, .085, .012]) * h)
+    sp = [I[n] for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01')]; W = np.array([[.150, .100], [.140, .095], [.140, .100], [.155, .110], [.075, .070]]) * h; ctr = lambda i: P[:, i]
+    def torso(X):
+        """depth in the trunk (oval slices along the spine)"""
+        best = np.full(X.shape[:2], -9.)
+        for j in range(4):
+            i, k = sp[j], sp[j + 1]; d = (P[:, k] - P[:, i])[:, None]; t = np.clip(((X - P[:, None, i]) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-9), 0, 1); c = P[:, None, i] + d * t[..., None]; q = qmul(Q[:, i], qinv(a.R.Q[i])); v = qrot(qinv(np.broadcast_to(q[:, None], X.shape[:2] + (4,))), X - c); w = W[j] + (W[j + 1] - W[j]) * t[..., None]; r = np.sqrt((v[..., 0] / w[..., 0]) ** 2 + ((v[..., 2] - .012 * h) / w[..., 1]) ** 2 + (v[..., 1] / (.09 * h)) ** 2 * ((t <= 0) | (t >= 1))); best = np.maximum(best, (1 - r) * w.min(-1))
+        return best
+    add('forearms', (_tube(arm['l'][:, :7], P[:, I['lowerarm_r']], P[:, I['hand_r']], .036 * h, .026 * h) + ra[:7]) , .030)
+    for k, m in (('l', 'r'), ('r', 'l')):
+        add(f'arm_{k} in trunk', torso(arm[k][:, 1:]) + ra[1:] * .6); add(f'arm_{k} in head', .095 * h - np.linalg.norm(arm[k] - hd[:, None], axis=-1) + ra * .6, .030)
+        for q in S2: add(f'arm_{k} in thigh_{q}', _tube(arm[k], leg[q][0], leg[q][1], .080 * h, .056 * h) + ra * .6, .030)
+    add('thighs', _tube(line(*leg['l'][:2], 7, .45, 1), *leg['r'][:2], .080 * h, .056 * h) + .055 * h, .035); L = lambda k: np.concatenate([line(leg[k][1], leg[k][2], 7), line(leg[k][2], toe[k], 3)], 1)
+    add('shins', np.maximum(_tube(L('l'), leg['r'][1], leg['r'][2], .052 * h, .036 * h).max(1), _tube(L('r'), leg['l'][1], leg['l'][2], .052 * h, .036 * h).max(1)) + .034 * h, .030)
+    p = a.meta.get('prop') if prop == 'auto' else prop; p = p if isinstance(p, str) else None
+    if p:
+        try: v = props.get(p)[0]
+        except Exception: return o
+        zs = np.linspace(v[:, 2].min(), v[:, 2].max(), 15); c = np.array([[np.median(v[np.abs(v[:, 2] - z) < .06][:, j]) if (np.abs(v[:, 2] - z) < .06).any() else 0 for j in (0, 1)] + [z] for z in zs]); c = c[np.abs(c[:, 2]) > .10]
+        if not len(c): return o
+        j = I['weapon_r']; X = P[:, None, j] + qrot(np.broadcast_to(Q[:, None, j], (T, len(c), 4)), np.broadcast_to(c, (T, len(c), 3)))
+        add('weapon in trunk', torso(X)); add('weapon in head', .095 * h - np.linalg.norm(X - hd[:, None], axis=-1), .030)
+        for q in S2: add(f'weapon in leg_{q}', np.maximum(_tube(X, *leg[q][:2], .080 * h, .056 * h), _tube(X, *leg[q][1:], .052 * h, .036 * h)))
+    return o
+def knees(a, limit=32, least=.05, flex=28, tilt=27):
+    """bent knees that do not point where the foot points: [(side, degrees outward (+) or inward (-), seconds, worst time)]. A healthy knee stays within about 30 degrees of the toes. ('shin l', degrees, ..) = the shin leans sideways over the foot by more than an ankle can"""
+    o = []; dt = 1 / a.fps; SG = dict(l=1, r=-1)
+    for k in S2:
+        H, C, F, B = (a.P[:, IDX[f'{n}_{k}']] for n in ('thigh', 'calf', 'foot', 'ball')); u, v = unit(C - H), unit(F - C); fl = np.degrees(np.arccos(np.clip((u * v).sum(1), -1, 1))); n = unit(F - H); pr = lambda x: x - (x * n).sum(1, keepdims=True) * n; m, d = pr(C - H), pr(B - F); w = (fl > flex) & (np.linalg.norm(d, axis=1) > .55 * np.linalg.norm(B - F, axis=1)); m, d = unit(m), unit(d); x = np.degrees(np.arctan2((np.cross(d, m) * n).sum(1), (d * m).sum(1))) * SG[k] * -1; q = w & (np.abs(x) > limit)
+        if q.sum() * dt >= least: y = np.where(q, np.abs(x), 0); i = int(y.argmax()); o.append((k, int(x[i]), round(float(q.sum() * dt), 2), round(float(a.t[i]), 2)))
+        lat = qrot(qmul(a.Q[:, IDX[f'foot_{k}']], qinv(a.R.Q[IDX[f'foot_{k}']])), np.array([SG[k], 0., 0.])); z = np.degrees(np.arcsin(np.clip((unit(C - F) * lat).sum(1), -1, 1))); q = np.abs(z) > tilt
+        if q.sum() * dt >= least: y = np.where(q, np.abs(z), 0); i = int(y.argmax()); o.append(('shin ' + k, int(z[i]), round(float(q.sum() * dt), 2), round(float(a.t[i]), 2)))
+    return o
 def heights(a, times, name='man_kr', level='far', show=True):
     """lowest skin height (cm) of each body part at the given times; negative = in the ground"""
     m, c = body(name, level); own = np.array([next((g for g, (_, b) in enumerate(GROUPS) if NAMES[i] in b or any(NAMES[i] == x or NAMES[i].startswith(x + '_') for x in b)), -1) for i in range(NB)])[m['W'].argmax(1)]; o = []

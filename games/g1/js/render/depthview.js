@@ -5,6 +5,7 @@ import {depthOf, depthQuery} from './depth.js';
 import {Shadows} from './shadow.js';
 import {Height} from './height.js';
 import {NRM} from './normals.js';
+import {Cover} from './cover.js';
 import {Light, GND2_V, GND2_F, SPR2_V, spr2F} from './light.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const HOUSE = /^(choga|giwa|shop|office|church|school|hut|ruin|capitol|gate_a|railcar|loco|tender|bunker|tent|ship_house)/, FLATP = /^(wire|minesign|grave|decal|puddle|litter|leaf)/, THIN = /^(pole|flag|sign|crane|truss|lamp|ship_mast)/;
@@ -18,10 +19,12 @@ export const depthExtras = {
   // 싸우는 동안 품질만 바뀌면(느린 기기에서 저절로 낮출 때도) 솟은 땅은 그대로 둔다: 언덕이 갑자기 평평해지지 않게
   setDepth(d, q) { const had = this.dep?.h; if (d !== undefined) this.depWant = d; if (q) this.depQ = q; this.dep = depthOf(depthQuery() ?? this.depWant, this.depQ || 'high'); if (d === undefined && had && !this.dep.h) this.dep.h = this.dep.any = true; if (this.depBad) this.depOff(); this.setHeight(); if (this.gl) this.initDepth(); },
   setHeight() { const D = this.dep, g = this.hg ||= new Height(), on = D.h && g.build(this.w.M); this.htop = on ? g.top + 1 : 0; this.hlow = on ? g.low : 0; if (this.B) this.B.lift = on ? (x, y) => g.at(x, y) : null; },
-  depOff() { const D = this.dep; D.n = D.l = D.s = D.h = false; },
+  depOff() { const D = this.dep; D.n = D.l = D.s = D.h = D.g = false; },
+  // 서 있는 풀과 땅의 기복: 땅 그림이 다 그려진 뒤에 한 번 자리를 잡는다
+  cover() { if (!this.dep.g || !this.mini || this.gcvBad) return; const c = this.gcv ||= new Cover(this); if (c.key !== this.w.M) try { c.build(); } catch (e) { this.gcvBad = true; console.warn('풀을 심지 못함', e?.message || e); } },
   // fresh: 그래픽이 처음이거나 끊겼다 돌아왔다(gl 은 같은 물건이라도 속의 것은 모두 사라졌다)
   initDepth(fresh) {
-    if (this.B) this.setHeight(); const gl = this.gl, D = this.dep; this.lit ||= new Light(this); this.sh ||= new Shadows(this); if (fresh) { this.pG2 = this.pS2 = null; this.hg && (this.hg._gl = this.hg._t = null); } if (!gl || !(D.l || D.s || D.h)) return; if (this.depGL === gl && this.pG2) return; this.depGL = gl;
+    if (this.B) this.setHeight(); const gl = this.gl, D = this.dep; this.lit ||= new Light(this); this.sh ||= new Shadows(this); if (fresh) { this.pG2 = this.pS2 = null; this.hg && (this.hg._gl = this.hg._t = null); this.gcv?.lost(); } if (!gl || !(D.l || D.s || D.h)) return; if (this.depGL === gl && this.pG2) return; this.depGL = gl;
     // 이 기기가 새 셰이더를 못 만들면 싸움은 옛 그림으로 그대로 간다
     try { const g = program(gl, GND2_V, GND2_F); this.pS2 = program(gl, SPR2_V, spr2F(NRM)); this.sh.init(gl); this.pG2 = g; } catch (e) { console.error('빛·그림자를 끕니다', e); this.depBad = true; this.pG2 = this.pS2 = null; this.depOff(); if (this.B) this.setHeight(); }
   },
@@ -40,7 +43,9 @@ export const depthExtras = {
   },
   castVeh(art, ang, x, y, h, a = 1, turret = null) { if (!this.dep.s) return false; const b = this.A.vehicle(art, 'shadow', ang); if (!b) return false; const g = this.lift(x, y); this.sh.sweep(b, x, y, h, a, {g}); if (turret) this.sh.sweep(turret, x, y, h, a, {g}); return true; },
   depthShadows() { if (!this.dep.s) return; this.stats.draws += this.sh.flush(this.A.glArray(this.gl), this.smp); const gl = this.gl; gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); },
+  // 풀이 없을 때도 셰이더의 그림 칸은 저마다 다른 자리를 가리켜야 한다
+  coverOff(gl, P) { for (const [k, q] of [['u_cva', 12], ['u_cvm', 13], ['u_rel', 14]]) if (P.u[k]) { gl.activeTexture(gl.TEXTURE0 + q); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(P.u[k], q); } },
   depthOn() { const D = this.dep; return !!(this.pG2 && (D.l || D.s || D.h)); },
-  depthU(P) { const gl = this.gl, D = this.dep; let N = null; if (P.u.u_nrm) { N = D.n ? this.A.glNormals(gl) : null; gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, N ? N.tex : this.A.glArray(gl)); gl.uniform1i(P.u.u_nrm, 6); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, N ? N.lut : this.white); gl.uniform1i(P.u.u_nlut, 7); } this.lit.uniforms(gl, P, D.s ? this.sh : null); if (P.u.u_dep) gl.uniform4f(P.u.u_dep, D.l ? 1 : 0, D.s ? 1 : 0, N ? 1 : 0, D.w ? 1 : 0); if (P.u.u_hm) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.htop ? this.hg.tex(gl) : this.white); gl.uniform1i(P.u.u_hgt, 4); gl.uniform4f(P.u.u_hm, 1 / (this.hg.gw * 4), 1 / (this.hg.gh * 4), this.htop ? 1 : 0, 0); } if (!D.s && P.u.u_sh) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(P.u.u_sh, 3); gl.uniform4f(P.u.u_shr, 0, 0, 1, 1); } },
+  depthU(P) { const gl = this.gl, D = this.dep; let N = null; if (P.u.u_nrm) { N = D.n ? this.A.glNormals(gl) : null; gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, N ? N.tex : this.A.glArray(gl)); gl.uniform1i(P.u.u_nrm, 6); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, N ? N.lut : this.white); gl.uniform1i(P.u.u_nlut, 7); } this.lit.uniforms(gl, P, D.s ? this.sh : null); if (P.u.u_per) gl.uniform1f(P.u.u_per, this.pw ? this.pw.k1 : 0); if (P.u.u_dep) gl.uniform4f(P.u.u_dep, D.l ? 1 : 0, D.s ? 1 : 0, N ? 1 : 0, D.w ? 1 : 0); if (P.u.u_hm) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.htop ? this.hg.tex(gl) : this.white); gl.uniform1i(P.u.u_hgt, 4); gl.uniform4f(P.u.u_hm, 1 / (this.hg.gw * 4), 1 / (this.hg.gh * 4), this.htop ? 1 : 0, 0); } if (P.u.u_cvk) { if (D.g) this.cover(); if (this.gcv && !this.gcvBad) this.gcv.uniforms(gl, P, D.g); else gl.uniform4f(P.u.u_cvk, 0, 0, 0, 0), this.coverOff(gl, P); } if (!D.s && P.u.u_sh) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(P.u.u_sh, 3); gl.uniform4f(P.u.u_shr, 0, 0, 1, 1); } },
 };
 void alpha;

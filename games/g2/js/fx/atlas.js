@@ -59,6 +59,8 @@ export class FxAtlas {
     } catch (e) { P.failed = String(e); }
   }
   setRenderer(r) { if (this.renderer || !r) return; this.renderer = r; this.bakeNoise(); for (const k in this.packs) { const P = this.packs[k]; if (P.y >= 0 && P.state === 'wait' && !P.bmp) this.bakeProc(P); } for (const P of this.queue) if (P.bmp) this.bakeFile(P); this.queue.length = 0; }
+  // 전화기가 그림 기억을 거두어 갔다가 돌려준 뒤: 구워 둔 것이 모두 사라졌으므로 임시 그림부터 다시 굽고, 파일은 브라우저 저장소에서 다시 읽는다
+  again() { if (!this.renderer) return; this.noiseDone = false; this.bakeNoise(); for (const k in this.packs) { const P = this.packs[k]; if (P.y < 0) continue; this.bakeProc(P); if (P.file && P.state === 'ready') P.loading = this.load(P); } }
   // 햇빛 방향(화면 기준 x 오른쪽, y 위, z 카메라 쪽)이 바뀌면 다시 굽는다
   setSun(v) { if (this.sun.angleTo(v) < .12) return; this.sun.copy(v).normalize(); for (const k in this.packs) { const P = this.packs[k]; if (P.state === 'ready' && P.file) P.loading = this.load(P); } }
   pass(rt, x, y, w, h, mat) {

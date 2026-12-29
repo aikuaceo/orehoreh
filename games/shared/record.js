@@ -335,14 +335,14 @@ function outsideRecord() {
 // battleId 전투의 책부터 · person 그분의 쪽부터(닫으면 부른 곳으로 바로 돌아간다) · nation '나라' 갈래에서 그 나라를 고른 채로
 export function openArchive(o = {}) {
   let box, tab = 'time', part = 0, nation = null, top = 0;
-  const back = o.person ? '닫기' : '기록실로', read = (id, start) => book(box, id === 'outside' ? outsideRecord() : recordsFor(id, {all: true}), {last: back, skip: back, start});
+  const back = o.person ? '닫기' : '기록관으로', read = (id, start) => book(box, id === 'outside' ? outsideRecord() : recordsFor(id, {all: true}), {last: back, skip: back, start});
   const run = async () => {
-    box = mount(o, '기록실');
+    box = mount(o, '기록관');
     const who = String(o.person || ''), p = who.startsWith('g:') ? groupById(who.slice(2)) : heroById(who), first = o.battleId ?? o.battle;
     if (p) { await read(p.battles.includes(first) ? first : p.battles.find(byId) || 'outside', p.together || who); box.close(); o.onClose?.(); return; }
     if (first && byId(first)) await read(first);
     if (NATIONS.some(n => n.id === o.nation)) { tab = 'nation'; nation = o.nation; }
-    while (box.alive) { const pick = await shelf(); if (!pick || !box.alive) break; if (pick[0] === 'give') await give(box, '기록실로'); else await read(...pick); }
+    while (box.alive) { const pick = await shelf(); if (!pick || !box.alive) break; if (pick[0] === 'give') await give(box, '기록관으로'); else await read(...pick); }
     box.close(); o.onClose?.();
   };
 
@@ -355,7 +355,7 @@ export function openArchive(o = {}) {
       const pick = (id, start) => { off(); top = list.scrollTop; box.onesc = null; done(id ? [id, start] : null); };
       const tabs = [['time', '전투'], ['nation', '나라'], ['mind', '기억한 이름']].map(([k, t]) => tap('tab', t, () => { tab = k; top = 0; draw(); }, {role: 'tab', 'data-k': k}));
       box.onesc = () => pick(null); box.atEnd(() => done(null));
-      box.set(h('div', {class: 'rec-arch'}, head(box, [h('b', {}, '기록실')], [o.door ? tap('quiet', '함께하기', () => pick('give')) : null, tap('quiet', '닫기', () => pick(null))]),
+      box.set(h('div', {class: 'rec-arch'}, head(box, [h('b', {}, '기록관')], [o.door ? tap('quiet', '함께하기', () => pick('give')) : null, tap('quiet', '닫기', () => pick(null))]),
         h('div', {class: 'a-side'}, h('div', {class: 'a-lead'}, h('h2', {class: 'rec-title'}, '이름이 있는 곳'), h('p', {class: 'rec-note'}, '1950년 6월 25일부터 1953년 7월 27일까지, 마흔다섯 전투의 기록입니다.')), map),
         h('div', {class: 'a-main'}, h('div', {class: 'rec-tabs', role: 'tablist', 'aria-label': '고르는 방법'}, tabs), chips, list)));
 

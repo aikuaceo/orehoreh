@@ -7,7 +7,9 @@ import {depthOf, depthQuery} from './depth.js';
 import {Post} from './post.js';
 import {Air} from './air.js';
 import {Water} from './water.js';
-const NONE = {n: false, l: false, s: false, h: false, a: false, b: false, w: false, p: false, any: false};
+// 작은 판에 그린 땅을 화면에 옮긴다: 도트는 또렷하게, 도트와 도트 사이만 기기 픽셀 하나만큼 섞는다
+const LAY_F = `in vec2 v_s;uniform sampler2D u_a;uniform vec4 u_cam;uniform vec2 u_res;uniform vec4 u_lo;uniform vec2 u_ls;out vec4 o;void main(){vec2 p=u_cam.xy-u_lo.xy+(vec2(v_s.x,1.-v_s.y)-.5)*u_res/u_cam.z,e=floor(p+.5);p=e+clamp((p-e)*u_cam.z,-.5,.5);o=vec4(texture(u_a,vec2(p.x,u_lo.w-p.y)*u_ls).rgb,1.);}`;
+const NONE = {n: false, l: false, s: false, h: false, g: false, a: false, b: false, w: false, p: false, any: false};
 
 // 이어 붙는 잡음 그림 한 장(256x256, 네 칸). 셰이더마다 해시를 돌리는 대신 이것을 한 번 읽는다
 function noise() {
@@ -30,11 +32,22 @@ export class Deep {
   quad() { const gl = this.gl; gl.bindVertexArray(this.v.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); this.v.stats.draws++; }
   // ── view.js 가 부르는 이름 ──
   motes(B, x0, y0, x1, y1, dt) { if (this.D.a) this.air.motes(B, x0, y0, x1, y1, dt); }
-  light(cx, cy, S) { const D = this.D; if (D.a) this.air.clouds(cx, cy, S); if (D.w) this.water.mirror(cx, cy, S); }
+  sky(cx, cy, S) { if (this.D.a) this.air.clouds(cx, cy, S); }      // 구름 그늘은 하늘빛에만: 조명탄·불·폭발의 빛을 더하기 전에
+  light(cx, cy, S) { const D = this.D; if (D.w) this.water.mirror(cx, cy, S); }
   scene() { const gl = this.gl; gl.activeTexture(gl.TEXTURE15); this.fb = this.D.b || this.D.p ? this.post.target() : null; if (this.fb) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.v.W, this.v.H); } }
-  ground(cx, cy, S) { if (this.D.w) this.water.draw(cx, cy, S); }
+  // 땅과 물의 셈(높이 훑기·그늘·비탈·비침)은 도트 하나에 한 번이면 된다. 도트가 기기 픽셀 1.3개보다 크면 '세계 1px = 1픽셀' 인 작은 판에 그린 뒤 옮긴다(2배 화면이면 셈이 1/4)
+  grid(cx, cy, S) {
+    this.lo = null; const v = this.v, gl = this.gl; if (S < 1.3 || !v.depthOn()) return null; const x = Math.floor(cx - v.W / S / 2) - 1, y = Math.floor(cy - v.H / S / 2) - 1, w = Math.ceil(v.W / S) + 3, h = Math.ceil(v.H / S) + 3;
+    if (!this.lot || w > this.low || h > this.loh || w * h * 2 < this.low * this.loh) { this.dropLo(); gl.activeTexture(gl.TEXTURE15); this.low = w + 47 & ~31; this.loh = h + 47 & ~31; this.lot = texture(gl, this.low, this.loh); this.lof = target(gl, this.lot); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.lof); gl.viewport(0, 0, w, h); return this.lo = {x, y, w, h, cx: x + w / 2, cy: y + h / 2};
+  }
+  dropLo() { if (this.lot) { this.gl.deleteTexture(this.lot); this.gl.deleteFramebuffer(this.lof); } this.lot = this.lof = null; }
+  ground(cx, cy, S) {
+    if (this.D.w) this.water.draw(cx, cy, S); const G = this.lo, v = this.v, gl = this.gl; if (!G) return; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb || null); gl.viewport(0, 0, v.W, v.H); gl.disable(gl.BLEND);
+    const P = this.prog('lay', SCR_V, LAY_F), u = P.u; gl.useProgram(P.p); this.bind(0, this.lot, u.u_a); gl.uniform4f(u.u_cam, cx, cy, S, 0); gl.uniform2f(u.u_res, v.W, v.H); gl.uniform4f(u.u_lo, G.x, G.y, G.w, G.h); gl.uniform2f(u.u_ls, 1 / this.low, 1 / this.loh); this.quad();
+  }
   finish(cx, cy, S, rdt) { const D = this.D; if (!D.a && !D.b && !D.p) return false; this.post.finish(cx, cy, S, rdt); if (D.a) this.air.front(cx, cy, S, rdt); return true; }
-  dispose() { const gl = this.gl; if (!gl || gl.isContextLost()) return; this.post.dispose(); this.air.dispose(); this.water.dispose(); for (const P of this.progs.values()) gl.deleteProgram(P.p); if (this._noi) gl.deleteTexture(this._noi); this.progs.clear(); }
+  dispose() { const gl = this.gl; if (!gl || gl.isContextLost()) return; this.dropLo(); this.post.dispose(); this.air.dispose(); this.water.dispose(); for (const P of this.progs.values()) gl.deleteProgram(P.p); if (this._noi) gl.deleteTexture(this._noi); this.progs.clear(); }
 }
 // ── 원근(p) ── 장면은 납작하게(조금 넓게) 그리고 마무리 단계가 한 번에 휜다. 변환은 camera.js 의 persp() 하나뿐이다. v.W·v.H = 납작한 장면, v.CW·v.CH = 진짜 화면
 export const persExtras = {

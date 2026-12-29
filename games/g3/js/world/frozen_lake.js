@@ -1,6 +1,8 @@
 // 언 장진호의 남쪽 끝(하갈우리, 1950.11.27~): 앞은 얼음 벌판과 겹겹의 산, 왼쪽은 소나무 선 바위 곶, 오른쪽은 천막 진지와 언 땅의 활주로.
 // 밤(본바탕, 눈보라) · 낮 · 노을 · 새벽
 import * as D from './kit_g3env_d.js';
+import { lod, sprigs } from './kit_g3env_b.js';
+import { litFlag, guardLater, seasonTree, borrowBits } from './kit_g3env_b2.js';
 const { look, tone, merge, SEASONS, many, steps, chuteDown, chuteAir, sm } = D;
 export const PACKS=['core','tree','war'];
 const W={...SEASONS.winter.ground,sand0:'#8d7d78',sand1:'#9f8f88',sand2:'#766864',light:'#bdaea6',dark:'#584c50',snow:'#f1f5ff',snowS:'#bccbf0',rock0:'#5d6484',rock1:'#939dbb',tune:[.8,.9,.55,.46]}, GR=SEASONS.winter.grass;
@@ -43,8 +45,10 @@ export async function build(kit,v){ const al={midnight:'night',evening:'dusk',su
   const mc=night?'#93a8f0':dusk?'#f0c0b4':dawn?'#ecd0d6':'#e6eefa'; s.mist(0,-58,{y:2.2,w:72,h:5.5,n:6,col:mc,a:.46}); s.mist(-30,-34,{y:1.6,w:34,h:3.6,n:3,col:mc,a:.34}); s.mist(26,-30,{y:1.4,w:34,h:3.2,n:3,col:mc,a:.30}); s.mist(0,-88,{y:7,w:80,h:9,n:4,col:mc,a:.40}); if(weather==='blizzard') s.mist(0,-14,{y:.7,w:40,h:1.5,n:5,col:mc,a:.22,run:44,sp:2.2});
   // 발자국
   steps(s,[[[-3,30],[-1,18],[1,8],[-2,-3],[1,-16],[0,-26]],[[6,30],[4,17],[7,5],[4,-8],[7,-22]],[[-9,26],[-7,12],[-9,-2],[-12,-14]],[[14,20],[10,6],[13,-7],[11,-18]],[[20,9],[10,12],[2,17]]],{name:'feet',w:[1.2,1.6],a:[.45,.8],skip:.15}); for(const [x,z,w] of [[8.6,18.5,3],[-8.8,-8,3.4],[9.8,-1.8,3]]){ s.dab('snow',x,z,w*.55,w*.5,{k:.9,sub:true,soft:.8}); s.decal('crater',x,z,w,{a:.75}); s.decal('scorch',x,z,w*1.5,{a:.42}) } for(let i=0;i<6;i++) s.decal('straw',R.r(-22,-10),R.r(10,28),R.r(1.8,2.8),{a:.55});
-  s.flag(-19.6,7.2,{h:5.2,col:'#e6e2da',l:2.2,w:1.4}); s.flag(24.6,-9.8,{h:5.6,col:'#5c7a55',l:2.4,w:1.5});
+  s.flag(-19.6,7.2,{h:5.2,col:'#3b70b6',l:2.2,w:1.4}); s.flag(24.6,-9.8,{h:5.6,col:'#3b70b6',l:2.4,w:1.5});
   for(const [k,x,z,y] of [['crate',-13.2,-16.6,.3],['crate',16.6,-15,.9],['ammo',14.4,-13.6,.1],['fuel',-19.2,4.2,0],['fuel',-19.9,3.2,1],['barrel',18.8,-6.8,0],['crate',19.6,-7.8,.5],['cart',-14.8,24.4,2.2],['tent',-21.6,25.2,.7],['jar',-26,20.4,0],['fence',-17.4,12.4,1.4],['ammo',14.4,17.0,.6],['crate',14.0,18.4,1.2],['fuel',18.6,22.6,0],['barrel',17.4,23.4,1],['smalltree',22,26.6,0],['sandbags',-5.2,10.6,.08],['sandbags',6.2,10.8,-.06],['flag',-12.6,-21.6,0]]) s.breakable(k,x,z,{yaw:y});
   s.gate('n',0,-29,0,9).gate('nw',-17.5,-27,.5,6).gate('ne',18,-26.6,-.5,6).gate('w',-23.2,-3,1.57,6).gate('e',23.2,-7,-1.57,6).gate('sw',-21.5,27,2.4,5).gate('se',21.5,27.4,-2.4,5); s.spawn={x:0,z:18}; s.grass(110,{h:[.45,.75],box:[-30,8,30,34],tint:()=>[.56,.52,.44]});
+  sprigs(s,26,[-22,6,22,31],{t:[.56,.52,.44],h:[.45,.9]});
+  lod(s); litFlag(s); seasonTree(s,'winter'); borrowBits(s); guardLater(s); /* 길고 가는 풀잎, 밤 깃발, 큰 바위가 몸을 막음(kit_g3env_b2) */
   const env=s.finish(); D.moon(s,{dir:[-.20,.105,-.97],r:.040,lit:.92,tilt:-.4,col:'#fff4d6',halo:'#a9bcff',hk:.7}); if(!pal.moon) s.moonMesh.visible=false; const w=(x,z,y,k=.55,r=3.6,c='#ffb45c')=>[x,s.H(x,z)+y,z,r,c,k]; D.lamps(s,[w(26.6,-5.4,1.5,.7,4.6),w(28,2.9,1.4,.6,4.4),w(26.4,11.6,1.4,.6,4.4),w(-28,21,1.4,.5,4),w(27,-25,.9,.5,2.6),w(33,-27.5,.9,.5,2.6),w(39,-26,.9,.5,2.6),w(46,-28,.9,.5,2.6),w(35.6,-1.6,11,.5,2.2,'#ff8a6a')],pal.lamp);
   D.contract(s,env,{site:'hagaru',spots:{ice:[0,-8],airstrip:[21,-20],tents:[20,2],cape:[-20,-20],boat:[-17,-13]},paths:{road:[[-2,3],[1,12],[4,24],[2,40]],ice_line:[[4,-78],[1,-52],[-1,-28],[0,-12],[-2,3],[1,12],[4,24],[2,40]]},anchors:{plane:[40,3,-35],cape:[-31,8,-20],lake:[0,0,-50],mast:[35.6,9,-1.6]}}); D.turns2(s,env,PAL,time,weather); return env }

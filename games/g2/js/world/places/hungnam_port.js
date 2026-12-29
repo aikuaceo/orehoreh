@@ -3,7 +3,7 @@
 import { clamp, lerp, smooth, smoothPath, alongPath, pathLength } from '../kit/kit.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
 import { loadJSON } from '../kit/tex.js';
-import { leanShadow, columns, asDrawn, calm, hearth } from '../kit/kit_g2env_c.js';
+import { nearCut, underfoot, shelled, drab, leanShadow, columns, asDrawn, calm, hearth } from '../kit/kit_g2env_c.js';
 import { terrain, relight } from '../kit/kit_g2env_b.js';
 import { steepGround } from '../kit/kit_g2env_e.js';
 import { folk } from '../kit/kit_g2env_f_people.js';
@@ -34,8 +34,8 @@ export async function build(k) {
   const rail2 = f.road([[-13.6, 4], [-14.8, -36], [-19.4, -80], [-26.7, -140], [-33.4, -184]].map(([x, z]) => [x, z, QY + .32]), { width: 5.0, shoulder: 3, layer: 1, wet: 0, ruts: 0, crown: .02 });
   const road = f.road([[-300, -190, 14], [-190, -140, 9], [-112, -104, 3.4], [-58, -88, QY], [-21, -81.5, QY + .34], [-12.5, -80, QY + .34], [-5, -78, QY], [2, -74, QY]], { width: 5.4, shoulder: 4, layer: 1, wet: .5, ruts: 1 });
   f.road([[-1, -84, QY], [1.5, -58, QY], [2.4, -28, QY], [2, 14, QY]], { width: 5, shoulder: 2, layer: 1, wet: .45, ruts: .8 }); f.road([[-60, -90, QY], [-60, -140, QY], [-54, -196, QY + 1], [-32, -266, QY + 1.2]], { width: 4.6, shoulder: 4, layer: 1, wet: .4, ruts: .8 });
-  for (const [x, z, r] of [[-33, -118, 2.2], [-46, -150, 2.6], [-9, -146, 1.8], [-50, -178, 2.4], [-16, -170, 2.0], [-66, -118, 2.2], [-42, -208, 2.4], [-80, -160, 2.4], [-4.4, -50, 1.4]]) f.crater(x, z, r, r * .3, { layer: 3, burn: .7, wet: .5 });
-  for (const [x, z, r] of [[-79, -181, 2.6], [-64, -199, 2.2], [-90, -199, 2.9], [-55, -217, 2.5], [-71, -215, 3.1], [-97, -178, 2.4], [-45, -226, 2.6], [-86, -171, 2.1], [-60, -188, 1.9], [-104, -206, 3.0], [-67, -178, 2.0]]) f.crater(x, z, r, r * .34, { layer: 3, burn: 1, wet: .3 }); // 함포가 파 놓은 언덕
+  shelled(k, [[-33, -118, 2.2], [-46, -150, 2.6], [-9, -146, 1.8], [-50, -178, 2.4], [-16, -170, 2.0], [-66, -118, 2.2], [-42, -208, 2.4], [-80, -160, 2.4], [-4.4, -50, 1.4]], { layer: 3, burn: .7, wet: .5, deep: .30, seed: 3 });
+  shelled(k, [[-79, -181, 2.6], [-64, -199, 2.2], [-90, -199, 2.9], [-55, -217, 2.5], [-71, -215, 3.1], [-97, -178, 2.4], [-45, -226, 2.6], [-86, -171, 2.1], [-60, -188, 1.9], [-104, -206, 3.0], [-67, -178, 2.0]], { layer: 3, burn: .8, wet: .3, seed: 5, reach: 1.15 }); // 함포가 파 놓은 언덕
   await k.packs('mil', 'farm', 'bridge', 'nature', 'nest'); brassUp(k); const B = breakables(k);
   // ---- 부두 돌벽·창고·굴뚝 ----
   seaWall(k, [[edge(24) + .1, 24], [edge(-60) + .1, -60], [edge(-160) + .1, -160], [edge(-263) + .1, -263]].reverse(), { y0: -1.6, y1: QY + .04, t: 1.9, tide: 1.2, batter: .05 });
@@ -81,12 +81,12 @@ export async function build(k) {
   await columns(k, [{ x: -66, y: 5, z: -306, w: 90, h: 120, dark: .85, lean: -.17, glow: .7 }, { x: -130, y: 12, z: -360, w: 100, h: 130, dark: .8, lean: -.17 }, { x: sx, y: 20, z: zs + 3.5, w: 20, h: 26, dark: .45, lean: -.17 }], L.smoke); k.mist([[-30, 1, -240, 150, 12, .5], [60, 0, -260, 220, 9, .5], [200, 0, -330, 420, 16, .6], [-90, 8, -290, 220, 26, .6]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a: a * (storm ? 1.4 : 1) })), { color: L.mist });
   (k.fireSpots ||= []).push({ pos: [-66, 3.6, -300], size: 2 });
   iceFloes(k, [[edge(-20) + 1.5, 26, -92, -6], [30, 74, -150, -20], [60, 170, -260, -60]], { n: [34, 46, 40] });
-  await k.flush({ wet: .15, snow: .72, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 200 }); relight(k); hearth(k, nestSnow(k, .33), { power: night ? .9 : 1.25 }); snowOn(k, 'packs', .30); B.build();
+  await k.flush({ wet: .15, snow: .72, snowColor: L.snow, grime: .7 }); leanShadow(k, { far: 200 }); await underfoot(k, { sheet: G, ids: { low: ['d_low', 'd_mid'], tall: ['d_tall', 'd_mid'] }, raw: [w0, w0 * .96, w0 * .9], no: [2] }); nearCut(k); relight(k); hearth(k, nestSnow(k, .33), { power: night ? .9 : 1.25 }); snowOn(k, 'packs', .30); B.build();
   // ---- 배를 기다리는 피란민 ----
   const P = await folk(k, { tint: night ? [.95, 1, 1.1] : [1, 1, 1] }); if (k.v.crowd !== 0) { const c = k.v.crowd ?? 1, FS = Math.PI / 2, q = (x, z, w, d, n, o = {}) => P.crowd(x, z, { w, d, n: Math.round(n * c), a: sy, yaw: FS, spread: 1.0, leave: [22, 76, 2, -122], ...o }); // 부두의 줄은 76초까지 모두 배에 오른다(그 뒤 빈 부두를 무너뜨린다)
     q(-.6, -101, 9, 9, 26); q(-1.4, -115, 9.5, 14, 52); q(-2.4, -132, 9.5, 17, 62); q(-4.2, -151, 9.5, 19, 58); q(-6.4, -172, 9, 20, 46); q(-9, -199, 9, 26, 38); q(-15.5, -89, 7, 4, 10, { yaw: .6, leave: [10, 24, 2, -122] });
     P.line('refugee', { n: Math.round(51 * c), gap: 1.7 / c, width: 2.3, speed: 1.12, carts: 2, from: 40, until: 0 }); P.line('gangway', { n: Math.round(9 * c), gap: 1.5, width: .5, speed: .34, until: 70, kinds: ['jige', 'head', 'baby', 'coat', 'halmi', 'child', 'girl', 'gat'] });
-    const dk = (lx, lz, y, w, d, n) => P.crowd(sx + lx * Math.cos(sy) + lz * Math.sin(sy), zs - lx * Math.sin(sy) + lz * Math.cos(sy), { w, d, y, a: sy, yaw: -.5, spread: 1.3, keep: true, n: Math.round(n * c) }); dk(-6.6, 36, 5.98, 4, 17, 34); dk(6.4, 36, 5.98, 4, 17, 22); dk(-6.5, 23.5, 5.8, 4, 9, 18); dk(0, 27.6, 7.25, 6.4, 7.4, 22); dk(0, 42.8, 7.4, 6.4, 7.4, 22); dk(-6.6, -27, 5.75, 4, 20, 20) } P.build();
+    const dk = (lx, lz, y, w, d, n) => P.crowd(sx + lx * Math.cos(sy) + lz * Math.sin(sy), zs - lx * Math.sin(sy) + lz * Math.cos(sy), { w, d, y, a: sy, yaw: -.5, spread: 1.3, keep: true, n: Math.round(n * c) }); dk(-6.6, 36, 5.98, 4, 17, 34); dk(6.4, 36, 5.98, 4, 17, 22); dk(-6.5, 23.5, 5.8, 4, 9, 18); dk(0, 27.6, 7.25, 6.4, 7.4, 22); dk(0, 42.8, 7.4, 6.4, 7.4, 22); dk(-6.6, -27, 5.75, 4, 20, 20) } drab(P.build());
   const c = L.glow, lights = [], pl = []; const lampAt = (x, y, z, r, col, gy = QY) => { lights.push({ x, y, z, r, c: col.map(v => v * c), core: 1, flick: .03 }); pl.push({ x, z, r: r * 3.4, c: col.map(v => v * .20 * c), flick: .03 }) }; for (const z of [-96, -130, -164, -198, -232]) lampAt(edge(z) - 2.4, QY + 6.2, z, 2.2, [1, .74, .42]); for (const [x, z] of [[-4.5, -101], [-3, -134], [-6, -158], [-9, -190], [-25, -70]]) { lights.push({ x, y: QY + .8, z, r: 1.7, c: [1 * c, .42 * c, .12 * c], core: 0, flick: .3 }); pl.push({ x, z, r: 6, c: [.26 * c, .10 * c, .026 * c], flick: .3 }) } glows(k, [...lights, ...[0, 1, 2, 3, 4].map(i => ({ x: sx - 5 + i * 2.4, y: 15.2, z: zs + 12, r: 1.0, c: [1 * c, .80 * c, .50 * c], core: 1, flick: .02 }))]); pools(k, pl);
   settle(k); const E = k.finish({ player: { pos: [0, ey, 0], yaw: .02, pitch: -.13, yawRange: [-.58, .70], pitchRange: [-.42, .24] }, photo: { pos: [-14, 15, -18], look: [4, 5, -130], fov: 50 }, grade: L.grade, flare: flareSky(k) }); E.folk = P; E.act = n => { if (n === 'empty') P.empty(true); if (n === 'full') P.empty(false) }; return E;
 }

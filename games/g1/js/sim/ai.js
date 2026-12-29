@@ -4,7 +4,7 @@ import {DT, push, query} from './physics.js';
 import {TERR, TI, walkable, NS, propDist} from './map.js';
 import {flowDir, lineFree, sees} from './nav.js';
 import {clamp, angDiff, turnTo} from './geo.js';
-import {pickTarget, fire, melee, throwNade, explode, canSee, GRENADE} from './combat.js';
+import {pickTarget, fire, melee, throwNade, explode, canSee, openAt, GRENADE} from './combat.js';
 import {slotXY} from './group.js';
 import {WEAPONS, PACE} from '../data/units.js';
 
@@ -25,12 +25,13 @@ export function think(w, u) {
   if (u.tgt !== T) { if (u.tgt) u.tgt.aimed = Math.max(0, u.tgt.aimed - 1); u.tgt = T; if (T) T.aimed++; u.eng = 0; } if (!T) { u.assault = false; toSlot(w, u); return; }
   const dx = T.x - u.x, dy = T.y - u.y, d = Math.hypot(dx, dy) || 1; u.eng += .45; if (u.w2 && !u.veh && ((W.min && d < W.min) || (W.kind === 'rocket' && !T.veh && T.cls !== 'emp' && (u.shots & 3) !== 3))) { u.w = u.w2; if (u.mag > u.w.mag) u.mag = u.w.mag; }
   const R = (u.w ? u.w.range : 40) * w.rangeMul(u, T);
+  if (g.bl && g.moving) { u.assault = false; toSlot(w, u); return; }                                  // 명령을 받고 가는 길: 함께 달리며 쏜다
   // 수류탄: 몰려 있거나 엄폐한 적에게
-  if (u.nade > 0 && u.nadeCd <= 0 && d > 46 && d < 122 && !T.veh && w.rng.next() < .5) { const n = query(w, T.x, T.y, 34, T.side, Q); if (n >= 3 || T.inCov || w.trenchAt(T.x, T.y)) { startAct(w, u, 'throw', .62, T.x, T.y, T); u.nadeCd = w.rng.range(13, 22); return; } }
+  if (u.nade > 0 && u.nadeCd <= 0 && u.rushT <= 0 && g.nadeT < w.t && d > 46 && d < 122 && !T.veh && w.rng.next() < .5 && openAt(w, u.side, T.x, T.y, 48)) { const n = query(w, T.x, T.y, 34, T.side, Q); if (n >= 3 || T.inCov || w.trenchAt(T.x, T.y)) { startAct(w, u, 'throw', .62, T.x, T.y, T); u.nadeCd = w.rng.range(13, 22); g.nadeT = w.t + (u.side ? 2.4 : 1.5); return; } }
   if (u.role === 'work' && T.veh && T.cls === 'veh' && d < 46 && u.nadeCd <= 0) { startAct(w, u, 'throw', .7, T.x, T.y, T); u.nadeCd = 12; return; }
 
   if (aggr <= 0) {                                                        // 방어: 자리에서 쏘고, 바짝 붙은 적만 상대한다
-    u.assault = false; const near = d < 44 && Math.hypot(T.x - (u.cov ? u.cov.x : u.gx), T.y - (u.cov ? u.cov.y : u.gy)) < g.leash + 20; if (near && !T.veh && u.mel && u.role !== 'rear') { chase(u, T, 0, true); return; } toSlot(w, u); return;
+    u.assault = false; if (u.cov) { sv[0] = u.cov.x; sv[1] = u.cov.y; } else slotXY(w, g, u, sv); const near = d < 44 && Math.hypot(T.x - sv[0], T.y - sv[1]) < (g.form === 'wall' ? 46 : g.leash + 20); if (near && !T.veh && u.mel && u.role !== 'rear') { chase(u, T, 0, true); return; } toSlot(w, u); return;
   }
   switch (u.role) {
     case 'fire': if (d < R * .92 && sees(w.M, u.x, u.y, 22, T.x, T.y, 20)) { hold(u); return; } chase(u, T, R * .8, d > R * 1.3); return;
@@ -42,7 +43,7 @@ export function think(w, u) {
   }
   // 전열·돌격: 거리를 좁히다가 기회가 오면 총검으로 달려든다
   if (T.veh && T.cls === 'veh' && u.role !== 'hunt') { chase(u, T, 130, false); return; }
-  local(w, u, 115); const ours = w._our, foes = w._foe, fierce = aggr >= 2 || u.chargeT > 0 || u.bugleT > 0;
+  local(w, u, 115); const ours = w._our, foes = w._foe, fierce = aggr >= 2 || u.chargeT > 0 || u.bugleT > 0 || u.rushT > 0;
   if (u.role === 'dash') { if (u.type === 'pva_grenadier') { if (d > 96) chase(u, T, 84, true); else if (u.cd > 1.2 && fierce) chase(u, T, 0, true); else hold(u); return; } u.assault = d < 200 && (fierce || ours >= foes * .7); chase(u, T, u.assault ? 0 : 118, d > 130 || u.assault); return; }
   if (fierce || (u.eng > 2.6 && d < 150 && ours >= foes * .85 && u.supp < .6)) u.assault = true; else if (ours < foes * .55) u.assault = false;
   if (u.assault) { chase(u, T, 0, d < 175 || fierce); return; }
@@ -54,9 +55,9 @@ function flee(w, u, T, r) { const dx = u.x - T.x, dy = u.y - T.y, l = Math.hypot
 
 // ── 의무병 ── 쓰러진 사람 → 많이 다친 사람 순으로 달려간다. 적이 가까우면 끌고 물러난다.
 function medic(w, u) {
-  const L = w.live[u.side], n = w.liveN[u.side]; let best = null, bs = 1e9;
-  for (let k = 0; k < w.woundN; k++) { const t = w.wounded[k]; if (t.side !== u.side || (t.reviver && t.reviver !== u && t.reviver.live)) continue; const d = Math.hypot(t.x - u.x, t.y - u.y); if (d < 330 && d - 160 < bs) { bs = d - 160; best = t; } }
-  for (let k = 0; k < n; k++) { const t = L[k]; if (t === u || t.veh || t.hp > t.maxHp * .72 || t.st === S.AIR) continue; const d = Math.hypot(t.x - u.x, t.y - u.y); if (d > 240) continue; const s = d + t.hp / t.maxHp * 190; if (s < bs) { bs = s; best = t; } }
+  const L = w.live[u.side], n = w.liveN[u.side], far = u.g.bl && u.g.moving; let best = null, bs = 1e9;
+  for (let k = 0; k < w.woundN; k++) { const t = w.wounded[k]; if (t.side !== u.side || (t.reviver && t.reviver !== u && t.reviver.live)) continue; const d = Math.hypot(t.x - u.x, t.y - u.y); if (far && Math.hypot(t.x - u.g.ax, t.y - u.g.ay) > 150) continue; if (d < 330 && d - 160 < bs) { bs = d - 160; best = t; } }
+  for (let k = 0; k < n; k++) { const t = L[k]; if (t === u || t.veh || t.hp > t.maxHp * .72 || t.st === S.AIR) continue; const d = Math.hypot(t.x - u.x, t.y - u.y); if (d > (far ? 60 : 240)) continue; const s = d + t.hp / t.maxHp * 190; if (s < bs) { bs = s; best = t; } }
   if (!best) { u.tgt = null; toSlot(w, u); return; } u.actU = best; if (best.st === S.WOUND) best.reviver = u; const d = Math.hypot(best.x - u.x, best.y - u.y); if (d < 19) { startAct(w, u, 'heal', best.st === S.WOUND ? 3 : 1.4, best.x, best.y, best); w.say(u, 'heal', .25); } else { u.gk = K.CARE; u.gx = best.x; u.gy = best.y; u.gr = 13; u.run = true; }
 }
 // ── 공병 ── 조용할 때 부서진 모래주머니·철조망을 고친다
@@ -88,7 +89,7 @@ function steer(w, u, tx, ty, spd) {
 export function act(w, u) {
   const g = u.g; u.sT += DT; u.at += DT;
   if (u.supp > 0) u.supp = Math.max(0, u.supp - DT * (g && g.mode === 'defend' ? .42 : .26)); if (u.fireT > 0) u.fireT -= DT; if (u.melT > 0) u.melT -= DT; if (u.melCd > 0) u.melCd -= DT; if (u.cd > 0) u.cd -= DT; if (u.relT > 0) u.relT -= DT; if (u.nadeCd > 0) u.nadeCd -= DT; if (u.seenT > 0) u.seenT -= DT; if (u.sayT > 0) u.sayT -= DT; if (u.auraT > 0) u.auraT -= DT;
-  if (u.chargeT > 0) u.chargeT -= DT; if (u.rallyT > 0) u.rallyT -= DT; if (u.ammoT > 0) u.ammoT -= DT; if (u.focusT > 0) u.focusT -= DT; if (u.bugleT > 0) u.bugleT -= DT; if (u.skCd > 0) u.skCd -= DT * (u.ammoT > 0 ? 1.6 : 1); if (u.hitT > 0) u.hitT -= DT;
+  if (u.chargeT > 0) u.chargeT -= DT; if (u.rallyT > 0) u.rallyT -= DT; if (u.ammoT > 0) u.ammoT -= DT; if (u.focusT > 0 && (u.focusT -= DT) <= 0) u.focusM = 1; if (u.bugleT > 0) u.bugleT -= DT; if (u.rushT > 0) u.rushT -= DT; if (u.skCd > 0) u.skCd -= DT * (u.ammoT > 0 ? 1.6 : 1); if (u.hitT > 0) u.hitT -= DT;
   u.solidB = u.z < 13 && u.st !== S.FALL && u.st !== S.WOUND && u.st !== S.GONE && u.st !== S.SWIM && !u.actor; u.brace = 1; u.trac = u.chargeT > 0 ? 1.5 : 1;
   if (u.st !== S.FREE) { stateTick(w, u); return; }
   if (u.wire && u.slow < .3 && !u.civ) { w.hurt(u, u.wire.def.hurt * DT, null, 'wire', 0, 0); if (u.side === 1 || u.role === 'work') { u.wire.hp -= DT * (u.role === 'work' ? 40 : 7); if (u.wire.hp <= 0) w.breakProp(u.wire, u, 0, 0); } if (u.st !== S.FREE) return; } u.wire = null;
@@ -96,11 +97,11 @@ export function act(w, u) {
   u.thinkT -= DT; if (u.tgt && (!u.tgt.live || u.tgt.st === S.WOUND || u.tgt.st === S.FALL)) { u.tgt = null; u.thinkT = Math.min(u.thinkT, .1); } if (u.thinkT <= 0) { think(w, u); if (u.st !== S.FREE) return; }
   const T = u.tgt, defend = g && g.aggr <= 0; let spd = 0, d = 1e9; u.low = false;
   // 속도: 땅, 비탈, 제압, 물건, 구령
-  const base = (u.run ? u.def.run : u.def.walk) * u.spdMul * TERR[u.terr].spd * u.slow * (u.slope ? (u.lvT > 0 ? .62 : .88) : 1) * (1 - .4 * u.supp * (u.chargeT > 0 || u.bugleT > 0 ? .25 : 1)) * (u.chargeT > 0 ? 1.42 : 1) * (u.bugleT > 0 ? 1.16 : 1) * (u.rallyT > 4.5 ? 1.3 : 1) * (g && g.side === 0 && g.aggr > 0 ? 1.1 : 1) * (.86 + .14 * u.breath);
+  const base = (u.run ? u.def.run : u.def.walk) * u.spdMul * TERR[u.terr].spd * u.slow * (u.slope ? (u.lvT > 0 ? .62 : .88) : 1) * (1 - .4 * u.supp * (u.chargeT > 0 || u.bugleT > 0 ? .25 : 1)) * (u.chargeT > 0 ? 1.42 : 1) * (u.bugleT > 0 ? 1.16 : u.rushT > 0 ? 1.12 : 1) * (u.rallyT > 4.5 ? 1.3 : 1) * (g && g.side === 0 && g.aggr > 0 ? 1.1 : 1) * (.86 + .14 * u.breath);
   if (T) {
     const dx = T.x - u.x, dy = T.y - u.y; d = Math.sqrt(dx * dx + dy * dy) || 1; const reach = u.r + T.r + (u.mel ? u.mel.reach : 0);
-    if (u.mel && d < reach && T.z < 14 && (!T.veh || T.cls === 'emp')) {                     // 맞붙음: 찌르고, 계속 민다
-      melee(w, u, T, d); u.breath = Math.max(0, u.breath - DT * (u.chargeT > 0 || u.bugleT > 0 ? .025 : defend ? .035 : .055)); const p = (u.chargeT > 0 ? 62 : defend ? 20 : 40) * (u.melT > .1 ? 1 : .6); u.wx = dx / d * p; u.wy = dy / d * p; u.ang = turnTo(u.ang, Math.atan2(dy, dx), 14 * DT); u.brace = defend ? 1.8 : 1.15; u.trac = 1.35; u.setT = 0; setAn(u, u.melT > 0 ? 'melee' : 'aim', u.melT > .43); return;
+    if (u.mel && d < reach && T.z < 14 && (!T.veh || T.cls === 'emp') && !(g.bl && g.moving && dx * g.hc + dy * g.hs < .4 * d)) {                     // 맞붙음: 찌르고, 계속 민다
+      melee(w, u, T, d); u.breath = Math.max(0, u.breath - DT * (u.chargeT > 0 || u.bugleT > 0 ? .025 : u.rushT > 0 ? .13 : defend ? .032 + .013 * Math.min(3, u.aimed) : .055)); const p = (u.chargeT > 0 ? 62 : u.rushT > 0 || u.bugleT > 0 ? 54 : defend ? 20 : 40) * (u.melT > .1 ? 1 : .6) * (.5 + .5 * u.breath); u.wx = dx / d * p; u.wy = dy / d * p; u.ang = turnTo(u.ang, Math.atan2(dy, dx), 14 * DT); const firm = defend && u.breath > .3; u.brace = firm ? 2.7 : defend ? 1.25 : 1.15; u.trac = firm ? 2.2 : 1.35; u.setT = 0; setAn(u, u.melT > 0 ? 'melee' : 'aim', u.melT > .43); return;
     }
   }
   if (u.gk === K.HOLD) { u.wx = u.wy = 0; }
@@ -113,7 +114,7 @@ export function act(w, u) {
   }
   const moving = u.wx * u.wx + u.wy * u.wy > 60, v = Math.hypot(u.vx, u.vy);
   // 숨: 맞붙고 달려들면 줄고, 방어 모드로 서서 고르면 빨리 돌아온다. 숨이 차면 찌르는 힘과 걸음이 떨어진다
-  if (u.assault && moving) u.breath = Math.max(0, u.breath - DT * .016); else if (u.breath < 1) u.breath = Math.min(1, u.breath + DT * (moving ? .035 : defend ? .13 : .05)); if (u.breath < .34 && (w.tick + u.i * 11) % 44 === 0) w.emit('pant', u.x, u.y, 25, u.ang, 0, 0, u); if (v < 16 && !moving) u.setT += DT; else u.setT = 0; u.low = !moving && (defend || u.supp > .5 || (u.w && u.w.still && u.setT > .3)); u.inCov = !!(u.cov && Math.hypot(u.cov.x - u.x, u.cov.y - u.y) < 13); u.brace = !moving && defend ? (u.supp < .6 ? 1.9 : 1.3) : 1;
+  if (u.assault && moving) u.breath = Math.max(0, u.breath - DT * .016); else if (u.breath < 1) u.breath = Math.min(1, u.breath + DT * (moving ? .035 : defend ? .13 : .05)); if (u.breath < .34 && (w.tick + u.i * 11) % 44 === 0) w.emit('pant', u.x, u.y, 25, u.ang, 0, 0, u); if (v < 16 && !moving) u.setT += DT; else u.setT = 0; u.low = !moving && (defend || u.supp > .5 || (u.w && u.w.still && u.setT > .3)); u.inCov = !!(u.cov && Math.hypot(u.cov.x - u.x, u.cov.y - u.y) < 13); u.brace = !moving && defend ? (u.breath < .3 ? 1.25 : u.supp < .6 || g.form === 'wall' ? 2.7 : 1.4) : 1; if (u.brace > 2) u.trac = 2.2;
   // 사격
   let shot = false; if (T && u.w && d < u.w.range * 1.3 && !(u.assault && u.w.range > 130 && moving && w.rng.next() < .9)) { if (u.w.kind === 'mortar' || u.w.kind === 'nade' || sees(w.M, u.x, u.y, 22, T.x, T.y, 20)) shot = fire(w, u, T, d); else if (u.gk === K.HOLD || u.gk === K.SLOT) u.blindT = (u.blindT || 0) + DT; }
   // 바라보는 곳
@@ -157,7 +158,7 @@ function walker(w, u) {
 
 // 방어하는 부대의 병사를 엄폐 자리에 앉힌다
 export function assignCovers(w, g) {
-  const M = w.M, C = M.covers; for (const u of g.units) if (u.cov) { u.cov.taken = 0; u.cov = null; } if (g.aggr > 0 || g.moving || g.broken > 0 || !C.length) return; const fx = Math.cos(g.dir), fy = Math.sin(g.dir), R = g.side ? 100 : 74;
+  const M = w.M, C = M.covers; for (const u of g.units) if (u.cov) { u.cov.taken = 0; u.cov = null; } if (g.aggr > 0 || g.moving || g.broken > 0 || !C.length) return; const fx = Math.cos(g.dir), fy = Math.sin(g.dir), R = g.side ? 100 : g.form === 'wall' ? 44 : 74;
   for (const u of g.units) { if (!u.live || u.veh || u.st === S.WOUND || u.role === 'care' || u.role === 'rear' || u.role === 'gun') continue; slotXY(w, g, u, sv); let best = null, bs = R; for (let k = 0; k < C.length; k++) { const c = C[k]; if (c.taken || (c.p && !c.p.alive)) continue; const dx = c.x - sv[0], dy = c.y - sv[1]; if (Math.abs(dx) > R || Math.abs(dy) > R) continue; if (c.p && c.nx * fx + c.ny * fy < .3) continue; const s = Math.hypot(dx, dy) - (c.q - .5) * 30; if (s < bs) { bs = s; best = c; } } if (best) { best.taken = u.id; u.cov = best; } }
 }
 export {explode};

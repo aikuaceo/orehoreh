@@ -1,8 +1,8 @@
 // g3env_b 의 둘째 도구 상자: 고지 무대들을 서로 다르게 만드는 먼 언덕(knolls), 메쌓기 돌담(dryWall), 전투마다의 큰 물건
-import { rng, rgb, mulc } from './mesh.js';
+import { rng, rgb, mulc, mixc } from './mesh.js';
 import { smoothPath } from './kit.js';
 import { P, PI, TAU, clamp, sm, mix, lod } from './kit_g3env_b.js';
-import { pools } from './kit_g3env_c.js';
+import { pools, rope } from './kit_g3env_c.js';
 
 // ── 먼 언덕: L=[[x,z,가로 반지름,세로 반지름,높이,평평한 몫=.25]…]. 돌려주는 함수는 그 자리의 땅 높이(언덕 밖은 아주 낮은 값). 무대의 height 안에서 Math.max 로 합친다 ──
 export const knolls=(L,N,{rough=.30,steep=16}={})=>(x,z)=>{ let b=-99; for(const [cx,cz,rx,rz,h,f=.25] of L){ const d0=Math.hypot((x-cx)/rx,(z-cz)/rz); if(d0>2.4) continue; const d=d0+(N.fbm(x*.055+cx*.1,z*.055+cz*.1,3)-.5)*rough; const v=h*(1-sm(f,1,d))-Math.max(0,d-1)*steep; if(v>b) b=v } return b };
@@ -58,20 +58,39 @@ export function lampPools(s,env,L,t0,{k=.5,r=1.15,n=9,dz=.6,lv}={}){ const near=
 // ── 먼 산 띠를 뒤로 물린다: 띠는 카메라에서 91~100 m 에 서 있어, 싸움이 시작되는 자리에서는 z -63 너머의 것(중앙청, 고지 꼭대기, 먼 마을)이 띠와 그 아래 안개판에 잘렸다. 보이는 각도는 그대로 두고 거리만 k 배로 ──
 export function vista(s,k=1.6){ s.vistaK=k; const H=s._hills; s._hills=function(){ H.call(this); const m=this.group.children.find(o=>o.name==='hills'); if(m){ const a=m.geometry.attributes.position.array; for(let i=0;i<a.length;i++) a[i]*=k } }; return s }
 
+// ── 구름을 비추는 탐조등: 산 너머에서 밤하늘로 비스듬히 뻗는 긴 빛. 밤에만 켜지고 아주 천천히 흔들린다. 그리기 1번, 줄기마다 삼각형 32 ──
+// beams=[[x,y,z, 옆 기울기(라디안, +는 오른쪽), 앞뒤 기울기(+는 카메라 쪽), 길이, 끝의 반너비, 흔들림(라디안)]…]. 카메라에 보이는 하늘은 지평선 위 10도 남짓이라 옆으로 많이 눕혀야 보인다(기울기 1 안팎). turns2 뒤에 불러도 된다
+export function searchlights(s,env,beams,{col='#cfdcff',a=.42,when={night:1,dusk:.5,dawn:.25,day:0},time='night',name='searchlights'}={}){
+  const T=s.THREE,S=8,o=[],d=[],p=[],id=[]; beams.forEach(([x,y,z,lean,back=0,len=90,w=7,sw=.07],b)=>{ for(let i=0;i<=S;i++) for(const e of [-1,0,1]){ o.push(x,y,z); d.push(lean,back,len,w); p.push(i/S,e,sw,b*2.1) } const k=b*(S+1)*3; for(let i=0;i<S;i++) for(const j of [0,1]){ const q=k+i*3+j; id.push(q,q+1,q+3,q+3,q+1,q+4) } });
+  const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(o,3)); g.setAttribute('d',new T.Float32BufferAttribute(d,4)); g.setAttribute('p',new T.Float32BufferAttribute(p,4)); g.setIndex(id);
+  const u={uC:{value:new T.Color(col)},uA:{value:a*(when[time]??0)},uT:{value:0}}, m=new T.ShaderMaterial({name:'env_beam',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:u,
+    vertexShader:`attribute vec4 d,p; uniform float uT; varying vec2 vQ; void main(){ float q=d.x+sin(uT*.17+p.w)*p.z; vec3 D=normalize(vec3(sin(q),cos(q),sin(d.y+cos(uT*.13+p.w)*p.z*.4))), P=position+D*p.x*d.z; vec3 e=normalize(cross(D,cameraPosition-P)); vQ=p.xy; gl_Position=projectionMatrix*viewMatrix*vec4(P+e*p.y*mix(.7,d.w,p.x),1.); }`,
+    fragmentShader:`uniform vec3 uC; uniform float uA; varying vec2 vQ; void main(){ float e=max(0.,1.-abs(vQ.y)); float k=uA*e*sqrt(e)*pow(max(0.,1.-vQ.x),1.25); if(k<.003) discard; gl_FragColor=vec4(uC*k,1.); }`});
+  const me=new T.Mesh(g,m); me.name=name; me.frustumCulled=false; me.renderOrder=-4; s.group.add(me); s.updaters.push((dt)=>{ u.uT.value+=dt; const w=a*(when[env.time||time]??0); u.uA.value+=(w-u.uA.value)*Math.min(1,dt*.5); me.visible=u.uA.value>.004 }); return me }
+
+// ── 산비탈의 들불 줄: 점들 사이에 크고 작은 불꽃을 늘어놓는다(낮은 덤불이 타는 줄). 그리기 횟수는 그대로 ──
+export function brushFire(s,pts,{step=3.4,w=[.9,1.9],h=[.8,1.7],glow=7,seed=9,dark=true}={}){ const R=rng(seed*17+3),R0=s.R; s.R=R; const Q=smoothPath(pts,step); Q.forEach(([x,z],i)=>{ if(R()<.16) return; const X=x+R.s(.7),Z=z+R.s(.7),k=R(); s.fire(X,Z,{w:w[0]+(w[1]-w[0])*k,h:h[0]+(h[1]-h[0])*k,glow:i%2?0:glow*(.7+k*.6),smoke:i%4===1,light:false}); if(dark) s.dab('burn',X,Z+1.2,2.6,1.6,{k:.8,soft:.8,rough:.6}) }); s.R=R0; return s }
+
 // ── 안개 띠 다듬기: 폭 넓은 띠는 한 장이 60~100 m 라, 카메라가 옆을 보면 주인공 앞을 가로질러 땅과 맞닿은 줄이 드러난다. 좁은 띠 여럿으로 나누고 조금만 흐르게 한다 ──
+// 띠의 밑동이 비탈에 잠기면 땅과 만나는 자리가 줄로 드러난다: 그 자리의 땅보다 위로 올려 둔다(lift).
 // kit.stage() 바로 뒤에 한 번 부른다. 그 뒤의 s.mist 는 쓰는 법이 같다(난수도 같은 만큼 써서 다른 물건의 자리가 바뀌지 않는다)
-export function mistlets(s,{c=24,run=14,far=1.6}={}){ if(far!==1) vista(s,far); const M=s.mist; s.mist=function(x,z,o={}){ const {y=1.2,w=30,h=4,n=3,run:r0=50}=o; if(w<=30) return M.call(s,x,z,{...o,run:Math.min(r0,run+6)}); const R0=s.R; for(let i=0;i<n*6;i++) R0(); s.R=rng(Math.round(Math.abs(x*7+z*13)+n)+911); const far=z<-60, C=far?c*1.5:c, st=C*.6, k=Math.max(2,Math.ceil(w*1.1/st)), m=Math.max(1,Math.round(n*.45)), H=far?h:Math.min(h,4.6), Y=far||y<0?y:Math.max(y,H*.46);
-  for(let i=0;i<k;i++) M.call(s,x+(i/(k-1)-.5)*Math.max(st,w*1.1-st),z,{...o,y:Y,h:H,w:C,n:m,run:Math.min(r0,run)}); s.R=R0; return s }; return s }
+export function mistlets(s,{c=24,run=14,far=1.6}={}){ if(far!==1) vista(s,far); const M=s.mist, top=(x,z,W)=>{ let g=-99; for(const u of [-.42,-.21,0,.21,.42]) for(const v of [-3.5,0,3.5]) g=Math.max(g,s.H(x+u*W,z+v)); return g }, lift=(x,z,y,W,H)=>y<0?y:Math.max(y,Math.min(y+7,top(x,z,W)+H*.52)); s.mist=function(x,z,o={}){ const {y=1.2,w=30,h=4,n=3,run:r0=50}=o; if(w<=30) return M.call(s,x,z,{...o,y:z<-60?y:lift(x,z,y,w,h),run:Math.min(r0,run+6)}); const R0=s.R; for(let i=0;i<n*6;i++) R0(); s.R=rng(Math.round(Math.abs(x*7+z*13)+n)+911); const far=z<-60, C=far?c*1.5:c, st=C*.6, k=Math.max(2,Math.ceil(w*1.1/st)), m=Math.max(1,Math.round(n*.45)), H=far?h:Math.min(h,4.6), Y=far||y<0?y:Math.max(y,H*.46);
+  for(let i=0;i<k;i++){ const q=x+(i/(k-1)-.5)*Math.max(st,w*1.1-st); M.call(s,q,z,{...o,y:far?Y:lift(q,z,Y,C,H),h:H,w:C,n:m,run:Math.min(r0,run)}) } s.R=R0; return s }; return s }
 
 // ── 뒤쪽 배경: '등 뒤' 시점으로 남쪽(+Z)을 볼 때 땅끝이 휑하지 않게, 어느 시점에서도 카메라보다 뒤인 z 48 너머에 덤불과 나무를 두 줄 심는다 ──
 // 잎 그림과 가는 줄기만 늘어 그리기 횟수는 그대로, 삼각형은 천 개쯤. gap(x,z) 가 참인 곳과 road(길 점 목록) 둘레는 비운다. houses=[[이름,x,z,방향=남쪽을 등짐,크기]…] 는 먼 집. finish()·done() 앞에 부른다
 const RC={summer:[['#2c6232','#578f42'],['#37723a','#6f9f4c']],spring:[['#4f8a46','#8cba5c'],['#f0c4d0','#fff0f2'],['#5a9048','#9cc866']],autumn:[['#b0502c','#de8238'],['#c4862a','#e8ba4a'],['#66743a','#98944a']],winter:[null]}, RB={summer:['#3c743a','#6c9c46'],spring:['#5c9448','#98c462'],autumn:['#a0762e','#d0a848'],winter:['#6f6458','#948674']};
-const roadGap=(pts,w)=>{ const n=pts.length,L=[[pts[0][0]*2-pts[1][0],pts[0][1]*2-pts[1][1]],...pts,[pts[n-1][0]*2-pts[n-2][0],pts[n-1][1]*2-pts[n-2][1]]]; return (x,z)=>{ for(let i=1;i<L.length;i++){ const [ax,az]=L[i-1],[bx,bz]=L[i],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1); if(Math.hypot(x-ax-dx*t,z-az-dz*t)<w) return true } return false } };
+export const roadGap=(pts,w)=>{ const n=pts.length,L=[[pts[0][0]*2-pts[1][0],pts[0][1]*2-pts[1][1]],...pts,[pts[n-1][0]*2-pts[n-2][0],pts[n-1][1]*2-pts[n-2][1]]]; return (x,z)=>{ for(let i=1;i<L.length;i++){ const [ax,az]=L[i-1],[bx,bz]=L[i],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1); if(Math.hypot(x-ax-dx*t,z-az-dz*t)<w) return true } return false } };
 export function rear(s,{season='summer',kind=null,col=null,bcol=null,z=51,x:X=66,n=24,bush=18,k:sc=[1.1,1.9],paint=.9,gap=null,road=null,rw=4.4,houses=[],seed=5,fix=true,extra=null}={}){ if(road){ const g0=gap,g1=roadGap(road,rw); gap=(x,q)=>g1(x,q)||(g0?g0(x,q):false) } for(const [nm,x,q,y=PI,k=1.1] of houses) s.place(nm,x,q,{yaw:y,s:k,line:false}); const R0=s.R,R=rng(seed*31+7),K=kind||(season==='winter'?['fir','pine','fir']:['round','round','pine']),C=col||RC[season]||RC.summer; if(s.quality==='low'){ n=Math.round(n*.7); bush=Math.round(bush*.6) } s.R=R;
-  lod(s); litFlag(s); if(fix) settle(s,{extra});
+  lod(s); litFlag(s); seasonTree(s,season); borrowBits(s); if(fix) settle(s,{extra}); guardLater(s);
   if(paint){ s.dab('grass',0,z+9,X*1.3,13,{k:paint,soft:.45,rough:.5}); s.dab('dark',0,z+8,X*1.3,9,{k:paint*.7,soft:.5,rough:.5}) }
   for(let i=0;i<bush;i++){ const x=(i/(bush-1)*2-1)*X*.92+R.s(2.2),q=z+R.s(2); if(gap&&gap(x,q)) continue; s.brushTree(x,q,{kind:'bush',s:R.r(.9,1.7),col:bcol||RB[season]||RB.summer}) }
   for(let i=0;i<n;i++){ const x=(i/(n-1)*2-1)*X+R.s(2.4),q=z+R.r(3,11); if(gap&&gap(x,q)) continue; const kd=K[i%K.length]; s.brushTree(x,q,{kind:kd,s:R.r(...sc)*(kd==='round'?1.15:1),col:kd==='pine'||kd==='fir'?null:C[i%C.length]}) } s.R=R0; return s }
+
+// ── 전봇대: kit.poles 와 같되, 싸움터 둘레의 줄만 가늘게 친다. 카메라(땅에서 5.6 m)가 전봇대 줄 높이에 떠 있어, 굵은 줄은 화면을 가로지르는 금으로 보인다 ──
+// 난수를 쓰는 차례와 전봇대 자리는 kit.poles 그대로라, s.poles(list,opts) 를 polesThin(s,list,opts) 로 바꾸어도 다른 물건은 움직이지 않는다. thin 가까운 줄, r 먼 줄의 반지름
+export function polesThin(s,list,{wires=[[-.85,7.1,.1],[-.5,7.1,.1],[.5,7.1,.1],[.85,7.1,.1]],sag=.55,col='#3a3440',cut=null,s:k=1,r=.022,thin=.010,near=14,...o}={}){ s.poles(list,{...o,s:k,cut,wires:[]}); const P=list.map(([x,z],i)=>{ const a=list[Math.max(0,i-1)],b=list[Math.min(list.length-1,i+1)],yaw=Math.atan2(b[0]-a[0],b[1]-a[1]),y=s.H(x,z),c=Math.cos(yaw),n=Math.sin(yaw); return wires.map(w=>[x+(c*w[0]+n*w[2])*k,y+w[1]*k,z+(-n*w[0]+c*w[2])*k]) });
+  for(let i=0;i<P.length-1;i++){ if(cut&&cut.includes(i)) continue; const q=Math.min(s.outDist(...list[i]),s.outDist(...list[i+1]))<near; for(let j=0;j<wires.length;j++) rope(s,P[i][j],P[i+1][j],{sag,r:q?thin:r,col,n:6,sides:3}) } return s }
 
 // ── 먼 배·먼 건물 한 무리만 안개를 옅게: 이름이 name 인 그물의 안개 짙기 한도를 k 로 바꾼다(만든 직후, 처음 그리기 전에 부른다) ──
 export function clearFar(s,name,k=.35){ const V=s.THREE.Vector4,F=s.pal.fog||{}; s.group.traverse(o=>{ if(o.name===name&&o.material?.uniforms?.uFogP) o.material.uniforms.uFogP={value:new V(F.d0??24,F.d1??150,F.h??.012,k)} }); return s }
@@ -83,5 +102,36 @@ export function settle(s,{max=3.4,extra=null}={}){ const K=s.kit.pieces,nm=new M
     const w=b[3]-b[0],d=b[5]-b[2]; let hi=-1e9,lo=1e9; for(const [u,v] of [[.5,.5],[.14,.14],[.86,.14],[.14,.86],[.86,.86]]){ const x=b[0]+w*u,z=b[2]+d*v,y=b[1],g=m[1]*x+m[5]*y+m[9]*z+m[13]-s.H(m[0]*x+m[4]*y+m[8]*z+m[12],m[2]*x+m[6]*y+m[10]*z+m[14]); hi=Math.max(hi,g); lo=Math.min(lo,g) }
     if(hi>.35&&lo<.3){ m[13]-=Math.min(max,hi-.15); n++ } } return n }
 
+// ── 몸이 바위를 뚫고 지나가지 않게: 놀이 자리에 선 큰 바위·나무·수레·장애물 가운데 막는 것이 없는 것을 찾아 둥근 막힘을 놓는다. 문·길·약속한 자리·부서지는 것과 한가운데 빈터(arena)는 비켜서 반지름을 줄이고, 너무 작아지면 놓지 않는다 ──
+// 바위·나무·수레·볏가리·벙커·장애물만 막는다(GROCK, GTREE). 부두·배다리·판자처럼 사람이 밟고 다니는 것은 넣지 않는다. rear() 를 부른 무대에서는 다 지은 뒤 게임이 env.blockers 를 처음 읽을 때 저절로 한 번 돈다
+const GROCK=/^(rock|boulder|hedgehog|spikes|c_sheaf|cart|bunker|bundle|sandbags$)/, GTREE=/^(pine|bare|snag|tree|zelkova|fir|poplar|willow|elm|ginkgo|persimmon)/;
+export function guard(s,env,{arena=[-13,-19,13,27],min=.4}={}){ const K=s.kit.pieces,nm=new Map(); for(const k in K) nm.set(K[k],k); const B=s.bounds,keep=[],pt=(p)=>Array.isArray(p)?p:[p.x,p.z]; let n=0;
+  for(const g of env.gates||[]) keep.push([g.x,g.z,1.9]); for(const p of Object.values(env.paths||{})){ const Q=p.map(pt); for(let i=0;i<Q.length;i++){ const a=Q[i],b=Q[Math.min(i+1,Q.length-1)],c=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.2)); for(let k=0;k<c;k++) keep.push([mix(a[0],b[0],k/c),mix(a[1],b[1],k/c),.95]) } }
+  for(const p of Object.values(env.spots||{})) for(const q of Array.isArray(p)&&typeof p[0]!=='number'?p:[p]){ const [x,z]=pt(q); keep.push([x,z,1.1]) } for(const b of env.breakables||[]) keep.push([b.x,b.z,(b.r||.5)*.7]); { const q=pt(env.spawn||s.spawn||[0,18]); keep.push([q[0],q[1],2.4]) }
+  const hit=(x,z)=>s.blockers.some(b=>b.r!==undefined?Math.hypot(x-b.x,z-b.z)<b.r+.2:x>b.x0-.2&&x<b.x1+.2&&z>b.z0-.2&&z<b.z1+.2);
+  const put=(x,z,r,h)=>{ if(x<B.x0-r||x>B.x1+r||z<B.z0-r||z>B.z1+r) return; r=Math.min(r,Math.max(arena[0]-x,x-arena[2],arena[1]-z,z-arena[3])); for(const k of keep) r=Math.min(r,Math.hypot(x-k[0],z-k[1])-k[2]); if(r<min) return; s.blockers.push(h<1.25?{x,z,r,h,low:true,by:'guard'}:{x,z,r,h,by:'guard'}); n++ }; // low: 낮은 것은 총알을 막지 않는다
+  for(const it of s.items.slice()){ const b=it.piece?.box,m=it.m,name=nm.get(it.piece); if(!b||!m||!name||!(GROCK.test(name)||GTREE.test(name))) continue; const X=[Math.hypot(m[0],m[1],m[2]),Math.hypot(m[4],m[5],m[6]),Math.hypot(m[8],m[9],m[10])],W=(b[3]-b[0])*X[0],D=(b[5]-b[2])*X[2]; let y0=1e9,y1=-1e9; for(let i=0;i<8;i++){ const y=m[1]*b[i&1?3:0]+m[5]*b[i&2?4:1]+m[9]*b[i&4?5:2]+m[13]; y0=Math.min(y0,y); y1=Math.max(y1,y) }
+    const ux=(b[0]+b[3])/2,uy=(b[1]+b[4])/2,uz=(b[2]+b[5])/2,cx=m[0]*ux+m[4]*uy+m[8]*uz+m[12],cz=m[2]*ux+m[6]*uy+m[10]*uz+m[14],g=s.H(cx,cz),top=y1-g; if(top<.9||y0-g>1.2) continue; if(GTREE.test(name)){ if(!hit(m[12],m[14])) put(m[12],m[14],.5,4); continue } const lo=Math.min(W,D),hi=Math.max(W,D); if(lo<.55||hit(cx,cz)) continue;
+    const c=hi/lo<1.6?1:Math.ceil(hi/lo),r=c>1?lo*.46:(W+D)*.20,ax=W>D?[m[0]/X[0],m[2]/X[0]]:[m[8]/X[2],m[10]/X[2]]; for(let i=0;i<c;i++){ const t=c>1?mix(-.5,.5,(i+.5)/c)*(hi-lo*.2):0; put(cx+ax[0]*t,cz+ax[1]*t,r,top) } } return n }
+// ── 차가 지나갈 길(점 목록)에 걸린 바위와 꽂힌 것을 치운다. w 는 길의 반너비. finish()·done()·contract() 앞에 부른다(나무는 잎을 따로 그리므로 치우지 않는다) ──
+export function clearLane(s,pts,w=1.5,re=/^(rock|boulder|b_|stake|stuck|rifle|shovel|hedgehog|wire|spikes)/){ const K=s.kit.pieces,nm=new Map(); for(const k in K) nm.set(K[k],k); const off=(x,z)=>{ let d=1e9; for(let i=1;i<pts.length;i++){ const [ax,az]=pts[i-1],[bx,bz]=pts[i],dx=bx-ax,dz=bz-az,t=clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1),0,1); d=Math.min(d,Math.hypot(x-ax-dx*t,z-az-dz*t)) } return d };
+  s.items=s.items.filter(it=>{ const n=nm.get(it.piece),b=it.piece?.box,m=it.m; if(!n||!b||!m||!re.test(n)) return true; const r=.42*Math.min((b[3]-b[0])*Math.hypot(m[0],m[1],m[2]),(b[5]-b[2])*Math.hypot(m[8],m[9],m[10])); return off(m[12],m[14])>w+r }); return s }
+// 파편이 구워지지 않은 부서지는 것(긴 상자, 열린 탄약 상자, 말뚝 장애물)에는 비슷한 물건의 파편을 빌려 준다. 없으면 맞는 순간 그냥 사라진다
+const BITS={crate_long:'crate',ammo_open:'ammo',spikes:'fence'};
+export const borrowBits=(s)=>{ const K=s.kit.pieces; for(const k in BITS) if(K[k]&&!K[k+'#0']) for(let i=0;K[BITS[k]+'#'+i];i++) K[k+'#'+i]=K[BITS[k]+'#'+i]; return s };
+export const guardLater=(s)=>{ const F=s.finish; s.finish=function(...a){ const env=F.apply(this,a); let ok=false; Object.defineProperty(env,'blockers',{configurable:true,enumerable:true,get(){ if(!ok&&env.spots&&env.paths){ ok=true; guard(s,env) } return s.blockers },set(v){ s.blockers=v }}); return env }; return s };
+
 // ── 부서지는 깃발은 빛을 등지면 검은 판으로 보인다. 천만 스스로 조금 빛나는 한 벌을 이 무대에만 만든다(그늘빛이 어두울수록 조금 더). rear() 가 부른다 ──
+// ── 부서지는 작은 나무(smalltree)를 철에 맞게: 본디 조각은 어느 철이나 여름 초록이라 눈밭과 단풍 속에서 튄다. 겨울에는 눈 얹힌 어린 전나무, 가을에는 물든 나무로 점 색만 바꾼다(부서진 조각도 함께). rear() 가 부른다 ──
+const STREE={winter:['#33524a','#d5e0ee','#ffffff'],autumn:['#8f4526','#cc7430','#f0b84c']};
+export function seasonTree(s,season){ const C=(STREE[season]||[]).map(rgb),K=s.kit.pieces; if(!C.length) return s; for(const n of ['smalltree','smalltree#0','smalltree#1','smalltree#2','smalltree#3']){ const p=K[n]; if(!p||p.b_season) continue; const col=p.col.slice(); for(let i=0;i<p.n;i++){ const r=col[i*4],g=col[i*4+1],b=col[i*4+2]; if(!(g>r&&g>b)) continue; const k=clamp((g-106)/65,0,1),q=k<.5?mixc(C[0],C[1],k*2):mixc(C[1],C[2],k*2-1); for(let c=0;c<3;c++) col[i*4+c]=Math.round(clamp(q[c],0,1)*255) } K[n]=Object.assign({},p,{col,b_season:season}) } return s }
 export function litFlag(s,k=null){ const K=s.kit.pieces,L=s.pal.light||{},c=rgb(L.shadowTint||'#8080a0').map(v=>Math.pow(v,2.2)),g=k??clamp(.17-.36*(c[0]*.3+c[1]*.59+c[2]*.11)*(L.amb??1),.05,.15); for(const n of ['flag','flag#0','flag#1','flag#2']){ const p=K[n]; if(!p||p.b_lit) continue; const aux=p.aux.slice(); for(let i=0;i<p.n;i++){ const r=p.col[i*4],q=p.col[i*4+1],b=p.col[i*4+2]; if(r>110&&r>q*1.8&&r>b*1.8) aux[i*4+2]=Math.max(aux[i*4+2],Math.round(g*255)) } K[n]=Object.assign({},p,{aux,b_lit:g}) } return g }
+
+// ── 사람이 매달려 내려오는 낙하산 하나(싸움터에서 움직이는 것에 쓴다. 땅에 놓는 것은 canopy): 원점 = 발. 폭마다 부푼 천, 어두운 이음매, 물결진 아랫단, 꼭대기 구멍, 어깨로 모이는 줄 ──
+// 정점색 재질에 쓴다: toon.toonMat({color:'#ffffff',vertexColors:true,side:T.DoubleSide,rim:.3}).  r 반지름, y 천 가운데 높이(r 의 배), k 납작함, hip 줄이 모이는 높이. 삼각형 n*(rows*4+1)
+export function paraGeo(T,r=2.05,{n=14,rows=4,c1='#fdf8ec',c2='#e7dcc4',seam='#9c8b6b',vent='#7d7058',line='#cfc5a8',y=1.55,k=.70,hip=1.4,lines=true}={}){ const p=[],nn=[],c=[],I=[],[A,B,S,V,L]=[c1,c2,seam,vent,line].map(v=>new T.Color(v)),q=new T.Color(),da=TAU/n,t0=.12,t1=PI*.475;
+  const put=(X,Y,Z,a,b,d,col)=>{ p.push(X,Y,Z); nn.push(a,b,d); c.push(col.r,col.g,col.b); return p.length/3-1 }, rim=(a,t,u)=>{ const e=1-Math.abs(u*2-1),w=t>t1-.01?1:0,R=r*Math.sin(t)*(1+.07*e*Math.sin(t)); return [Math.sin(a)*R,(Math.cos(t)*k+y)*r+w*e*.10*r,Math.cos(a)*R] };
+  for(let i=0;i<n;i++){ const id=[]; for(let j=0;j<=rows;j++){ const t=t0+(t1-t0)*Math.pow(j/rows,.85); for(const u of [0,.5,1]){ const a=(i+u)*da,f=(i+.5+(u-.5)*2.1)*da,[X,Y,Z]=rim(a,t,u),l=Math.hypot(Math.sin(t),Math.cos(t)/k); q.copy(i%2?A:B); if(u!==.5) q.lerp(S,.62); if(!j) q.lerp(V,.55); if(j===rows) q.lerp(S,.22); id.push(put(X,Y,Z,Math.sin(f)*Math.sin(t)/l,Math.cos(t)/k/l,Math.cos(f)*Math.sin(t)/l,q)) } }
+    for(let j=0;j<rows;j++) for(let u=0;u<2;u++){ const a=id[j*3+u],b=id[j*3+u+1],d=id[j*3+3+u],e=id[j*3+4+u]; I.push(a,d,b,b,d,e) }
+    if(lines){ const a=i*da,[X,Y,Z]=rim(a,t1,0),w=.016,s=Math.cos(a)*w,o=-Math.sin(a)*w; I.push(put(X-s,Y,Z-o,0,1,0,L),put(X+s,Y,Z+o,0,1,0,L),put(0,hip,0,0,1,0,L)) } }
+  const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(p,3)); g.setAttribute('normal',new T.Float32BufferAttribute(nn,3)); g.setAttribute('color',new T.Float32BufferAttribute(c,3)); g.setIndex(I); return g }

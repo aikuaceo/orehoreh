@@ -75,24 +75,30 @@ def burst(s, per, k=1.):
     t, T = s.t, s.dur; n = int(round(T / per)); x = (t % per) / per; a = np.exp(-x * 2.6) * (1 - np.exp(-x * 22)); a = a / a.max(); r = np.random.default_rng(4); j = r.normal(size=(n, 3)); i = np.minimum((t / per).astype(int), n - 1); amp = 1 + .25 * j[i, 0]; s.bk = .013 * k * a * amp + .004; s.bc = -.75 * k * a * amp + wob(t, T, .5, 7, 1, 3); s.bw = .5 * k * a * j[i, 1] + wob(t, T, .6, 8, 1, 3); s.chest[:, 1] -= .5 * k * a; s.chest[:, 0] -= .7 * k * a; s.pel[:, 2] -= .002 * k * a; s.meta['events'] = [[round(q * per, 3), 'shot'] for q in range(n)]; return s
 
 # ================================================================== kneeling
-KN_CARRY = ((-.150, -.006, .195), (31, -12, 4))
+KN_CARRY = ((-.155, .000, .225), (31, -12, 4))
 def kneel_base(s, t, T, sway=1.):
     """right knee on the ground, left foot forward, sitting on the right heel"""
     h = s.h; f = s.foot['l']; f.p[:, 0] = .100 * h; f.p[:, 2] = .400 * h; f.yaw[:] = -4; f.knee[:] = 6; s.pel_r[:] = cat(-46 + wob(t, T, .6 * sway, 1), 5, 0); s.chest[:] = cat(-44 + wob(t, T, .7 * sway, 2), 12, 4); s.clav['r'][:, 0] += 7; s.clav['r'][:, 1] += 5
     kneel(s, 'r', (-.285, .200), back=-24, roll=76, pel=(-.030, -.045)); return s
+def aim_kneel(s, t, T, sway=1.):
+    """kneel_base for a shooter: the left knee stands above its foot and under the elbow of the supporting arm (it leaned 30 cm inwards before)"""
+    kneel_base(s, t, T, sway); f = s.foot['l']; f.p[:, 0] = .080 * s.h; f.yaw[:] = -2; f.knee[:] = 24; return s
+def rest_kneel(s):
+    """resting version of kneel_base: hips turned back to the front, left knee above its foot, so that the left arm passes inside the knee (it went through the thigh before)"""
+    f = s.foot['l']; f.p[:, 0] = .080 * s.h; f.yaw[:] = -2; f.knee[:] = 19; kneel(s, 'r', (-.235, .235), back=-12, roll=76, pel=(-.030, -.045)); return s
 @clip('crouch_aim', 'g2', 'g3')
 def crouch_aim(R):
-    s = start(R, 'crouch_aim', 4.0, True); t, T = s.t, s.dur; kneel_base(s, t, T); breathe(s, .55); aim(s, cat(wob(t, T, .35, 5), wob(t, T, .3, 6) + .4 * s.breath, -4 + 0 * t)); return aim_arms(s)
+    s = start(R, 'crouch_aim', 4.0, True); t, T = s.t, s.dur; aim_kneel(s, t, T); breathe(s, .55); aim(s, cat(wob(t, T, .35, 5), wob(t, T, .3, 6) + .4 * s.breath, -4 + 0 * t)); return aim_arms(s)
 @clip('crouch_fire', 'g2', 'g3')
 def crouch_fire(R):
-    s = start(R, 'crouch_fire', .70); t = s.t; kneel_base(s, t, 1., 0); k, c = shot(s, [.05]); aim(s, cat(.25 * c, c, -4 + 0 * t), kick=k); return aim_arms(s)
+    s = start(R, 'crouch_fire', .70); t = s.t; aim_kneel(s, t, 1., 0); k, c = shot(s, [.05]); aim(s, cat(.25 * c, c, -4 + 0 * t), kick=k); return aim_arms(s)
 @clip('crouch_burst', 'g2')
 def crouch_burst(R):
-    s = start(R, 'crouch_burst', .60, True); t = s.t; kneel_base(s, t, 1., 0); burst(s, .10); aim(s, cat(s.bw * .5, s.bc, -4 + 0 * t), kick=s.bk); return aim_arms(s)
+    s = start(R, 'crouch_burst', .60, True); t = s.t; aim_kneel(s, t, 1., 0); burst(s, .10); aim(s, cat(s.bw * .5, s.bc, -4 + 0 * t), kick=s.bk); return aim_arms(s)
 @clip('crouch_idle', 'g2', 'g3')
 def crouch_idle(R):
     s = start(R, 'crouch_idle', 6.0, True); t, T = s.t, s.dur; kneel_base(s, t, T); breathe(s, 1.); lk = K(t, [(0, -4), (.9, -6), (1.4, 24, 'f'), (2.6, 20), (3.2, -30, 'f'), (4.6, -26), (5.3, -6, 'f')], T)
-    s.pel_r[:] = cat(-22 + 0 * t, 5, 0); s.chest[:] = cat(-16 + .22 * lag(lk, 60, .08, True), 13 - 1.6 * s.breath, 1.5); s.head[:] = cat(lk, 4 + wob(t, T, 2, 3), -.08 * lk); kneel(s, 'r', (-.235, .235), back=-12, roll=76, pel=(-.030, -.045)); s.clav['r'][:] *= .3
+    s.pel_r[:] = cat(-22 + 0 * t, 5, 0); s.chest[:] = cat(-16 + .22 * lag(lk, 60, .08, True), 13 - 1.6 * s.breath, 1.5); s.head[:] = cat(lk, 4 + wob(t, T, 2, 3), -.08 * lk); rest_kneel(s); s.clav['r'][:] *= .3
     carry(s, KN_CARRY, add_p=cat(0 * t, .006 * s.breath, wob(t, T, .004, 5)), add_r=cat(wob(t, T, 1.5, 6), wob(t, T, 1.5, 7) - 1.2 * s.breath, 0 * t)); return s
 
 # ================================================================== prone
@@ -114,8 +120,9 @@ def run_crouch(R):
     s = start(R, 'run_crouch', .62, True); t = s.t; T = s.dur; h = s.h; w = 2 * np.pi / T; D = .41
     gait(s, 2.9 * h, D, -.03, hs=-10, to=50, flat=.08, rise=.23, width=.085, yaw=9, tz=-.5, swing=[(.24, -.36, .26, 74), (.50, -.05, .315, 64), (.78, .325, .20, 8)])
     p = 2 * w * t - 2 * np.pi * D; s.pel[:, 1] = -.245 * h - .018 * h * np.cos(p); s.pel[:, 0] = .014 * h * np.sin(w * t + .1); s.pel[:, 2] = -.055 * h + .010 * h * np.sin(p); s.pel_r[:] = cat(-8 * np.cos(w * t - .3), 27 + 1.8 * np.cos(p - .5), 3.5 * np.sin(w * t + .15)); s.chest[:] = cat(6.5 * np.cos(w * t - .7), 43 + 2 * np.cos(p - 1.1), -2.5 * np.sin(w * t)); s.head[:] = cat(1.5 * np.cos(w * t - 1.), 11 - 1.2 * np.cos(p - 1.1), 0 * t); b = np.cos(p - 1.3)
-    carry(s, ((-.150, -.075, .235), (50, -4, 6)), add_p=cat(-.010 * np.sin(w * t - .3), -.009 * b, .006 * np.sin(p)), add_r=cat(-4 * np.cos(w * t - 1.), 3 * b, 3 * np.sin(w * t - .7)))
+    carry(s, ((-.160, .100, .250), (44, -24, 6)), add_p=cat(-.010 * np.sin(w * t - .3), -.009 * b, .006 * np.sin(p)), add_r=cat(-4 * np.cos(w * t - 1.), 3 * b, 3 * np.sin(w * t - .7)))
     for k in S2: s.clav[k][:, 0] += 3 - 1.5 * b
+    for k in S2: s.hand[k].pole[:] = (.60 * SG[k], -.45, -.30)      # rifle high in front of the chest: the raised thigh passes under the arms
     return s
 
 # ================================================================== free hands: standing people
@@ -222,17 +229,17 @@ def ready(R):
 def work_path(s, keys):
     """weapon path in the chest frame for reloads: keys (t, p, (yaw,pitch,roll), mode)"""
     L = s.dur if s.loop else None; p = K(s.t, [(k[0], tuple(k[1]), *(k[3:] or ('s',))) for k in keys], L); q = KQ(s.t, [(k[0], ypr(*k[2]), *(k[3:] or ('s',))) for k in keys], L); return p, q
-def reload_core(s, c0=((-.150, .0, .195), (40, 24, 10))):
+def reload_core(s, c0=((-.150, .0, .195), (40, 24, 10)), d=(0, 0, 0)):
     """bolt open, clip from the belt, press in, bolt shut. Weapon tucked under the right arm, muzzle up-left"""
     t, h = s.t, s.h; dip = .012 * (pulse(t, 1.66, 1.78, 1.84, 1.95)); jol = .010 * pulse(t, .74, .84, .88, 1.05) - .010 * pulse(t, 2.02, 2.10, 2.14, 2.26)
-    p, q = work_path(s, [(0, *c0), (.42, (-.110, -.055, .200), (34, -24, -34), 'f'), (1.2, (-.112, -.060, .200), (35, -26, -36)), (2.25, (-.110, -.055, .200), (34, -24, -34), 'f'), (2.75, *c0, 'f')]); p = p + qrot(q, cat(0 * t, 0 * t, -jol)); p[:, 1] -= dip; s.weapon(p * h, q=q, space=s.chest_frame())
+    p, q = work_path(s, [(0, *c0), (.42, (-.110, -.055, .200), (34, -24, -34), 'f'), (1.2, (-.112, -.060, .200), (35, -26, -36)), (2.25, (-.110, -.055, .200), (34, -24, -34), 'f'), (2.75, *c0, 'f')]); p = p + qrot(q, cat(0 * t, 0 * t, -jol)) + np.array(d) * K(t, [(0, 0), (.42, 1), (2.25, 1), (2.75, 0)])[:, None]; p[:, 1] -= dip; s.weapon(p * h, q=q, space=s.chest_frame())
     U, B = (.62, -.32, .72), (-.40, -.60, -.70); side = ([.30, -.20, .93], [.93, .10, -.30]); top = ([.55, -.35, .76], [.40, -.80, -.45]); belt = ([.35, -.82, .45], [.25, -.35, -.90])
     reach(s, 'r', [(0, 'gun', 'rifle', 0), (.36, 'gun', 'rifle', 0), (.62, 'gun', (-.048, .040, .100), side, 'f'), (.72, 'gun', (-.048, .046, .100), side, 'f'), (.86, 'gun', (-.048, .046, .010), side, 'f'), (1.04, 'chest', (-.170, -.20, .20), belt), (1.20, 'pelvis', (-.105, .115, .135), belt, 'f'), (1.30, 'pelvis', (-.105, .115, .135), belt, 'f'), (1.60, 'gun', (-.012, .135, .085), top, 'f'), (1.80, 'gun', (-.010, .098, .080), top, 'f'), (1.92, 'gun', (-.035, .100, .070), top), (2.02, 'gun', (-.048, .046, .010), side, 'f'), (2.12, 'gun', (-.048, .046, .105), side, 'f'), (2.40, 'gun', 'rifle', 0, 'f'), (3, 'gun', 'rifle', 0)])
     s.fingers('r', [(0, 'trigger'), (.36, 'trigger'), (.6, 'support'), (.9, 'grip*.6+relax*.4'), (1.06, 'relax'), (1.28, 'pinch'), (1.62, 'pinch'), (1.85, 'pinch*.5+flat*.5'), (2.02, 'support'), (2.16, 'support'), (2.4, 'trigger')]); s.hand['r'].pole[:] = (-.60, -.70, -.40); s.meta['events'] = [[.86, 'bolt_open'], [1.3, 'clip_out'], [1.8, 'clip_in'], [2.12, 'bolt_close']]; return s
 @clip('reload', 'g2')
 def reload(R):
     """kneeling reload"""
-    s = start(R, 'reload', 2.9); t = s.t; kneel_base(s, t, 1., 0); d = pulse(t, .1, .5, 2.2, 2.75); s.pel_r[:] = cat(-24 + 0 * t, 5, 0); s.chest[:] = cat(-16 - 4 * d, 13 + 5 * d, 2 * d); kneel(s, 'r', (-.235, .235), back=-12, roll=76, pel=(-.030, -.045)); s.clav['r'][:] = 0; s.head[:] = cat(-3 + 9 * d + 5 * pulse(t, 1.0, 1.15, 1.3, 1.5) * -2, 5 + 27 * d + 6 * pulse(t, 1.0, 1.15, 1.3, 1.5), -3 * d); return reload_core(s, KN_CARRY)
+    s = start(R, 'reload', 2.9); t = s.t; kneel_base(s, t, 1., 0); d = pulse(t, .1, .5, 2.2, 2.75); s.pel_r[:] = cat(-24 + 0 * t, 5, 0); s.chest[:] = cat(-16 - 4 * d, 13 + 5 * d, 2 * d); rest_kneel(s); s.clav['r'][:] = 0; s.head[:] = cat(-3 + 9 * d + 5 * pulse(t, 1.0, 1.15, 1.3, 1.5) * -2, 5 + 27 * d + 6 * pulse(t, 1.0, 1.15, 1.3, 1.5), -3 * d); return reload_core(s, KN_CARRY, (-.020, .020, .035))
 @clip('reload_stand', 'g2')
 def reload_stand(R):
     s = start(R, 'reload_stand', 2.9); t = s.t; ready_pose(s); d = pulse(t, .1, .5, 2.2, 2.75); s.pel[:, 1] -= .012 * d; s.chest[:] = cat(-10 - 4 * d, 9 + 5 * d, 2 * d); s.head[:] = cat(9 * d - 10 * pulse(t, 1.0, 1.15, 1.3, 1.5), 4 + 26 * d + 6 * pulse(t, 1.0, 1.15, 1.3, 1.5), -3 * d); fit_legs(s, 8); return reload_core(s)
@@ -244,7 +251,7 @@ def bolt_core(s, r, roll, arms):
 @clip('stand_bolt', 'g2')
 def stand_bolt(R): s = start(R, 'stand_bolt', 1.10); st_aim(s, 0); fit_legs(s, 9); return bolt_core(s, np.array([0, -.2, -4.]), 20., aim_arms)
 @clip('crouch_bolt', 'g2')
-def crouch_bolt(R): s = start(R, 'crouch_bolt', 1.10); kneel_base(s, s.t, 1., 0); return bolt_core(s, np.array([0, 0, -4.]), 20., aim_arms)
+def crouch_bolt(R): s = start(R, 'crouch_bolt', 1.10); aim_kneel(s, s.t, 1., 0); return bolt_core(s, np.array([0, 0, -4.]), 20., aim_arms)
 @clip('prone_bolt', 'g2')
 def prone_bolt(R): s = start(R, 'prone_bolt', 1.10); prone_base(s, 0); return bolt_core(s, np.array([0, 0, -3.]), 14., prone_arms)
 
@@ -267,7 +274,7 @@ def throw(R):
     # the rifle stays in the left hand at its balance; it swings forward as a counterweight
     left_carry(s, [(0, 'root', (.300, .545, .330), (32, -80, 0)), (.72, 'root', (.300, .545, .330), (32, -80, 0)), (1.08, 'chest', (.205, -.030, .400), (40, -46, -14)), (1.20, 'chest', (.250, -.050, .390), (36, -44, -16)), (1.34, 'chest', (.320, -.130, .230), (34, -52, -18)), (1.55, 'chest', (.330, -.210, .150), (30, -62, -16)), (2.02, 'root', (.330, .640, .330), (30, -76, -4)), (2.40, 'root', (.300, .545, .330), (32, -80, 0), 'f'), (2.6, 'root', (.300, .545, .330), (32, -80, 0))]); s.meta.update(prop='rifle', release=1.30, events=[[.62, 'pin'], [1.30, 'release']])
     # right arm: belt -> pin -> back -> whip
-    reach(s, 'r', [(0, 'chest', (-.190, -.190, .140), ([.25, -.80, .50], [.75, .35, .20])), (.16, 'pelvis', (-.150, .130, .120), ([.35, -.80, .45], [.75, .30, .20]), 'f'), (.24, 'pelvis', (-.150, .130, .120), ([.35, -.80, .45], [.75, .30, .20]), 'f'), (.52, 'chest', (.020, -.050, .270), ([.72, .10, .66], [.45, -.30, -.60]), 'f'), (.64, 'chest', (-.020, -.040, .270), ([.72, .10, .66], [.45, -.30, -.60])), (.86, 'chest', (-.240, .020, .120), ([.10, .60, .55], [.70, .20, .30]))], w=[(0, 1), (.80, 1), (1.02, 0), (1.95, 0), (2.45, 1)]); a = s.hand['r']; a.pole[:] = (-.70, -.60, -.35)
+    reach(s, 'r', [(0, 'chest', (-0.23, -0.15, 0.15), ([.25, -.80, .50], [.75, .35, .20])), (.16, 'pelvis', (-.150, .130, .120), ([.35, -.80, .45], [.75, .30, .20]), 'f'), (.24, 'pelvis', (-.150, .130, .120), ([.35, -.80, .45], [.75, .30, .20]), 'f'), (.52, 'chest', (.020, -.050, .270), ([.72, .10, .66], [.45, -.30, -.60]), 'f'), (.64, 'chest', (-.020, -.040, .270), ([.72, .10, .66], [.45, -.30, -.60])), (.86, 'chest', (-.240, .020, .120), ([.10, .60, .55], [.70, .20, .30]))], w=[(0, 1), (.80, 1), (1.02, 0), (1.95, 0), (2.45, 1)]); a = s.hand['r']; a.pole[:] = (-.70, -.60, -.35)
     a.fk[:] = K(t, [(0, (10, 14, 20, 80, 0, 0, 0)), (.80, (10, 40, -20, 95, 10, -10, 0)), (1.06, (-34, 92, -72, 98, 24, -34, 0)), (1.15, (-26, 100, -96, 112, 24, -40, 0)), (1.225, (24, 116, -94, 104, 20, -44, 0)), (1.30, (84, 122, -42, 34, 14, 2, 0)), (1.37, (96, 88, 6, 12, 14, 44, 0)), (1.52, (72, 14, 42, 22, 22, 32, 0)), (1.78, (44, -4, 40, 48, 18, 10, 0)), (2.1, (24, 6, 28, 72, 8, 6, 0)), (2.6, (10, 14, 20, 80, 0, 0, 0))]); s.clav['r'][:, 0] += 9 * pulse(t, .95, 1.15, 1.3, 1.6); s.clav['r'][:, 1] += -14 * pulse(t, .9, 1.08, 1.14, 1.24) + 16 * pulse(t, 1.22, 1.33, 1.5, 1.9)
     s.fingers('r', [(0, 'relax'), (.14, 'relax'), (.26, 'grip*.8+support*.2'), (1.27, 'grip*.8+support*.2'), (1.33, 'open'), (1.7, 'relax')]); return s
 
@@ -297,9 +304,9 @@ def cower(R):
 @clip('duck', 'g2', 'g3')
 def duck(R):
     """a flinch behind cover: head down, one hand on the helmet, up again"""
-    s = start(R, 'duck', 1.6); t = s.t; kneel_base(s, t, 1., 0); d = K(t, [(0, 0), (.10, .5), (.20, 1.05), (.36, .95), (.85, .9), (1.6, 0, 'f')]); s.pel_r[:] = cat(-22 + 0 * t, 5 + 12 * d, 0); s.chest[:] = cat(-16 + 6 * d, 13 + 34 * d, 1.5 + 4 * d); s.head[:] = cat(-4 + 4 * d, 4 + 44 * d, 4 * d); kneel(s, 'r', (-.235, .235), back=-12, roll=76, pel=(-.030, -.045)); s.clav['r'][:] = 0
+    s = start(R, 'duck', 1.6); t = s.t; kneel_base(s, t, 1., 0); d = K(t, [(0, 0), (.10, .5), (.20, 1.05), (.36, .95), (.85, .9), (1.6, 0, 'f')]); s.pel_r[:] = cat(-22 + 0 * t, 5 + 12 * d, 0); s.chest[:] = cat(-16 + 6 * d, 13 + 34 * d, 1.5 + 4 * d); s.head[:] = cat(-4 + 4 * d, 4 + 44 * d, 4 * d); rest_kneel(s); s.clav['r'][:] = 0
     for k in S2: s.clav[k][:, 0] += 13 * d
-    carry(s, KN_CARRY, ((-.160, -.060, .185), (30, -34, 0)), d); m = ([-.55, .30, -.76], [-.30, -.90, .10]); reach(s, 'l', [(0, 'gun', 'rifle', 0), (.22, 'head', (.062, .165, .010), m, 'f'), (.9, 'head', (.062, .165, .010), m, 'f'), (1.45, 'gun', 'rifle', 0, 'f'), (3, 'gun', 'rifle', 0)]); s.hand['l'].pole[:] = (.80, -.30, .50); s.fingers('l', [(0, 'support'), (.18, 'cup'), (.95, 'cup'), (1.45, 'support')]); return s
+    carry(s, KN_CARRY, ((-.160, -.060, .185), (30, -34, 0)), d); m = ([-.55, .30, -.76], [-.30, -.90, .10]); reach(s, 'l', [(0, 'gun', 'rifle', 0), (.22, 'head', (.062, .165, .010), m, 'f'), (.9, 'head', (.062, .165, .010), m, 'f'), (1.45, 'gun', 'rifle', 0, 'f'), (3, 'gun', 'rifle', 0)]); s.hand['l'].pole[:] = K(t, [(0, (.35, -.75, -.55)), (.08, (.35, -.75, -.55)), (.22, (.80, -.30, .50)), (.95, (.80, -.30, .50)), (1.30, (.35, -.75, -.55)), (2, (.35, -.75, -.55))]); s.fingers('l', [(0, 'support'), (.18, 'cup'), (.95, 'cup'), (1.45, 'support')]); return s
 
 import clips2  # noqa  (registers the clips of the other files)
 import clips3  # noqa
