@@ -100,4 +100,15 @@ public class StartTest {
     p.error("시험"); p.awake(true); p.checking(true); idle(); p.share("결과"); idle(); Intent s = shadowOf(a).getNextStartedActivity(); assertEquals(Intent.ACTION_CHOOSER, s.getAction()); p.home(); idle(); assertTrue(at().endsWith("/hub/index.html"));
     a.awake(false); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(11)); assertEquals("10분 동안 손대지 않으면 화면이 꺼질 수 있다", 0, a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   }
+
+  /** 필살기 진동: 게임이 준 무늬로 울리고, 빈 무늬에 멈추고, 엉터리 무늬에는 아무 일도 없어야 한다 */
+  @Test public void 진동을_울린다() {
+    Phone p = (Phone) in(a, "phone"); android.os.Vibrator v = (android.os.Vibrator) in(p, "vib"); assertNotNull("진동 부품", v);
+    p.buzz("[[230,255],[50,0],[150,180],[60,0],[110,100]]"); assertTrue("무늬를 주면 울린다", shadowOf(v).isVibrating());
+    p.buzz("[]"); assertFalse("빈 무늬는 멈춘다", shadowOf(v).isVibrating());
+    p.buzz("엉터리"); p.buzz(null); p.buzz("[[99999,255],[99999,255],[99999,255],[99999,255],[99999,255]]"); p.buzz("[[100,0]]"); p.buzz("[[0,255]]"); p.buzz("[1,2]"); assertFalse("틀리거나 너무 긴 무늬는 받지 않는다", shadowOf(v).isVibrating());
+    assertArrayEquals(new long[] {0, 230, 50, 150, 60, 110}, Phone.onOff(new long[] {230, 50, 150, 60, 110}, new int[] {255, 0, 180, 0, 100}));
+    assertArrayEquals(new long[] {40, 70, 35, 90}, Phone.onOff(new long[] {40, 70, 35, 90, 30}, new int[] {0, 230, 0, 128, 0}));
+    assertArrayEquals(new long[] {0, 300}, Phone.onOff(new long[] {100, 200}, new int[] {9, 255}));
+  }
 }

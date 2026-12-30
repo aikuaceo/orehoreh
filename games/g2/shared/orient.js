@@ -11,6 +11,6 @@ el.style.setProperty('--u', s.u+'px'); el.dataset.rot=rot; for(const f of s._cb)
 }
 s.toLocal=(cx,cy)=>{ const dx=cx-s.W/2, dy=cy-s.H/2; return s.rot ? {x:dy+s.w/2, y:-dx+s.h/2} : {x:dx+s.w/2, y:dy+s.h/2} };
 s.onResize=f=>{ s._cb.add(f); f(s); return ()=>s._cb.delete(f) };
-addEventListener('pointerup',e=>{ if(e.pointerType!=='touch'||globalThis.OrehPhone||!/Android/.test(navigator.userAgent)) return; const gap=screen.height-(e.screenY-e.clientY+innerHeight), p=!document.fullscreenElement&&Math.abs(gap)<12?44:0; if(p!==s.pad){ s.pad=p; setTimeout(fit,60) } },{capture:true,passive:true});
-s.fit=fit; fit(); addEventListener('resize',fit); addEventListener('orientationchange',()=>setTimeout(fit,120)); return s;
+addEventListener('pointerup',e=>{ if(e.pointerType!=='touch'||globalThis.OrehPhone||!/Android/.test(navigator.userAgent)) return; const gap=screen.height-(e.screenY-e.clientY+innerHeight), lying=screen.width>screen.height&&Math.min(screen.width,screen.height)<600, p=!document.fullscreenElement&&!lying&&Math.abs(gap)<12?44:0; if(p!==s.pad){ s.pad=p; setTimeout(fit,60) } },{capture:true,passive:true});
+s.fit=fit; fit(); addEventListener('resize',fit); addEventListener('orientationchange',()=>{ s.pad=0; setTimeout(fit,120) }); return s;
 }

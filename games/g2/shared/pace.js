@@ -43,7 +43,7 @@ saver(b) { saver = !!b; aim() }, get saving() { return saver }, hold(b) { hold =
 dpr(w, h, cap = 2, max = MAXPX) { return Math.max(.75, Math.min(W.devicePixelRatio || 1, cap, Math.sqrt(max / Math.max(1, w * h)))) },
 read() { if (Phone) read(); return st },
 fought() { fought++ }, get stale() { return !!Phone && !hold && (fought >= EVERY || fought > 0 && !!st && (!!st.low || st.avail > 0 && st.avail < 700)) },
-renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags})) } catch { return false } location.reload(); return true },
+renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags: {...back?.bags, ...bags}})) } catch { return false } location.reload(); return true },
 again() { const s = back?.state || null; if (back) back.state = null; return s }, carry(name, o) { if (back?.bags?.[name]) Object.assign(o, back.bags[name]); return bags[name] = o },
 stats() { return {fps: pace.fps, gap: pace.worst, hz: Math.round(hz), on: target, k: pace.k, heat, away, saver, ...(st || {})} },
 test(o = {}) { if (o.heat !== undefined) step(o.heat); if (o.away !== undefined) { away = !!o.away; aim() } if (o.hz) hz = o.hz },

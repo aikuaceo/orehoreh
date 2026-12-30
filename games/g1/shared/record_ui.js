@@ -133,13 +133,13 @@ export function mount(o, label) {
 // 게임 무대가 touch-action:none 이라 브라우저 스크롤을 쓰지 않고 직접 움직인다. 무대가 돌아가 있으면 축도 돌린다.
 function gestures(box) {
   const {el} = box;
-  let p = null, raf = 0, moved = false;
+  let p = null, raf = 0, moved = false, turned = -1e9, gliding = false;      // turned: 빈 곳을 눌러 쪽을 넘긴 때 · gliding: 긴 글이 미끄러지는 중
   const near = (from, sel, room) => { for (let n = from; n && n !== el; n = n.parentElement) if (n.matches?.(sel) && room(n)) return n; return null; };
   el.addEventListener('pointerdown', e => {
     if (e.button > 0 || p?.axis) return;                                       // 쉬고 있는 다른 손가락이 있어도 새로 누른 손가락을 받는다
-    cancelAnimationFrame(raf); moved = false;
+    const stop = gliding; cancelAnimationFrame(raf); gliding = false; moved = false; turned = -1e9;      // 미끄러지던 글을 손가락으로 세운 것은 '누른 것'으로 치지 않는다(쪽을 넘기지 않는다)
     const y = near(e.target, '.rec-roll', n => n.scrollHeight > n.clientHeight + 1), x = near(e.target, '.rec-side', n => n.scrollWidth > n.clientWidth + 1);
-    p = {id: e.pointerId, x: e.clientX, y: e.clientY, axis: '', rollY: y, rollX: x, top: y?.scrollTop, left: x?.scrollLeft, d: 0, v: 0, t: e.timeStamp};
+    p = {id: e.pointerId, x: e.clientX, y: e.clientY, axis: '', rollY: y, rollX: x, top: y?.scrollTop, left: x?.scrollLeft, d: 0, v: 0, t: e.timeStamp, stop};
   });
   el.addEventListener('pointermove', e => {
     if (!p || e.pointerId !== p.id) return;
@@ -158,16 +158,16 @@ function gestures(box) {
   const up = e => {
     if (!p || e.pointerId !== p.id) return;
     const q = p; p = null;
-    if (!q.axis) { if (e.type === 'pointerup' && !box.sheet && !e.target.closest?.('button,a,input,label,[role=slider]')) box.ontap?.(); return; }      // 빈 곳을 누르면 다음 쪽
+    if (!q.axis) { if (e.type === 'pointerup' && !q.stop && !box.sheet && !e.target.closest?.('button,a,input,label,[role=slider]')) { turned = performance.now(); box.ontap?.(); } return; }      // 빈 곳을 누르면 다음 쪽
     const roll = q.axis === 'y' ? q.rollY : q.rollX, side = q.axis === 'y' ? 'scrollTop' : 'scrollLeft';
     if (!roll) { if (q.axis === 'x') box.ondrop?.(q.d, q.v); return; }
     let v = e.timeStamp - q.t > 90 ? 0 : q.v * 16;
-    const glide = () => { v *= .94; if (Math.abs(v) < .3 || !roll.isConnected) return; roll[side] -= v; raf = requestAnimationFrame(glide); };
+    const glide = () => { v *= .94; if (Math.abs(v) < .3 || !roll.isConnected) { gliding = false; return; } gliding = true; roll[side] -= v; raf = requestAnimationFrame(glide); };
     if (!box.calm) glide();
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  // 밀다가 놓은 것은 누른 것으로 치지 않는다
-  el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  // 밀다가 놓은 것은 누른 것으로 치지 않는다. 빈 곳을 눌러 쪽을 넘긴 바로 그 손길이, 새로 온 쪽의 같은 자리에 있는 단추(기억하기·출처)까지 누르는 일도 막는다(손가락으로 누르면 '눌림'이 쪽이 바뀐 뒤에 온다)
+  el.addEventListener('click', e => { if (moved || performance.now() - turned < 700) { e.stopPropagation(); e.preventDefault(); moved = false; turned = -1e9; } }, true);      // 한 번만 삼킨다. 새로 누르면(pointerdown) 곧바로 풀리므로 쪽을 넘긴 뒤 얼른 단추를 눌러도 눌린다
 }
 
 // ───────────── 자주 쓰는 조각

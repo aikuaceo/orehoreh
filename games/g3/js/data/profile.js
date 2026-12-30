@@ -16,7 +16,7 @@ const blank=()=>({v:1,made:now(),lv:1,exp:0,sp:0,res:{meok:180,ssal:120,soe:6,na
   party:{bond:{},on:[null,null]},vil:{lv:Object.fromEntries(G.BUILD.map(b=>[b.id,b.id==='tents'?1:0])),people:6,jobs:{farm:2,wood:1,stone:1,iron:0},at:now()},
   prog:{cur:'strait',cleared:{},loop:false,seen:{},met:{}},idle:{at:now()},feats:{},todo:0,guide:0,open:{},gate:0,
   st:{kills:0,saved:0,combo:0,boss:0,ult:0,forge:0,idle:0,archive:0,sets:0,time:0,runs:0,skills:{}},
-  set:{master:.9,music:.7,sfx:.9,amb:.8,quality:'auto',shake:1,flash:true,big:false,camera:0,auto:true,autoUlt:true,autoNext:false,speed:1,dmg:true,saver:false},give:{asked:0,no:false}});
+  set:{master:.9,music:.7,sfx:.9,amb:.8,quality:'auto',shake:1,flash:true,big:false,camera:0,auto:true,autoUlt:true,autoNext:false,speed:1,dmg:true,saver:false,buzz:true},give:{asked:0,no:false}});
 const deep=(a,b)=>{ for(const k in b) if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object') deep(a[k],b[k]); else a[k]=b[k]; return a };
 const kept=load(KEY,{})||{}; export let P=deep(blank(),kept); if(kept.arts&&!kept.arts.own) P.arts.own=[1,0,0,1]; /* 전에 쓰던 첫 묶음은 그대로 둔다 */
 const subs=new Set(); export const onProfile=f=>{ subs.add(f); return ()=>subs.delete(f) };

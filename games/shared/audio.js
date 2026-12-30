@@ -104,6 +104,8 @@ export const audio={
   duck(to=.35,t=1){ if(!ctx) return; const g=bus.duck.gain, n=ctx.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(g.value,n); g.linearRampToValueAtTime(to,n+.08); g.setValueAtTime(to,n+.08+t*.35); g.linearRampToValueAtTime(1,n+.08+t) },
   muffle(k=.75,hold=.5,back=1.2){ if(!ctx) return; const f=bus.ear.frequency, t=ctx.currentTime, top=ctx.sampleRate/2; f.cancelScheduledValues(t); f.setValueAtTime(Math.min(f.value,top*.9),t); f.exponentialRampToValueAtTime(Math.max(200,20000*Math.pow(.02,clamp(k,0,1))),t+.06); if(hold===Infinity) return; f.setValueAtTime(Math.max(200,20000*Math.pow(.02,clamp(k,0,1))),t+.06+hold); f.exponentialRampToValueAtTime(top,t+.06+hold+back) },
   pause(on=true,{music:m=.5}={}){ hold(!!on,m); for(const h of loops) h.hush(on) },
+  /** 그 이름의 효과음이 소리 목록에 있는가. 목록을 아직 읽지 못했으면 null */
+  has(name){ return man?!!man.sfx[name]:null },
   async preload(names){ if(!ctx) return; await manifest(); for(const n of names){ await clipsOf(n); const f=man.sfx[n]?.far; if(f) await clipsOf(f) } },
   async preloadMusic(names){ if(!ctx) return; await manifest(); for(const n of names) if(man.music[n]) await stream('music',realOf(n)) },
   async sfx(name,{vol:v=1,rate=1,pan=0,dist=0,delay=0}={}){

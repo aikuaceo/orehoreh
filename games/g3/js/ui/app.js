@@ -13,17 +13,19 @@ const st=[]; const layer=()=>document.getElementById('menu');
 let hushed=false;
 const cover=()=>{ const f=app.field, full=st.some(s=>s.def.full), any=st.length>0, held=!!app.held, stop=any&&!held&&app.root.classList.contains('field');
   f?.setRender?.(!full&&!held); f?.setStill?.(full||held||stop); f?.setDim?.(any&&!full?.55:1); if(f&&stop&&!full) f.draw?.(); /* 멈춘 채 어두워진 한 장 */
-  if(stop!==hushed){ hushed=stop; audio.pause?.(stop) }
+  const quiet=stop&&!full; /* 온 화면을 덮은 화면(장비·마을)은 제 소리를 낸다: 그때는 죽이지 않는다 */ if(quiet!==hushed){ hushed=quiet; audio.pause?.(quiet) }
   app.root.classList.toggle('covered',full); app.root.classList.toggle('menu',any); app.root.classList.toggle('peek',any&&held); app.root.classList.toggle('stopped',stop&&!full);
   if(!any){ const fn=app.navEmpty; app.navEmpty=null; fn?.() } };
+/* 잠시 멈춤 창에서 연 화면은 그 창 위에 얹힌다: 닫으면(뒤로·집) 멈춤 창으로 돌아오고, 싸움은 '이어서 싸우기'를 눌러야 이어진다 */
+const keep=()=>st[0]?.name==='pause'?1:0, again=()=>{ try{ st[st.length-1]?.api?.back?.() }catch(e){ console.warn(e) } };
 export const nav={
   get top(){ return st[st.length-1]?.name||null }, get open_(){ return st.length>0 },
-  open(name,params={}){ const [id,arg]=name.split(':'); const def=app.screens[id]; if(!def) return; if(arg) params={...params,tab:arg}; const cur=st[st.length-1]; if(cur&&cur.name===id&&!def.again){ cur.api?.show?.(params); return } app.guide?.end(); if(def.full) while(st.length) this._drop(); audio.sfx('ui_open');
+  open(name,params={}){ const [id,arg]=name.split(':'); const def=app.screens[id]; if(!def) return; if(arg) params={...params,tab:arg}; const cur=st[st.length-1]; if(cur&&cur.name===id&&!def.again){ cur.api?.show?.(params); return } app.guide?.end(); if(def.full) while(st.length>keep()) this._drop(); audio.sfx('ui_open');
     const el=def.full?h('div.full'+(def.dark?'.dk':'')+'.s-'+id):h('div.layer.s-'+id,{style:{pointerEvents:'auto'}}); const s={name:id,def,el,params}; st.push(s); layer().append(el);
     if(def.full&&def.bar!==false) el.append(topbar(def,params)); if(!def.full&&def.veil!==false){ const v=h('div.veil'); v._tap=null; v.addEventListener('pointerup',e=>{ if(e.target===v) this.back() }); el.append(v) }
     s.api=def.mount(el,params)||{}; cover(); return s.api },
   _drop(){ const s=st.pop(); if(!s) return; try{ s.api?.unmount?.() }catch(e){ console.warn(e) } s.el.remove() },
-  back(){ if(!st.length) return; audio.sfx('ui_back'); this._drop(); cover() }, home(){ if(!st.length) return; audio.sfx('ui_back'); while(st.length) this._drop(); cover() }, closeAll(){ while(st.length) this._drop(); cover() },
+  back(){ if(!st.length) return; audio.sfx('ui_back'); this._drop(); again(); cover() }, home(){ if(!st.length) return; audio.sfx('ui_back'); while(st.length>keep()) this._drop(); again(); cover() }, closeAll(){ while(st.length) this._drop(); cover() },
   tick(dt){ for(const s of st) s.api?.tick?.(dt) },
   /** 다른 곳에서 싸움터의 멈춤을 건드린 뒤(다른 앱에 다녀옴): 떠 있는 화면에 맞춰 다시 맞춘다 */ sync(){ hushed=false; cover() },
 };

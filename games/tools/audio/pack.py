@@ -5,7 +5,7 @@
 import sys, os, json, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sfxlib import *
-import sfx_guns, sfx_boom, sfx_foley, sfx_blade, sfx_amb, sfx_more, sfx_muin
+import sfx_guns, sfx_boom, sfx_foley, sfx_blade, sfx_amb, sfx_more, sfx_muin, sfx_g3hit
 for m in ('sfx_sting',):
     if os.path.exists(os.path.join(HERE, m + '.py')):
         __import__(m)
@@ -15,7 +15,7 @@ PAD = .15
 META = os.path.join(ART, 'pack_meta.json')
 # mp3 음질: 순간음이 많은 것은 가변(-q:a), 잡음뿐인 배경은 낮은 값
 AB = '-abr 1 -b:a %dk'
-Q = {'ui': '-q:a 5', 'steps': '-q:a 6', 'body': '-q:a 6', 'signal': '-q:a 6', 'horns': '-q:a 6', 'boom2': '-q:a 6', 'plane': '-q:a 6', 'elem': '-q:a 6', 'bells': '-q:a 6', 'muin': '-q:a 5', 'sting': AB % 112, 'own': AB % 80,
+Q = {'ui': '-q:a 5', 'steps': '-q:a 6', 'body': '-q:a 6', 'signal': '-q:a 6', 'horns': '-q:a 6', 'boom2': '-q:a 6', 'plane': '-q:a 6', 'elem': '-q:a 6', 'bells': '-q:a 6', 'muin': '-q:a 5', 'g3hit': '-q:a 3', 'sting': AB % 112, 'own': AB % 80,
      'amb_wind': AB % 80, 'amb_snow': AB % 80, 'amb_rain': AB % 88, 'amb_fire': AB % 104, 'amb_river': AB % 88, 'amb_sea': AB % 84, 'amb_night': AB % 80, 'amb_battle': AB % 80, 'amb_city': AB % 84, 'amb_village': AB % 84}
 FAR = {'rifle': 'shot_far', 'rifle_bolt': 'shot_far', 'rifle_enemy': 'shot_far', 'carbine': 'shot_far', 'pistol': 'shot_far', 'mg': 'shot_far', 'smg': 'shot_far', 'mg50': 'shot_far', 'explosion_big': 'explosion_far', 'explosion_small': 'explosion_far', 'tank_gun': 'explosion_far', 'howitzer': 'explosion_far'}
 DUCK = {'sniper': [.55, .9], 'sniper_bolt': [.5, 1.1], 'power_up': [.45, 1.2], 'sting_win': [.12, 3.2], 'sting_lose': [.12, 3.2], 'chord_memorial': [.25, 3.0], 'gong': [.5, 1.6], 'ult_strike': [.3, 1.4], 'bell': [.55, 2.0], 'sabang_open': [.45, 2.6], 'sasin': [.3, 5]}
@@ -34,7 +34,7 @@ UI = ('ui', 'sting')
 
 # 싸움 곡이 나오기 시작하면 미리 풀어 둘 묶음(그 묶음의 이름 하나씩)
 WARM = ['rifle', 'sniper', 'explosion_small', 'hit_body', 'mag_in', 'tank_gun', 'mg_burst', 'steps_dirt']
-WARM3 = ['sword_slash', 'hit_body', 'melee_hit', 'ink_burst', 'explosion_small', 'rifle', 'kick_hit']
+WARM3 = ['sword_slash', 'hit_body', 'melee_hit', 'ink_burst', 'explosion_small', 'rifle', 'kick_hit', 'hit_cut', 'hit_kick']
 
 
 def raw(k):

@@ -61,7 +61,7 @@ export const pace = W.__pace = {
   read() { if (Phone) read(); return st },
   // ⑤ 파일이 모두 전화기 안에 있어 1초쯤 걸린다. 점검하는 동안(hold)에는 쌓이는지를 보아야 하므로 하지 않는다. 인터넷으로 연 게임에서는 다시 받게 될 수 있어 하지 않는다
   fought() { fought++ }, get stale() { return !!Phone && !hold && (fought >= EVERY || fought > 0 && !!st && (!!st.low || st.avail > 0 && st.avail < 700)) },
-  renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags})) } catch { return false } location.reload(); return true },
+  renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags: {...back?.bags, ...bags}}))      /* 이번에 꺼내 쓰지 않은 보따리도 다음으로 넘긴다 */ } catch { return false } location.reload(); return true },
   again() { const s = back?.state || null; if (back) back.state = null; return s }, carry(name, o) { if (back?.bags?.[name]) Object.assign(o, back.bags[name]); return bags[name] = o },
   stats() { return {fps: pace.fps, gap: pace.worst, hz: Math.round(hz), on: target, k: pace.k, heat, away, saver, ...(st || {})} },
   // 시험용: 뜨거워진 것처럼(0~3), 1초에 몇 번 바뀌는 화면인 것처럼

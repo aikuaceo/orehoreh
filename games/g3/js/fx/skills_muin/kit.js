@@ -40,7 +40,7 @@ export function makeKit(k, { S, K, toon, THREE, camera, TABLE }) {
   // ── 소리: 새 이름이 아직 없으면 있는 소리로
   const FALL = { kick_whoosh: ['melee_swing', .55, 1.15], kick_hit: ['melee_hit', .8, .95], cloth_snap: ['paper', .35, 1.6], roar_tiger: ['explosion_small', .45, .55], roar_dragon: ['thunder_burst', .6, .6], cry_bird: ['fire_burst', .6, 1.5], thud_turtle: ['explosion_big', .5, .6], shout_ik: ['shout', .5, 1.2], sabang_open: ['gong', .7, 1.4], sasin: ['ult_charge', 1, 1] };
   M.names = null; M.sfx = (n, o = {}) => { const F = M.field; if (!F) return; const f = FALL[n]; if (f && M.names && !M.names.has(n)) F.sfx(f[0], { ...o, vol: (o.vol ?? 1) * f[1], rate: (o.rate ?? 1) * f[2] }); else F.sfx(n, o); };
-  M.kick = (p, dx = 0, dz = 0) => M.field?.rig?.kick(p, dx, dz);
+  M.kick = (p, dx = 0, dz = 0) => M.field?.rig?.kick(p, dx, dz); M.buzz = (k) => M.field?.buzz?.(k); /* 진동: 필살기의 큰 순간에(core/buzz.js) */
   // 눈밭은 바닥이 이미 밝다: 땅에 번지는 빛을 절반으로 줄여 하얗게 날아가지 않게 한다
   const snowy = () => { const g = core.group.parent?.children?.find?.((q) => /^env_/.test(q.name || '')), w = M.field?.ch?.weather || ''; return /snow|frozen|ice_|north_plain/.test(g?.name || '') || /snow|blizzard/.test(w) ? .5 : 1; };
   M.light = (c, o) => { const q = { y: 1.6, r: 8, color: COL.tiger, a: .8, life: .4, owner: c.uid, ...o }; q.a *= snowy(); screen.addLight(q); };

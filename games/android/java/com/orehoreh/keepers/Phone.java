@@ -11,6 +11,10 @@ import android.os.Debug;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.PowerManager;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.os.Process;
 import android.webkit.JavascriptInterface;
 import java.util.List;
@@ -28,10 +32,20 @@ final class Phone {
   private final MainActivity app; private final Handler back; private final ActivityManager am; private final PowerManager pm;
   private volatile String now = "{}"; private volatile boolean on; private volatile boolean checking;
   private int errors; private final java.util.ArrayDeque<String> notes = new java.util.ArrayDeque<>(); private JSONObject last;
+  private final Vibrator vib;
 
   Phone(MainActivity app) {
     this.app = app; am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE); pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
     HandlerThread t = new HandlerThread("phone", Process.THREAD_PRIORITY_BACKGROUND); t.start(); back = new Handler(t.getLooper());
+    vib = motor(app);
+  }
+
+  @SuppressWarnings("deprecation")
+  private static Vibrator motor(Context c) {
+    try {
+      if (Build.VERSION.SDK_INT >= 31) { VibratorManager m = (VibratorManager) c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE); return m == null ? null : m.getDefaultVibrator(); }
+      return (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+    } catch (RuntimeException e) { return null; }
   }
 
   private final Runnable look = new Runnable() { @Override public void run() { back.removeCallbacks(this); now = read(); if (on) back.postDelayed(this, 10_000); } };
@@ -82,4 +96,26 @@ final class Phone {
   @JavascriptInterface public void share(String text) { app.runOnUiThread(() -> app.share(text)); }
   /** 게임 고르는 화면으로 */
   @JavascriptInterface public void home() { app.runOnUiThread(app::home); }
+  /**
+   * 진동: 게임이 큰 순간(필살기)에 부른다. 무늬는 [[밀리초, 세기 0~255], …], 세기 0 은 쉼. 빈 무늬는 울리던 것을 멈춘다.
+   * 한 번에 6초, 64마디까지만 받는다. 전화기의 진동(미디어) 설정을 따르므로 거기서 꺼 두면 울리지 않는다.
+   */
+  @JavascriptInterface public void buzz(String pattern) {
+    try {
+      if (vib == null || !vib.hasVibrator()) return;
+      JSONArray a = new JSONArray(pattern == null ? "[]" : pattern); int n = Math.min(a.length(), 64); if (n == 0) { vib.cancel(); return; }
+      long[] t = new long[n]; int[] s = new int[n]; long sum = 0; boolean any = false;
+      for (int i = 0; i < n; i++) { JSONArray q = a.getJSONArray(i); t[i] = Math.max(0, Math.min(1500, q.getLong(0))); s[i] = Math.max(0, Math.min(255, q.getInt(1))); sum += t[i]; any |= s[i] > 0 && t[i] > 0; }
+      if (!any || sum > 6000) return;
+      VibrationEffect e = vib.hasAmplitudeControl() ? VibrationEffect.createWaveform(t, s, -1) : VibrationEffect.createWaveform(onOff(t, s), -1);
+      if (Build.VERSION.SDK_INT >= 33) vib.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA)); else vib.vibrate(e);
+    } catch (JSONException | RuntimeException ignored) { }
+  }
+  /** 세기를 못 주는 전화기: 쉼과 울림을 번갈아 적은 무늬로 바꾼다(맨 앞은 쉼) */
+  static long[] onOff(long[] t, int[] s) {
+    java.util.ArrayList<Long> v = new java.util.ArrayList<>(); boolean on = false; long run = 0;
+    for (int i = 0; i < t.length; i++) { boolean y = s[i] > 0; if (y == on) { run += t[i]; continue; } v.add(run); run = t[i]; on = y; }
+    v.add(run); if (!on) v.remove(v.size() - 1);                                                     // 끝의 쉼은 뺀다
+    long[] o = new long[v.size()]; for (int i = 0; i < o.length; i++) o[i] = v.get(i); return o;
+  }
 }

@@ -24,6 +24,7 @@ export function createStage(el, {mode='landscape', minAspect, maxAspect, fill=0,
   // 다른 앱의 창 안에서 열리면(클로드 앱 따위) 안드로이드의 아래 단추 줄이 우리 화면의 맨 아래를 덮을 수 있는데, 웹 쪽에는 그것을 알려 주는 값이 없다.
   // 손가락이 닿은 곳의 '전화기 화면에서의 자리'와 '이 창 안의 자리'를 견주면 창이 전화기의 맨 끝까지 내려가 있는지 알 수 있다. 맨 끝까지 내려가 있으면 그 줄만큼(44) 비우고 화면을 올린다.
   // 설치한 앱(OrehPhone)은 단추 줄을 숨기고 화면을 다 쓰므로 해당이 없다
-  addEventListener('pointerup',e=>{ if(e.pointerType!=='touch'||globalThis.OrehPhone||!/Android/.test(navigator.userAgent)) return; const gap=screen.height-(e.screenY-e.clientY+innerHeight), p=!document.fullscreenElement&&Math.abs(gap)<12?44:0; if(p!==s.pad){ s.pad=p; setTimeout(fit,60) } },{capture:true,passive:true});
-  s.fit=fit; fit(); addEventListener('resize',fit); addEventListener('orientationchange',()=>setTimeout(fit,120)); return s;
+  // 눕혀 든 전화기(짧은 쪽이 600 보다 좁다)는 빼놓는다: 단추 줄이 옆에 서거나 가는 손잡이 줄뿐이라 아래를 가리지 않는데, 올리면 화면만 작아진다. 펼친 접는 전화기와 태블릿은 눕혀도 단추 줄이 아래에 있으므로 그대로 올린다
+  addEventListener('pointerup',e=>{ if(e.pointerType!=='touch'||globalThis.OrehPhone||!/Android/.test(navigator.userAgent)) return; const gap=screen.height-(e.screenY-e.clientY+innerHeight), lying=screen.width>screen.height&&Math.min(screen.width,screen.height)<600, p=!document.fullscreenElement&&!lying&&Math.abs(gap)<12?44:0; if(p!==s.pad){ s.pad=p; setTimeout(fit,60) } },{capture:true,passive:true});
+  s.fit=fit; fit(); addEventListener('resize',fit); addEventListener('orientationchange',()=>{ s.pad=0; /* 돌리면 처음부터: 다음에 손이 닿을 때 다시 잰다 */ setTimeout(fit,120) }); return s;
 }

@@ -113,13 +113,13 @@ return box;
 }
 function gestures(box) {
 const {el} = box;
-let p = null, raf = 0, moved = false;
+let p = null, raf = 0, moved = false, turned = -1e9, gliding = false;
 const near = (from, sel, room) => { for (let n = from; n && n !== el; n = n.parentElement) if (n.matches?.(sel) && room(n)) return n; return null; };
 el.addEventListener('pointerdown', e => {
 if (e.button > 0 || p?.axis) return;
-cancelAnimationFrame(raf); moved = false;
+const stop = gliding; cancelAnimationFrame(raf); gliding = false; moved = false; turned = -1e9;
 const y = near(e.target, '.rec-roll', n => n.scrollHeight > n.clientHeight + 1), x = near(e.target, '.rec-side', n => n.scrollWidth > n.clientWidth + 1);
-p = {id: e.pointerId, x: e.clientX, y: e.clientY, axis: '', rollY: y, rollX: x, top: y?.scrollTop, left: x?.scrollLeft, d: 0, v: 0, t: e.timeStamp};
+p = {id: e.pointerId, x: e.clientX, y: e.clientY, axis: '', rollY: y, rollX: x, top: y?.scrollTop, left: x?.scrollLeft, d: 0, v: 0, t: e.timeStamp, stop};
 });
 el.addEventListener('pointermove', e => {
 if (!p || e.pointerId !== p.id) return;
@@ -138,15 +138,15 @@ else box.ondrag?.(dx);
 const up = e => {
 if (!p || e.pointerId !== p.id) return;
 const q = p; p = null;
-if (!q.axis) { if (e.type === 'pointerup' && !box.sheet && !e.target.closest?.('button,a,input,label,[role=slider]')) box.ontap?.(); return; }
+if (!q.axis) { if (e.type === 'pointerup' && !q.stop && !box.sheet && !e.target.closest?.('button,a,input,label,[role=slider]')) { turned = performance.now(); box.ontap?.(); } return; }
 const roll = q.axis === 'y' ? q.rollY : q.rollX, side = q.axis === 'y' ? 'scrollTop' : 'scrollLeft';
 if (!roll) { if (q.axis === 'x') box.ondrop?.(q.d, q.v); return; }
 let v = e.timeStamp - q.t > 90 ? 0 : q.v * 16;
-const glide = () => { v *= .94; if (Math.abs(v) < .3 || !roll.isConnected) return; roll[side] -= v; raf = requestAnimationFrame(glide); };
+const glide = () => { v *= .94; if (Math.abs(v) < .3 || !roll.isConnected) { gliding = false; return; } gliding = true; roll[side] -= v; raf = requestAnimationFrame(glide); };
 if (!box.calm) glide();
 };
 el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+el.addEventListener('click', e => { if (moved || performance.now() - turned < 700) { e.stopPropagation(); e.preventDefault(); moved = false; turned = -1e9; } }, true);
 }
 export function tap(cls, label, fn, more = {}, sound = 'ui_tap') {
 const {kids, ...attrs} = more;
