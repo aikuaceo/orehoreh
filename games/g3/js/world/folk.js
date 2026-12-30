@@ -102,7 +102,7 @@ export function createFolk(T,{paint,mats=null,line=true,max=90,seed=3,kinds=null
       a.show=(v)=>{ if(v===a.vis) return a; a.vis=v; bm.forEach((b,k)=>b.setVisibleAt(id[k],v)); return a };
       a.off=()=>{ if(!a.on) return; a.on=false; bm.forEach((b,k)=>b.setVisibleAt(id[k],false)); free.push(id); A.splice(A.indexOf(a),1) }; a.pose(Object.keys(book[kind])[0],0); a.put(x,y,z,yaw); return a },
     sync(){ let n=0; for(const a of A){ if(!a.vis||!a.sh) continue; sa.array.set([a.x,a.y,a.z,(a.cs??a.s)*(KINDS[a.kind]?.kb<1?.72:BEASTS[a.kind]?(a.kind==='ox'?1.5:.45):1)],n*4); n++ } sg.instanceCount=n; sa.needsUpdate=true; sh.visible=n>0&&su.uK.value>.02 },
-    dispose(){ bm.forEach(b=>b.dispose()); sg.dispose(); sm.dispose() } }; return F }
+    dispose(){ bm.forEach(b=>{ if(b._matricesTexture) b.dispose() }); M.forEach(m=>{ if(!m.isShared) m.dispose() }); sg.dispose(); sm.dispose(); group.removeFromParent() /* 무대도 제 식구를 훑으며 치운다. 여기서 떼지 않으면 같은 묶음을 두 번 치우다 멈춰, 마을의 그리개와 그림 기억이 닫을 때마다 그대로 남았다 */ } }; return F }
 
 // ── 길 그물: 갈림길과 굽은 길. 사람들은 목적지까지 가장 짧은 길로 걷는다 ────────────────────────────
 export function createNet(nodes,edges,smoothPath){ const E=[], N={}; for(const k in nodes) N[k]={p:nodes[k],e:[]}; edges.forEach(([a,b,...mid],i)=>{ const Q=smoothPath([nodes[a],...mid,nodes[b]],.6), D=[0]; for(let q=1;q<Q.length;q++) D.push(D[q-1]+Math.hypot(Q[q][0]-Q[q-1][0],Q[q][1]-Q[q-1][1])); const e={a,b,Q,D,len:D[D.length-1],i}; E.push(e); N[a].e.push(e); N[b].e.push(e) });

@@ -13,6 +13,8 @@ const cell=(el,cls)=>{ let c=el.querySelector(':scope>canvas.cell'); if(!c){ c=d
 const fill=(el,c,key,p)=>p.then(b=>{ if(b&&el._cell===key){ c.width=b.width; c.height=b.height; c.getContext('2d').drawImage(b,0,0); c.classList.add('in') } return el });
 /** 이야기 배경을 el 에 꽉 차게 깐다. 'black' 이면 비운다 */
 export function putScene(el,n){ if(el._cell===n) return el; el._cell=n; if(!n||n==='black'){ el.querySelector(':scope>canvas.cell')?.remove(); return el } const k=SC[n]?n:'road_summer'; fill(el,cell(el,'bgc'),n,muScene(n)||/* kit */bitmap('bg',k)); return el }
+/** 싸움이 열리면 이야기 배경(한 장이 풀면 4MB)을 모두 놓는다. 싸우는 동안에는 쓸 일이 없고, 다음 이야기에서 다시 읽는 데는 눈 깜짝할 사이면 된다 */
+export const coolScenes=()=>{ for(const [k,p] of [...BM]) if(k.startsWith('bg/')){ BM.delete(k); p.then(b=>setTimeout(()=>b?.close?.(),5000)) } };
 export const warmScene=n=>{ if(n&&muScene(n)) return muScene(n); /* kit */ if(n&&SC[n]) return bitmap('bg',n) };
 /** 상반신을 el 에 놓는다(아래 가운데에 맞춤) */
 /* live: 이야기 장면처럼 그림이 아래 가운데에 통째로(contain) 놓이는 곳에서만 눈과 입 조각을 얹는다. 부관 화면이나 외침 띠는 자르는 자리가 달라 조각이 어긋난다 */

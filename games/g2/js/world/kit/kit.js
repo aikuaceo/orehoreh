@@ -29,8 +29,12 @@ export class Kit {
     const m = await groundMaterial(this.THREE, f, layers, { size: this.low ? 512 : 1024, nsize: 512, aniso: this.low ? 2 : 6, ...o }), wy = this.waterY;
     const T = tol || ((x, z, h, fine) => { const d = Math.hypot(x - e[0], z - e[1]); let t = .025 + .0021 * d; if (d > 230) t += (d - 230) * .008; if (fine) t *= 1 - .75 * fine; else if (wy !== null && Math.abs(h - wy) < .35 && d < 230) t *= .5; return t });
     this.groundTol = T; const mesh = groundMesh(this.THREE, f, m, T); f._depthTex = m.userData.depth; this.groundM = mesh; this.group.add(mesh); this.stat.groundTris = mesh.geometry.index.count / 3;
-    // 부딪힘용 땅: 싸움터 둘레만. 그려진 땅과 같은 굵기로 나눈다(굵기가 다르면 쓰러진 몸이 먼 비탈의 땅속에 묻힌다)
-    const c = f.mesh((x, z, h, fine) => (Math.abs(x) > 170 || z < -330 || z > 30) ? 60 : T(x, z, h, fine)), g = new this.THREE.BufferGeometry(); g.setAttribute('position', new this.THREE.BufferAttribute(c.position, 3)); g.setIndex(new this.THREE.BufferAttribute(c.index, 1)); this.collision.push({ geometry: g, material: 'dirt', ground: true, materialAt: (x, y, z) => this.matAt(x, z) }); this.stat.colGround = c.index.length / 3; return mesh;
+    // 부딪힘용 땅은 싸움터 둘레만 둘: 'look' 은 총알과 눈길이 지나는 거친 땅(마흔다섯 싸움을 이것에 맞춰 두었다), 'lie' 는 쓰러진 몸과 물건이 눕는 땅(그려진 땅과 같은 굵기. 다르면 몸이 먼 비탈의 땅속에 묻힌다)
+    const far = (x, z) => Math.abs(x) > 170 || z < -330 || z > 30; this.hitGround('look', (x, z) => far(x, z) ? 60 : .05 + .0018 * Math.hypot(x, z)); this.hitGround('lie', (x, z, h, fine) => far(x, z) ? 60 : T(x, z, h, fine)); return mesh;
+  }
+  hitGround(kind, tol) {
+    const f = this.field, E = f.E, c = f.mesh(tol), g = new this.THREE.BufferGeometry(), old = this.collision.find(q => q.ground === kind); f.E = E; g.setAttribute('position', new this.THREE.BufferAttribute(c.position, 3)); g.setIndex(new this.THREE.BufferAttribute(c.index, 1)); this.stat[kind === 'look' ? 'colGround' : 'colLie'] = c.index.length / 3;
+    if (old) { old.geometry.dispose(); old.geometry = g } else this.collision.push({ geometry: g, material: 'dirt', ground: kind, materialAt: (x, y, z) => this.matAt(x, z) });
   }
   matAt(x, z) { return MATS[this.groundLayers[this.field.layerAt(x, z)]] || 'dirt' }
   // ---------- 하늘·빛 ----------

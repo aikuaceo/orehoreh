@@ -1,12 +1,12 @@
 // 마을: 길에서 만난 사람들이 모여 사는 곳. 건물을 키우고, 일을 나누고, 장터에서 바꾼다.
 // 그림은 두 가지: 3D 마을(js/village3d.js, HAS.village)이 있으면 그것을, 없거나 가벼운 화질이면 먹으로 그린 마을을 쓴다.
 import {h,icon,btn,tap,hold,add,clear,fmt,u,clamp,scroller,dprOf} from './dom.js'; import {app,nav,sfx,toast} from './app.js'; import {putBuild,putVillager,fullURL} from './art.js'; import {P,onProfile,build,setJob,trade,idleJobs,popCap,rates,can,tickVillage} from '../data/profile.js'; import {BUILD,BLD,BLV_MAX,JOBS,RES,TRADE,HAS} from '../data/growth.js'; 
-const W=1800,H=800,K=462/H,TOP=-34, SPOT={tents:[500,640],well:[745,606],farm:[1210,654],mill:[262,492],smith:[520,468],dojo:[650,318],clinic:[1180,416],school:[944,292],market:[872,500],station:[1450,470],tower:[372,330],namestone:[1290,286]};
+const W=1800,H=800,K0=462/H,TOP=-34, SPOT={tents:[500,640],well:[745,606],farm:[1210,654],mill:[262,492],smith:[520,468],dojo:[650,318],clinic:[1180,416],school:[944,292],market:[872,500],station:[1450,470],tower:[372,330],namestone:[1290,286]};
 const ND={A:[1740,480],B:[1580,508],C:[1340,528],D:[1100,528],E:[880,528],F:[620,552],G:[430,612],H:[310,705],S:[960,340],J:[660,362],N:[1262,330],W:[770,720],T:[366,360],R:[1205,622],M:[262,528]}, ED='A-B B-C C-D D-E E-F F-G G-H E-S E-J D-N E-W F-T D-R G-M'.split(' ').map(e=>e.split('-')), NB={}; for(const [a,b] of ED){ (NB[a]||=[]).push(b); (NB[b]||=[]).push(a) }
 const WHO=[0,1,8,2,6,4,3,10,7,5,1,9,8,0,6,2];
 const LINK={smith:['장비','gear'],dojo:['무예','arts'],station:['자동 전투 보상','idle'],namestone:['기록관','archive'],clinic:['성장','growth'],school:['성장','growth']};
 const lookOf=(id,l)=>l<1?36:BUILD.findIndex(b=>b.id===id)*3+(l>=5?2:l>=3?1:0);
-export const villageScreen={full:true,title:'마을',res:['ssal','namu','dol','soe'],mount(el,params){ tickVillage(); const stage=app.stage; let sel=null, jobs=false, off=[], v3=null, dead=false;
+export const villageScreen={full:true,title:'마을',res:['ssal','namu','dol','soe'],mount(el,params){ tickVillage(); const stage=app.stage, K=Math.max(K0,(stage.h/stage.u-TOP)/H)/* 펼친 화면처럼 세로가 긴 창에서는 먹 그림 마을을 키워 아래가 비지 않게 한다 */; let sel=null, jobs=false, off=[], v3=null, dead=false;
   const inner=h('div.vi-in',{style:{width:u(W*K),height:u(H*K),top:u(TOP)}}), wrap=h('div.vi-w',inner), det=h('div.vi-d.slip'), left=h('div.vi-j'); el.classList.add('vi'); el.append(wrap,h('div.vi-e'),left,det);
   const tags={}; for(const b of BUILD){ const [x,y]=SPOT[b.id], img=h('i'), tag=h('span.tg',h('b',b.name),h('em'),h('i.rd')); tags[b.id]={img,tag}; const at={left:u((x-157)*K),top:u((y-220)*K),width:u(320*K),height:u(314*K)}; inner.append(tap(h('button.vb.v-'+b.id,{style:{...at,zIndex:Math.round(y)}},img),()=>pick(b.id),{sound:'ui_tap'}),tags[b.id].box=h('div.vt',{style:at},tag)) }
   { const f=fullURL('mumyeong'); inner.append(h('i.vi-h',{style:{left:u(760*K),top:u(352*K),zIndex:392,...(f?{backgroundImage:`url(${f})`}:{})}})) }

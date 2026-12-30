@@ -73,7 +73,7 @@
 .rec-crumb span{overflow:hidden;text-overflow:ellipsis}
 .rec-crumb{transition:opacity .4s}.rec-crumb.away{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
 .rec-tools{display:flex;flex:none}
-.rec-tools .rec-btn{font-size:calc(12*var(--r))}
+.rec-tools .rec-btn{font-size:calc(13*var(--r));color:var(--ink)}
 .rec-pages{position:relative;z-index:1;flex:1;min-height:0}
 .rec-pg{--s:calc(var(--r)*var(--t)*var(--f));position:absolute;inset:0;display:flex;padding:0 calc(30*var(--r));font-size:calc(15*var(--s));will-change:transform,opacity}
 .rec-in{position:relative;margin:auto;width:100%;max-width:calc(800*var(--r))}
@@ -129,6 +129,14 @@
 [data-way=land] .pg-person:not(.long) .p-keep{position:absolute;left:max(calc(30*var(--r)),calc(50% - 400*var(--r)));bottom:calc(8*var(--r));margin:0}
 .rec-btn.arrow{width:calc(48*var(--r));height:calc(44*var(--r));padding:0;color:var(--ink)}
 .rec-btn.arrow:disabled{opacity:.16}
+/* 다음: 어느 쪽에서나 오른쪽 아래 같은 자리의 밝은 단추. 이 단추가 아니라 쪽의 빈 곳을 눌러도 넘어간다(record.js ontap) */
+.rec-btn.next{width:auto;min-width:calc(108*var(--r));height:calc(42*var(--r));gap:calc(4*var(--r));padding:0 calc(11*var(--r)) 0 calc(22*var(--r));background:var(--ink);color:var(--on);font:700 calc(15.5*var(--r))/1 'Noto Sans KR',sans-serif;letter-spacing:.04em;box-shadow:0 calc(3*var(--r)) calc(10*var(--r)) rgba(0,0,0,.28)}
+.rec-btn.next:active{opacity:.82}.rec-btn.next .rec-ico svg{stroke-width:2.4}
+.rec-btn.prev{border:max(1px,calc(1*var(--r))) solid var(--line);height:calc(42*var(--r))}
+[data-way=land] .rec-btn.next{position:absolute;right:max(calc(30*var(--r)),calc(50% - 400*var(--r)));bottom:calc(8*var(--r))}
+[data-way=land] .rec-nav{padding-bottom:calc(8*var(--r))}[data-way=land] .rec-btn.prev{height:calc(38*var(--r));width:calc(46*var(--r))}
+[data-way=port] .rec-nav{height:calc(72*var(--r));gap:calc(8*var(--r));padding:0 calc(20*var(--r)) calc(18*var(--r));justify-content:space-between}
+[data-way=port] .rec-btn.next{height:calc(48*var(--r));min-width:calc(116*var(--r))}[data-way=port] .rec-btn.prev{height:calc(48*var(--r));flex:none}[data-way=port] .rec-btn.next{flex:none}
 .rec-dots{flex:0 1 auto;min-width:0;display:flex;align-items:center;height:calc(44*var(--r));cursor:pointer;outline:0}
 .rec-dots i{display:block;flex:0 1 calc(17*var(--r));width:calc(17*var(--r));min-width:0;height:100%;position:relative}
 .rec-dots i::after{content:'';position:absolute;left:50%;top:50%;width:calc(4.5*var(--r));height:calc(4.5*var(--r));margin:calc(-2.25*var(--r));border-radius:50%;background:var(--ink);opacity:.26;transition:opacity .3s,transform .3s}
@@ -293,7 +301,7 @@
 .rec-units.big{font-size:calc(19*var(--s));flex-direction:column;flex-wrap:nowrap;gap:0;margin:calc(12*var(--s)) 0 calc(12*var(--s))}
 .rec-units.big.many{font-size:calc(16*var(--s))}.rec-units.big.many li{padding:calc(5*var(--s)) 0}
 .rec-units.big li{padding:calc(7*var(--s)) 0;border-top:max(1px,calc(1*var(--r))) solid var(--line)}
-[data-way=land] .pg-end .rec-in{grid-template-areas:'t k' 'g k';row-gap:calc(20*var(--r))}[data-way=land] .e-text{grid-area:t;align-self:end}[data-way=land] .rec-keeps{grid-area:k}[data-way=land] .e-go{grid-area:g;align-self:start}
+[data-way=land] .pg-end .rec-in{grid-template-areas:'t k'}[data-way=land] .e-text{grid-area:t;align-self:center}[data-way=land] .rec-keeps{grid-area:k}
 [data-way=port] .rec-keeps{margin:calc(12*var(--s)) 0 calc(18*var(--s))}
 .rec-keeprow{display:flex;align-items:center;justify-content:space-between;border-top:max(1px,calc(1*var(--r))) solid var(--line);min-height:calc(47*var(--r));gap:calc(12*var(--r))}
 :is([data-way=land],.many,.tight) .rec-keeps.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(24*var(--r))}
@@ -304,14 +312,13 @@
 [data-way] .rec-pg.pg-end.many .rec-in{column-gap:var(--gap)}[data-way=land] .pg-end.many .rec-in{grid-template-columns:calc((100% - 3*var(--gap))/4) minmax(0,1fr)}[data-way=land] .pg-end.many .rec-keeps.two{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--gap)}
 [data-way=land] .pg-end.many .rec-note{font-size:calc(13*var(--s));line-height:1.6}[data-way=land] .pg-end.many .rec-keeprow{gap:calc(6*var(--r))}
 .pg-end.many .rec-keeps.two .rec-keeprow{min-height:calc(43*var(--r))}.pg-end.many .rec-keeps.two .rec-namebox b{font-size:calc(13.6*var(--s))}.rec-pg.tight .rec-keeprow{min-height:calc(41*var(--r))}
-.pg-end.bare .rec-in{display:block!important;max-width:calc(560*var(--r));text-align:center}.pg-end.bare .e-go{justify-content:center;margin-top:calc(24*var(--r))}
+.pg-end.bare .rec-in{display:block!important;max-width:calc(560*var(--r));text-align:center}
 .rec-keeprow .rec-namebox b{font:700 calc(17*var(--s))/1.35 'Noto Serif KR',serif}
 .rec-keeprow .keep{border:0;padding:0 calc(4*var(--r));font-size:calc(12*var(--s));flex:none}
 .rec-namebox.small .rec-mark{transform-origin:0 50%}
 [data-skin=scroll] .rec-namebox.small .rec-mark,[data-skin=scroll] .rec-crewnames .rec-mark{width:calc(19*var(--r));height:calc(19*var(--r));font-size:calc(7.5*var(--r));right:calc(-26*var(--r));margin-top:calc(-10*var(--r))}
 [data-skin=field] .rec-namebox.small .rec-mark,[data-skin=field] .rec-crewnames .rec-mark{height:calc(8*var(--r));bottom:calc(-2*var(--r))}
 [data-skin=dark] .rec-namebox.small .rec-mark,[data-skin=dark] .rec-crewnames .rec-mark{width:calc(5*var(--r));height:calc(5*var(--r));right:calc(-14*var(--r));margin-top:calc(-2.5*var(--r));box-shadow:0 0 calc(10*var(--r)) calc(3*var(--r)) rgba(255,216,158,.5)}
-.e-go{display:flex}
 
 /* ── 지킨 사람 수 ── */
 .rec-count{appearance:none;border:0;background:none;color:inherit;position:absolute;inset:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-family:'Gowun Batang',serif;text-align:center;padding:calc(20*var(--r))}
@@ -467,7 +474,7 @@
 [data-way=port] .rec-deed{font-size:calc(19.5*var(--s));line-height:1.82}
 [data-way=port] .rec-src .v{max-width:calc(168*var(--r))}
 [data-way=port] .n-who .rec-name{font-size:calc(34*var(--s))}
-[data-way=port] .e-go .main{width:100%}
+
 
 /* ── 움직임을 줄였을 때 ── */
 /* transition 은 none 이어야 한다. 아주 짧은 시간이라도 남기면 모든 값이 '바뀌는 중'이 되어 쪽 맞추기(fitPage)가 바뀌기 전의 크기를 잰다 */

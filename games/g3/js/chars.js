@@ -25,7 +25,7 @@ export async function loadChars({THREE=THREE0,toon=toon0,quality='high',hero={},
   /** 그래픽 기억 정리: 지금 아무도 입지 않았고 이번 장에 쓰지도 않을 옷감 그림을 그래픽 카드에서 내린다(받은 자료는 남아 있어 다시 부르면 그대로 올라간다) */
   const sweep=keep=>{ const live=new Set(); for(const [k,r] of got) if(r.use||keep.has(k)) for(const t in r.texs) live.add(r.texs[t]); for(const r of got.values()) for(const t in r.texs) if(!live.has(r.texs[t])) r.texs[t].dispose(); trim(keep) };
   /* 받은 자료도 끝없이 쌓지 않는다: 지금 아무도 입지 않은 옷은 KEEP 벌까지만 간직하고 오래 안 입은 것부터 놓는다. 주인공의 옷은 늘 둔다 */
-  const KEEP=10, trim=keep=>{ if(wait) return; const mine=(KIT.actor||'mumyeong')+'|', idle=[...got].filter(([k,r])=>!r.use&&!keep.has(k)&&!k.startsWith(mine)); if(idle.length<=KEEP) return; for(const [k] of idle.slice(0,idle.length-KEEP)) got.delete(k); const live=new Set(); for(const r of got.values()){ for(const f in r.packs) live.add(r.packs[f]); for(const f in r.texs) live.add(r.texs[f]) } L.drop(live) };
+  const KEEP=5, trim=keep=>{ if(wait) return; const mine=(KIT.actor||'mumyeong')+'|', idle=[...got].filter(([k,r])=>!r.use&&!keep.has(k)&&!k.startsWith(mine)); if(idle.length<=KEEP) return; for(const [k] of idle.slice(0,idle.length-KEEP)) got.delete(k); const live=new Set(); for(const r of got.values()){ for(const f in r.packs) live.add(r.packs[f]); for(const f in r.texs) live.add(r.texs[f]) } L.drop(live) };
   let K=null; if(crowd) try{ K=await (await import('./chars_crowd.js')).loadCrowd({THREE,toon,quality}) }catch(e){ console.warn('군중은 임시 인물을 씁니다',e?.message) }
   const C={standin:false,ACTORS,CROWD_TYPES:K?K.types||Object.keys(K.TYPES||{}):null, K,
     has:t=>K?K.has(t):stand.has(t), crowd:(t,o)=>K?K.crowd(t,o):stand.crowd(t,o), preloadCrowd:t=>K?.load?.(t),

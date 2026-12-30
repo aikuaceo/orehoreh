@@ -101,6 +101,10 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 #wipe.on{pointer-events:auto}
 /* 둥근 마스코트 소식 */
 .leo{width:calc(34*var(--u));height:calc(34*var(--u));border-radius:50%;object-fit:cover;box-shadow:0 0 0 calc(2*var(--u)) var(--paper),0 0 0 calc(3.2*var(--u)) var(--ink)}
+/* 결과 화면 위에서 연 화면(마을·성장·무예·장비·부관)은 그 위에 뜬다 */
+.peek #menu{z-index:30}
+/* 작은 창 위에 또 작은 창(잠시 멈춤 → 설정): 두 번 어두워지지 않게 */
+#menu>.layer~.layer>.veil{background:rgba(10,8,6,.42)}#menu>.layer:not(:last-child)>.pop{visibility:hidden}
 
 /* ═══ hud.css ═══ */
 /* 전장 HUD. 빈 곳은 모두 손가락을 통과시킨다(전장이 받는다) */
@@ -357,6 +361,8 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .hasally .lm,.hasally .mates{opacity:0;transition:opacity .25s}
 /* 파인 화면: 양옆에 붙은 것을 안으로(base.css 의 --sl --sr) */
 .me,.mates,.lm,.bl,.talk,.ally,.djt,.djl{margin-left:var(--sl)}.tr,.m7,.sk-c,.pst,.combo,.dja,.dju{margin-right:var(--sr)}
+/* 잠시 멈춤 단추: 차림표 왼쪽 */
+.tr .hp{width:calc(40*var(--u));height:calc(34*var(--u));margin:calc(-3*var(--u)) calc(-6*var(--u)) 0 calc(-4*var(--u));display:grid;place-items:center;font-size:calc(23*var(--u));position:relative}.tr .hp::after{content:'';position:absolute;inset:calc(-5*var(--u)) calc(-1*var(--u)) calc(-12*var(--u)) calc(-3*var(--u))}
 
 /* ═══ title.css ═══ */
 /* 제목 */
@@ -854,7 +860,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .se-b{display:flex;flex-direction:column;justify-content:flex-start;animation:fade .18s}
 .srow{display:grid;grid-template-columns:calc(22*var(--u)) calc(88*var(--u)) 1fr calc(34*var(--u));align-items:center;gap:calc(9*var(--u));min-height:calc(48*var(--u));border-bottom:calc(1*var(--u)) solid rgba(40,30,20,.1)}.srow:last-child{border-bottom:0}
 .srow .sn{font:400 calc(15*var(--t))/1.2 var(--fb);white-space:nowrap}.srow .sn small{display:block;font-size:calc(11*var(--t));color:var(--mut)}
-.srow.sw{grid-template-columns:calc(22*var(--u)) 1fr calc(50*var(--u))}.srow.ck{grid-template-columns:calc(22*var(--u)) 1fr auto}.srow.ck .sn small{white-space:normal}
+.srow.sw{grid-template-columns:calc(22*var(--u)) 1fr calc(50*var(--u))}
 .srow>.num{font-size:calc(13*var(--t));text-align:right}.srow.off>.num,.srow.off>.ic{opacity:.5}
 .slt{position:relative;height:calc(46*var(--u));margin:0 calc(9*var(--u));touch-action:none;cursor:pointer}
 .slt::before,.slt i{content:'';position:absolute;left:0;right:0;top:calc(19*var(--u));height:calc(9*var(--u));background:rgba(40,30,20,.2);-webkit-mask:url(../assets/ui/hp.webp) left/100% 100% no-repeat;mask:url(../assets/ui/hp.webp) left/100% 100% no-repeat}
@@ -868,11 +874,25 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .swi.on{background:var(--red)}.swi.on::after{transform:translateX(calc(22*var(--u)))}
 .se-p{font:400 calc(14*var(--t))/1.6 var(--fb);color:var(--ink2);padding:calc(6*var(--u)) 0 calc(4*var(--u));word-break:keep-all}
 .se-f{display:flex;align-items:center;gap:calc(10*var(--u));margin-top:calc(14*var(--u))}
+/* 살펴볼 곳 단추 줄(잠시 멈춤 창, 다음 장 화면) */
+.ckr{display:flex;justify-content:center;gap:calc(5*var(--u))}
+.ckb{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(3*var(--u));width:calc(52*var(--u));height:calc(56*var(--u))}
+.ckb .bk{position:relative;isolation:isolate;width:calc(38*var(--u));height:calc(36*var(--u));display:grid;place-items:center;color:#f3e9d3;transition:transform .08s}
+.ckb .bk::before{content:'';position:absolute;inset:calc(-1*var(--u));z-index:-1;background:#1e1814;-webkit-mask:url(../assets/ui/btn_c.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_c.webp) center/100% 100% no-repeat}
+.ckb b{font:400 calc(12.5*var(--t))/1 var(--ft);color:var(--ink)}.ckb .rd{right:calc(5*var(--u));top:0}.ckb.press .bk{transform:scale(.93)}
+/* 잠시 멈춤 */
+.pz .in{width:calc(330*var(--u));text-align:center}.pz-t{font:400 calc(12.5*var(--t))/1.5 var(--fb);color:var(--ink2);margin:calc(2*var(--u)) 0 calc(8*var(--u))}.pz .ckr{padding:calc(2*var(--u)) 0 calc(9*var(--u));border-bottom:calc(1.2*var(--u)) solid rgba(40,30,20,.18)}
+.pz-b{display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--u));padding:calc(9*var(--u)) calc(2*var(--u)) calc(8*var(--u))}.pz-b .b1{min-width:calc(172*var(--u));min-height:calc(46*var(--u))}
+/* 다음 장으로 가기 전에 살펴보기 */
+.nx-v[hidden]{display:none}
+.nx-k{margin-top:calc(5*var(--u));padding-top:calc(4*var(--u));border-top:calc(1*var(--u)) solid rgba(40,30,20,.24)}.nx-k small{display:block;font:400 calc(11.5*var(--t))/1 var(--fb);color:var(--ink2);margin:0 0 calc(2*var(--u)) calc(2*var(--u))}.nx-k .ckr{justify-content:flex-start;gap:calc(2*var(--u))}.nx-k .ckb{width:calc(50*var(--u));height:calc(50*var(--u));gap:calc(2*var(--u))}.nx-k .ckb .bk{width:calc(36*var(--u));height:calc(33*var(--u))}
+.nxt.ck .nx-p{height:calc(80*var(--u))}.nar .nxt.ck .nx-p{height:calc(72*var(--u))}#stage.big .nxt.ck .nx-p{height:calc(62*var(--u))}#stage.big.nar .nxt.ck .nx-p{height:calc(54*var(--u))}
+.rs-k{display:flex;align-items:center;gap:calc(4*var(--u));border-top:calc(1.2*var(--u)) solid rgba(40,30,20,.18);margin-top:calc(5*var(--u));padding-top:calc(3*var(--u))}.rs-k small{font:400 calc(11.5*var(--t))/1.3 var(--fb);color:var(--ink2);margin-right:auto}.rs-k .ckr{gap:calc(1*var(--u))}.rs-k .ckb{width:calc(46*var(--u));height:calc(50*var(--u));gap:calc(2*var(--u))}.rs-k .ckb .bk{width:calc(32*var(--u));height:calc(30*var(--u))}.rs-k .ckb b{font-size:calc(11.5*var(--t))}
 
 /* ═══ story.css ═══ */
 /* 이야기 장면 */
 .sty{position:absolute;inset:0;overflow:hidden;background:#0e0c0a;animation:fade .3s}
-.sbg,.sbg .pic,.swx,.svig,.shit{position:absolute;inset:0;width:100%;height:100%}.sty .svig{bottom:auto;height:calc(112*var(--u))}
+.sbg,.sbg .pic,.swx,.svig{position:absolute;inset:0;width:100%;height:100%}.sty .svig{bottom:auto;height:calc(112*var(--u))}
 .sbg .pic{left:-4%;top:-4%;width:108%;height:108%;background:#0e0c0a center/cover no-repeat;animation:pan 26s linear both alternate infinite}
 .sbg .pic.in{animation:pan 26s linear both alternate infinite,picin .9s ease both}
 .sbg .pic.blk{background:#0c0a08}
@@ -908,21 +928,24 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 @keyframes hop{from{opacity:0;margin-top:calc(14*var(--u))}}
 .sbu.ghost.on{opacity:.46}.sbu.ghost.on i{filter:drop-shadow(0 0 calc(12*var(--u)) rgba(255,244,214,.9)) brightness(1.25)}
 
-.sbox{position:absolute;left:50%;bottom:calc(9*var(--u));width:min(calc(100% - calc(28*var(--u))),calc(690*var(--u)));min-height:calc(92*var(--u));transform:translate(-50%,calc(16*var(--u)));opacity:0;transition:opacity .2s,transform .24s;border-style:solid;border-width:calc(22*var(--u));border-image:url(../assets/ui/sheet.webp) 60 fill/calc(22*var(--u))/0 stretch;z-index:3;filter:drop-shadow(0 calc(3*var(--u)) calc(8*var(--u)) rgba(0,0,0,.45));pointer-events:none}
+.sbox{position:absolute;left:50%;bottom:calc(23*var(--u));width:min(calc(100% - calc(28*var(--u))),calc(690*var(--u)));min-height:calc(92*var(--u));transform:translate(-50%,calc(16*var(--u)));opacity:0;transition:opacity .2s,transform .24s;border-style:solid;border-width:calc(22*var(--u));border-image:url(../assets/ui/sheet.webp) 60 fill/calc(22*var(--u))/0 stretch;z-index:3;filter:drop-shadow(0 calc(3*var(--u)) calc(8*var(--u)) rgba(0,0,0,.45));pointer-events:none}
 .sbox.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .sbox .tx{margin:calc(-3*var(--u)) calc(10*var(--u)) calc(-6*var(--u));font:400 calc(17.5*var(--t))/1.58 var(--fb);color:#1d1712;word-break:keep-all;min-height:calc(54*var(--u));padding-top:calc(3*var(--u))}
 .sbox .nm{position:absolute;top:calc(-37*var(--u));height:calc(32*var(--u));min-width:calc(92*var(--u));padding:0 calc(22*var(--u));display:grid;place-items:center;isolation:isolate;color:#f7eedb;font:400 calc(23*var(--t))/1 var(--ft);letter-spacing:.06em;white-space:nowrap}
 .sbox .nm::before{content:'';position:absolute;inset:calc(-1*var(--u)) calc(-5*var(--u));z-index:-1;background:#1b1612;-webkit-mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat}
 .sbox.mine .nm::before{background:var(--red)}
 .sbox.l .nm{left:calc(8*var(--u))}.sbox.r .nm{right:calc(8*var(--u))}
-.nx{position:absolute;right:calc(2*var(--u));bottom:calc(-5*var(--u));width:calc(13*var(--u));height:calc(13*var(--u));opacity:0;background:var(--red);-webkit-mask:url(../assets/ui/blot_1.webp) center/contain no-repeat;mask:url(../assets/ui/blot_1.webp) center/contain no-repeat}
-.rdy .nx,.act .nx{opacity:1;animation:nx 1s ease-in-out infinite}
-@keyframes nx{50%{transform:translateY(calc(4*var(--u))) scale(.86)}}
-.scap{position:absolute;left:0;right:0;bottom:0;padding:calc(34*var(--u)) calc(40*var(--u)) calc(25*var(--u));opacity:0;transition:opacity .25s;pointer-events:none;z-index:2;background:linear-gradient(180deg,transparent,rgba(13,10,7,.66) 34%,rgba(13,10,7,.86))}
+/* 넘김 표시: 대사, 설명, 큰 글씨, 막, 여는 장면이 모두 같은 자리(오른쪽 아래)에서 부른다. 글이 다 나오면(.rdy) 뜬다. 눌러도 되는 곳은 이 표시가 아니라 화면 전체다(dom.js tapAll) */
+.snx{position:absolute;right:calc(max(calc(14*var(--u)),50% - calc(345*var(--u))) + calc(10*var(--u)));bottom:calc(9*var(--u));z-index:7;height:calc(29*var(--u));padding:0 calc(15*var(--u)) calc(1*var(--u)) calc(19*var(--u));display:flex;align-items:center;gap:calc(8*var(--u));isolation:isolate;pointer-events:none;font:400 calc(14*var(--t))/1 var(--ft);letter-spacing:.03em;color:#fff3dd;white-space:nowrap;opacity:0;transform:translateY(calc(5*var(--u)));transition:opacity .16s,transform .16s}
+.snx::before{content:'';position:absolute;inset:calc(-1*var(--u)) calc(-3*var(--u));z-index:-1;background:var(--red);-webkit-mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat}
+.snx i{width:0;height:0;border:solid transparent;border-width:calc(5.4*var(--u)) 0 calc(5.4*var(--u)) calc(8.6*var(--u));border-left-color:#fff3dd;animation:snx .9s ease-in-out infinite}
+.rdy>.snx,.opn>.snx{opacity:1;transform:none}.tch>.snx{transform:scale(.93);filter:brightness(1.2)}
+@keyframes snx{50%{transform:translateX(calc(4.5*var(--u)))}}
+.scap{position:absolute;left:0;right:0;bottom:0;padding:calc(34*var(--u)) calc(40*var(--u)) calc(43*var(--u));opacity:0;transition:opacity .25s;pointer-events:none;z-index:2;background:linear-gradient(180deg,transparent,rgba(13,10,7,.66) 34%,rgba(13,10,7,.86))}
 .scap.on{opacity:1;pointer-events:auto}
 .scap .tx{max-width:calc(640*var(--u));margin:0 auto;text-align:center;font:400 calc(18.5*var(--t))/1.72 var(--fb);color:#f6edda;text-shadow:0 calc(1*var(--u)) calc(4*var(--u)) rgba(0,0,0,.9);word-break:keep-all;text-wrap:balance;min-height:calc(32*var(--u))}
 .sbox .tx .w,.scap .tx .w{display:inline-block;white-space:nowrap}
-.sbox .tx i,.scap .tx i{font-style:normal;animation:ch .24s both;animation-delay:calc(var(--i)*24ms)}
+.sbox .tx i,.scap .tx i{font-style:normal;animation:ch .2s both;animation-delay:calc(var(--i)*15ms)}
 .sbox .tx.all i,.scap .tx.all i{animation:none}
 @keyframes ch{from{opacity:0;filter:blur(calc(2*var(--u)))}}
 
@@ -940,8 +963,6 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .sbig .an b{font:400 calc(24*var(--t))/1.3 var(--ft);word-break:keep-all;animation:rise .5s .15s both}
 .sbig .an span{font:400 calc(13*var(--t))/1 var(--fb);opacity:.75;animation:rise .5s .3s both}
 .sbig.act p{font:400 calc(15.5*var(--t))/1.85 var(--fb);color:#ece1cb;word-break:keep-all;padding:calc(4*var(--u)) 0 calc(4*var(--u)) calc(22*var(--u));border-left:calc(1.2*var(--u)) solid rgba(177,41,27,.75);animation:rise .6s .4s both}
-.nxl{position:absolute;right:calc(26*var(--u));bottom:calc(15*var(--u));display:flex;align-items:center;gap:calc(8*var(--u));font:400 calc(13.5*var(--t))/1 var(--fb);color:#eadfc8}
-.nxl .nx{position:static;width:calc(19*var(--u));height:calc(19*var(--u));background:var(--redl)}
 .sbig.fin{background:rgba(10,8,6,.86)}
 .fn{position:relative;padding:0 calc(10*var(--u)) calc(34*var(--u))}
 .fn b{font:400 calc(27*var(--t))/1.5 var(--ft);color:#f8efdc;letter-spacing:.06em;animation:fade 2.2s .2s both}
@@ -1020,14 +1041,3 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .rec[data-skin=scroll] .rec-btn:not(.who):not(.choice):not(.inline):not(.key){min-height:calc(45*var(--r))}
 .rec[data-skin=scroll] .rec-btn.chip{min-height:calc(36*var(--r))}.rec[data-skin=scroll] .rec-btn.chip::before{inset:calc(-5*var(--r)) calc(-3*var(--r))}
 .rec[data-skin=scroll] .rec-btn.key{min-height:calc(45*var(--r))}.rec[data-skin=scroll] .rec-btn.row{min-height:calc(48*var(--r))}
-/* ── 거의 정사각인 무대(sqr): 펴는 전화기의 안쪽(752x835, 835x752, 859x954, 954x859)과 태블릿. 위아래가 넉넉하니 옆으로 겹치던 것을 아래로 내린다. 전화기 크기에서는 이 줄들이 걸리지 않는다 */
-/* 깨달음: 별 그림은 위에 크게, 글과 단추는 그 아래 두 칸으로 */
-.sqr .st-r{right:0;left:0;top:calc(2*var(--u));bottom:auto;margin:0 auto;width:min(calc(100% - calc(16*var(--u))),calc((var(--H) - 222)*var(--u)))}
-.sqr .st-l{left:calc(22*var(--u));right:calc(22*var(--u));width:auto;top:auto;bottom:calc(56*var(--u));height:calc(112*var(--u));align-items:flex-start}
-.sqr .st-i{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;column-gap:calc(26*var(--u));width:100%;align-content:start}
-.sqr .st-i>small:first-child{grid-area:1/1}.sqr .st-i>h2{grid-area:2/1}.sqr .st-i>p{grid-area:3/1;margin:0}.sqr .st-i>.brl{display:none}
-.sqr .st-i>.ef{grid-area:1/2/3/3;padding:0;align-self:end}.sqr .st-i>.b1,.sqr .st-i>.done{grid-area:3/2;align-self:start;margin-top:calc(6*var(--u))}
-.sqr .st-i>.hint{position:absolute;right:calc(22*var(--u));bottom:calc(-38*var(--u));left:auto;margin:0;text-align:right}
-/* 기록관: 갈래 단추를 두 줄로 펴 놓아 옆으로 밀지 않아도 모두 보인다 */
-.sqr .rec-chips{flex-wrap:wrap;overflow:visible;margin-right:0;-webkit-mask-image:none;mask-image:none}
-

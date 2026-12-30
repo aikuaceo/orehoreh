@@ -18,6 +18,8 @@ if (Q.size && !armed) { armed = true; raf0(pump) }
 const tell = () => { for (const f of subs) try { f(pace) } catch (e) { console.error(e) } };
 function aim() { const h = heat >= 2, v = saver || h || away ? HALF : FULL; if (v !== target) { target = v; acc = 1; tell() } }
 function step(n) { if (n === heat) return; heat = n; cool = 0; calmAt = now(); pace.k = K[n]; aim(); tell() }
+const EVERY = 8, AGAIN = 'oreh.again', bags = {}; let fought = 0, back = null;
+try { const a = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); if (a && a.p === location.pathname && Date.now() - a.t < 6e4) back = a } catch {}
 let n1 = 0, tLast = now(), sum = {n: 0, f: 0, w: 0};
 setInterval(() => {
 if (document.hidden) { tLast = now(); frames = 0; worst = 0; return } const t = now(), s = (t - tLast) / 1000; tLast = t;
@@ -40,6 +42,9 @@ on(f) { subs.add(f); return () => subs.delete(f) },
 saver(b) { saver = !!b; aim() }, get saving() { return saver }, hold(b) { hold = !!b },
 dpr(w, h, cap = 2, max = MAXPX) { return Math.max(.75, Math.min(W.devicePixelRatio || 1, cap, Math.sqrt(max / Math.max(1, w * h)))) },
 read() { if (Phone) read(); return st },
+fought() { fought++ }, get stale() { return !!Phone && !hold && (fought >= EVERY || fought > 0 && !!st && (!!st.low || st.avail > 0 && st.avail < 700)) },
+renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags})) } catch { return false } location.reload(); return true },
+again() { const s = back?.state || null; if (back) back.state = null; return s }, carry(name, o) { if (back?.bags?.[name]) Object.assign(o, back.bags[name]); return bags[name] = o },
 stats() { return {fps: pace.fps, gap: pace.worst, hz: Math.round(hz), on: target, k: pace.k, heat, away, saver, ...(st || {})} },
 test(o = {}) { if (o.heat !== undefined) step(o.heat); if (o.away !== undefined) { away = !!o.away; aim() } if (o.hz) hz = o.hz },
 };

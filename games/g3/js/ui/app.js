@@ -8,7 +8,14 @@ export function toast(text,{kind='',ic,ms=1900}={}){ const box=document.getEleme
 
 // ── 화면(메뉴) 이동. 등록: app.screens.growth={full,dark,title,sub,mount(el,params,api)}
 const st=[]; const layer=()=>document.getElementById('menu');
-const cover=()=>{ const f=app.field, full=st.some(s=>s.def.full), any=st.length>0; f?.setRender?.(!full); f?.setStill?.(full); f?.setDim?.(any&&!full?.55:1); app.root.classList.toggle('covered',full); app.root.classList.toggle('menu',any) };
+/* 싸움터 위에 무엇이든 떠 있으면 싸움을 세운다(잠시 멈춤·차림표·설정 같은 작은 창도). 온 화면을 덮으면 그리지도 않는다.
+   app.held: 이야기와 결과 화면이 덮고 있는 동안(main.js under). 그때 연 화면은 그 위에 뜨고(.peek), 닫아도 뒤의 싸움터를 다시 켜지 않는다 */
+let hushed=false;
+const cover=()=>{ const f=app.field, full=st.some(s=>s.def.full), any=st.length>0, held=!!app.held, stop=any&&!held&&app.root.classList.contains('field');
+  f?.setRender?.(!full&&!held); f?.setStill?.(full||held||stop); f?.setDim?.(any&&!full?.55:1); if(f&&stop&&!full) f.draw?.(); /* 멈춘 채 어두워진 한 장 */
+  if(stop!==hushed){ hushed=stop; audio.pause?.(stop) }
+  app.root.classList.toggle('covered',full); app.root.classList.toggle('menu',any); app.root.classList.toggle('peek',any&&held); app.root.classList.toggle('stopped',stop&&!full);
+  if(!any){ const fn=app.navEmpty; app.navEmpty=null; fn?.() } };
 export const nav={
   get top(){ return st[st.length-1]?.name||null }, get open_(){ return st.length>0 },
   open(name,params={}){ const [id,arg]=name.split(':'); const def=app.screens[id]; if(!def) return; if(arg) params={...params,tab:arg}; const cur=st[st.length-1]; if(cur&&cur.name===id&&!def.again){ cur.api?.show?.(params); return } app.guide?.end(); if(def.full) while(st.length) this._drop(); audio.sfx('ui_open');
@@ -18,6 +25,7 @@ export const nav={
   _drop(){ const s=st.pop(); if(!s) return; try{ s.api?.unmount?.() }catch(e){ console.warn(e) } s.el.remove() },
   back(){ if(!st.length) return; audio.sfx('ui_back'); this._drop(); cover() }, home(){ if(!st.length) return; audio.sfx('ui_back'); while(st.length) this._drop(); cover() }, closeAll(){ while(st.length) this._drop(); cover() },
   tick(dt){ for(const s of st) s.api?.tick?.(dt) },
+  /** 다른 곳에서 싸움터의 멈춤을 건드린 뒤(다른 앱에 다녀옴): 떠 있는 화면에 맞춰 다시 맞춘다 */ sync(){ hushed=false; cover() },
 };
 export function topbar(def,params){ const r=h('div.top',tap(h('button.back',icon('back',22)),()=>nav.back(),{sound:'ui_back'}),h('h1',def.title),def.sub?h('div.sub',def.sub):null,h('div.sp'),...(def.res||['meok','ssal']).map(k=>{ const t=resTag(k); t.dataset.res=k; return t }),tap(h('button.homeb',icon('home',20)),()=>nav.home(),{sound:'ui_back'})); fillRes(r); return r }
 export function fillRes(root=document){ for(const e of root.querySelectorAll('[data-res]')){ const v=fmt(P.res[e.dataset.res]||0), n=e.querySelector('.num'); if(n.textContent!==v) n.textContent=v } }

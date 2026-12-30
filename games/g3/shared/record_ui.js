@@ -55,7 +55,7 @@ audio.preload(['page']);
 const onSize = new Set(), onEnd = [];
 const box = {
 el, root, view, shade, skin, w: 0, h: 0, u: 1, land: true, alive: true,
-sheet: null, onkey: null, onesc: null, ondrag: null, ondrop: null,
+sheet: null, onkey: null, onesc: null, ondrag: null, ondrop: null, ontap: null,
 get calm() { return slow(); },
 get rot() { return root.closest?.('[data-rot]')?.dataset.rot === '90'; },
 say(t) { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 60); },
@@ -116,7 +116,7 @@ const {el} = box;
 let p = null, raf = 0, moved = false;
 const near = (from, sel, room) => { for (let n = from; n && n !== el; n = n.parentElement) if (n.matches?.(sel) && room(n)) return n; return null; };
 el.addEventListener('pointerdown', e => {
-if (e.button > 0 || p) return;
+if (e.button > 0 || p?.axis) return;
 cancelAnimationFrame(raf); moved = false;
 const y = near(e.target, '.rec-roll', n => n.scrollHeight > n.clientHeight + 1), x = near(e.target, '.rec-side', n => n.scrollWidth > n.clientWidth + 1);
 p = {id: e.pointerId, x: e.clientX, y: e.clientY, axis: '', rollY: y, rollX: x, top: y?.scrollTop, left: x?.scrollLeft, d: 0, v: 0, t: e.timeStamp};
@@ -138,7 +138,7 @@ else box.ondrag?.(dx);
 const up = e => {
 if (!p || e.pointerId !== p.id) return;
 const q = p; p = null;
-if (!q.axis) return;
+if (!q.axis) { if (e.type === 'pointerup' && !box.sheet && !e.target.closest?.('button,a,input,label,[role=slider]')) box.ontap?.(); return; }
 const roll = q.axis === 'y' ? q.rollY : q.rollX, side = q.axis === 'y' ? 'scrollTop' : 'scrollLeft';
 if (!roll) { if (q.axis === 'x') box.ondrop?.(q.d, q.v); return; }
 let v = e.timeStamp - q.t > 90 ? 0 : q.v * 16;

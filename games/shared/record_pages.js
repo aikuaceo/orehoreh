@@ -212,8 +212,7 @@ function endPage(box, rec, rows, last, end) {
       rows.length && names ? h('p', {class: 'rec-note'}, searching(rec.battle.id) + ' ' + TELL_US) : null),
     rows.length ? h('div', {class: 'rec-keeps' + (rows.length > 5 ? ' two' : '')}, rows.map(([ids, name]) => h('div', {class: 'rec-keeprow'},
       h('div', {class: 'rec-namebox small' + (ids.length === 1 ? kept(ids[0]) : ''), 'data-keep': ids.length === 1 ? ids[0] : null}, h('b', {}, name), mark(box)),
-      keepButton(box, ids, rec.battle.id, name, true)))) : null,
-    h('div', {class: 'e-go'}, tap('main', last, end, {}, 'ui_confirm')));
+      keepButton(box, ids, rec.battle.id, name, true)))) : null);
 }
 
 // ───────────── 쪽 차례

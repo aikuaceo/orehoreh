@@ -7,17 +7,18 @@ import {pagesOf, battleMap, flagBox, nameOf, when, full} from './record_pages.js
 import {tally, tallyHeight, film} from './record_scenes.js';
 export {remembered};
 const session = {shown: 0, quiet: false, last: null};
+globalThis.__pace?.carry?.('record', session); session.last = null;
 function book(box, rec, {last = '다음으로', skip = '건너뛰기', start = null} = {}) {
 const b = rec.battle;
 if (!b) return Promise.resolve('end');
 return new Promise(done => {
 let i = -1, cur = null, turning = null, open = false;
-const finish = r => { off(); box.onkey = box.onesc = box.ondrag = box.ondrop = null; done(r); };
+const finish = r => { off(); box.onkey = box.onesc = box.ondrag = box.ondrop = box.ontap = null; done(r); };
 const stage = h('div', {class: 'rec-pages'});
 const {pages, at} = pagesOf(box, rec, {last, go: n => turn(n), end: () => finish('end')});
 const order = () => pages.map((p, k) => k).filter(k => open || !pages[k].fold), step = d => { const q = order(), k = q[q.indexOf(i) + d]; return k === undefined ? -1 : k; };
-const prev = tap('arrow', '', () => turn(step(-1)), {'aria-label': '앞 쪽', kids: icon('prev')}, null);
-const next = tap('arrow', '', () => turn(step(1)), {'aria-label': '다음 쪽', kids: icon('next')}, null);
+const prev = tap('arrow prev', '', () => turn(step(-1)), {'aria-label': '앞 쪽', kids: icon('prev')}, null);
+const next = tap('arrow next', '', () => { if (step(1) >= 0) return turn(step(1)); audio.sfx('ui_confirm', {vol: .6}); finish('end'); }, {'aria-label': '다음 쪽', kids: [h('span', {}, '다음'), icon('next')]}, null);
 const dots = h('div', {role: 'slider', tabindex: '0', 'aria-label': '쪽', 'aria-valuemin': 1, onclick(e) {
 let best = 0, far = 1e9;
 [...dots.children].forEach((d, k) => { const r = d.getBoundingClientRect(), q = Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2); if (q < far) { far = q; best = k; } });
@@ -53,7 +54,8 @@ const dir = n > i ? 1 : -1, old = cur, pg = pages[n].make();
 i = n; cur = pg; stage.append(pg); fitPage(pg); pg.scrollTop = 0;
 box.el.dataset.page = i;
 const q = order(), no = q.indexOf(i) + 1;
-prev.disabled = no === 1; next.disabled = no === q.length;
+const end = no === q.length;
+prev.disabled = no === 1; next.firstChild.textContent = end ? last : '다음'; next.setAttribute('aria-label', end ? last : '다음 쪽'); next.classList.toggle('end', end);
 [...dots.children].forEach((d, k) => d.classList.toggle('on', k === no - 1));
 dots.dataset.at = `${no} / ${q.length}`; dots.setAttribute('aria-valuenow', no); dots.setAttribute('aria-valuetext', `${q.length}쪽 가운데 ${no}쪽, ${pages[i].name}`);
 crumb.replaceChildren(...(pages[i].crumb ? [h('b', {}, pages[i].crumb)] : [h('b', {}, full(b)), h('span', {}, when(b))]));
@@ -73,6 +75,8 @@ else if (k === 'ArrowDown') cur.scrollTop += 40 * box.u;
 else if (k === 'ArrowUp') cur.scrollTop -= 40 * box.u;
 };
 box.onesc = () => finish('close');
+let tapped = -1e9;
+box.ontap = () => { const n = step(1), t = performance.now(); if (n < 0 || t - tapped < 240) return; tapped = t; turn(n); };
 box.ondrag = dx => { if (!box.calm) cur.style.transform = `translateX(${clamp(dx * .3, -50, 50)}px)`; };
 box.ondrop = (dx, v) => {
 const from = cur.style.transform; cur.style.transform = '';

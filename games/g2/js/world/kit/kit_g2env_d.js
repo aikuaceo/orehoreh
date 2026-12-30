@@ -237,8 +237,12 @@ export function sailboat(k, x, z, yaw, { y = -.12, sail = 1, h = 8.2, roll = 0, 
 // 같은 길에 다른 이름: alias(k, {left:'beach_left'}) · 끝을 뒤집으려면 '-이름'
 export function alias(k, o) { for (const [n, m] of Object.entries(o)) { const r = m[0] === '-', p = k.paths[r ? m.slice(1) : m]; if (!p) console.warn('[env] 길이 없습니다', m); else k.paths[n] = r ? p.slice().reverse() : p } return k }
 export const nameLast = (k, kind, id) => { const l = k.spots[kind], s = l[l.length - 1]; if (s) s.id = id; return s };
-// 부딪힘용 땅을 넓은 싸움터에 맞춰 다시 만든다(강 건너 350m, 기찻길 700m). rects=[[x0,z0,x1,z1,허용 오차 m],…]. 굵기는 언제나 그려진 땅(k.groundTol)과 같게: 보이는 비탈에 맞고, 보이는 비탈에 눕는다
-export function groundHit(k, rects) { const i = k.collision.findIndex(c => c.ground); if (i < 0) return k; const f = k.field, E = f.E, T = k.groundTol, c = f.mesh((x, z, h, fine) => { let t = 60; if (Math.abs(x) < 170 && z > -330 && z < 30) t = T ? T(x, z, h, fine) : .05 + .0018 * Math.hypot(x, z); for (const [a, b, d, e, q] of rects) if (x > a && x < d && z > b && z < e) t = Math.min(t, T ? T(x, z, h, fine) : q); return t }), g = new k.THREE.BufferGeometry(); f.E = E; g.setAttribute('position', new k.THREE.BufferAttribute(c.position, 3)); g.setIndex(new k.THREE.BufferAttribute(c.index, 1)); k.collision[i].geometry.dispose(); k.collision[i].geometry = g; k.stat.colGround = c.index.length / 3; return k }
+// 부딪힘용 땅을 넓은 싸움터에 맞춰 다시 만든다(강 건너 350m, 기찻길 700m). rects=[[x0,z0,x1,z1,허용 오차 m],…]. 눕는 땅은 그 안에서도 그려진 땅과 같은 굵기(k.groundTol)
+export function groundHit(k, rects) {
+  const T = k.groundTol, near = (x, z) => Math.abs(x) < 170 && z > -330 && z < 30, inside = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3]; if (!k.collision.some(c => c.ground)) return k;
+  k.hitGround('look', (x, z) => { let t = near(x, z) ? .05 + .0018 * Math.hypot(x, z) : 60; for (const r of rects) if (inside(r, x, z)) t = Math.min(t, r[4]); return t });
+  k.hitGround('lie', (x, z, h, fine) => near(x, z) || rects.some(r => inside(r, x, z)) ? T(x, z, h, fine) : 60); return k;
+}
 // 멀리(100m 밖)에 놓는 자루 진지: 모양은 꾸러미 모형(gama_a·bags_ring …)과 같고 삼각형은 1/5. kind: a(어깨 높이) b(짧은 것) low arc ring(기관총)
 export function farBags(k, kind, x, z, yaw = 0, { y = null, tint = [1.12, 1.03, .84], big = null, cover = true, name = null } = {}) {
   const D = { a: [4.2, 1.2, 0, 1], b: [2.6, 1.05, 0, 1], low: [3.4, .62, 0, 1], arc: [3.8, .95, .9, 1], ring: [3.4, .9, 1.7, 1] }[kind], [len, h, bend] = D, d = Math.hypot(x - (k.eye?.[0] || 0), z - (k.eye?.[2] || 0)), S = big ?? (d > 150 ? 1.45 : d > 90 ? 1.2 : 1), R = k.R.fork(x * 13 + z * 7), g = k.G(), c = Math.cos(yaw), n = Math.sin(yaw), P = t => { const lx = (t - .5) * len, lz = -bend * Math.pow(Math.abs(t * 2 - 1), 2.2); return [x + lx * c + lz * n, z - lx * n + lz * c] }, bl = .54 * S, bh = .19 * S, rows = Math.max(1, Math.round(h / (bh * .92))), Y = y ?? null;

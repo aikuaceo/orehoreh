@@ -1,6 +1,6 @@
 // 여는 장면: '시작'을 누른 뒤 첫 싸움까지. 그림 다섯 장이 스스로 넘어가고, 그동안 뒤에서 첫 전장을 차린다(main.js 의 prepare).
 // 누르면 다음 장면으로, '건너뛰기'는 곧바로 싸움으로. 글과 머무는 시간은 data/opening.js.
-import {h,tap,icon} from './dom.js'; import {app,sfx} from './app.js'; import {putScene,putBust,warmScene,warmBusts,looks} from './art.js'; import {Weather} from './weather.js'; import {storyHold} from './story.js';
+import {h,tap,tapAll,icon} from './dom.js'; import {app,sfx} from './app.js'; import {putScene,putBust,warmScene,warmBusts,looks} from './art.js'; import {Weather} from './weather.js'; import {storyHold} from './story.js';
 import {setSeason} from '../chars/season.js'; import {chapterOf} from '../data/chapters.js'; import {audio} from '../../shared/audio.js'; import {KIT} from '../data/kit.js'; import {P} from '../data/profile.js'; import {OPENING,stayOf} from '../data/opening.js';
 const NS='http://www.w3.org/2000/svg', RATIO=1480/700;   // 배경 그림의 가로세로
 /** 총을 비껴 든 사람의 먹 그림자 하나(앞모습). 글꼴도 그림 파일도 쓰지 않는다 */
@@ -8,7 +8,7 @@ const MAN=['M20 10Q30 -2 40 10L42 13L18 13Z','M23 12H37V17Q36 24 30 24Q24 24 23 
 function shade(x,s,d,flip){ const g=document.createElementNS(NS,'svg'); g.setAttribute('viewBox','0 0 60 100'); g.setAttribute('class','op-m'); for(const q of MAN){ const p=document.createElementNS(NS,'path'); p.setAttribute('d',q); g.append(p) } Object.assign(g.style,{left:x+'%',animationDelay:d+'s'}); g.style.setProperty('--s',s); g.style.setProperty('--f',flip?-1:1); return g }
 export function playOpening({root=document.getElementById('scene')}={}){ const L=OPENING[KIT.id]||OPENING.mumyeong, stage=app.stage; storyHold(1); setSeason(chapterOf('strait')?.env?.variant?.season);
   return new Promise(done=>{ let i=-1, timer=0, ended=false, last=performance.now(); const el=h('div.opn'), pics=h('div.op-ps'), cv=h('canvas.swx'), txt=h('div.op-t'), marks=h('div.op-n',L.map(()=>h('i',h('u'))));
-    el.classList.toggle('nf',P.set.flash===false); el.append(pics,cv,h('div.op-v'),txt,marks,h('div.stop',h('div.sp'),tap(h('button.stb.sk',h('span','건너뛰기'),icon('skip')),()=>end('skip')))); root.append(el); tap(el,()=>next(),{sound:'none'});
+    el.classList.toggle('nf',P.set.flash===false); el.append(pics,cv,h('div.op-v'),txt,marks,h('div.stop',h('div.sp'),tap(h('button.stb.sk',h('span','건너뛰기'),icon('skip')),()=>end('skip'))),h('div.snx',h('span','누르면 다음'),h('i'))); root.append(el); tapAll(el,()=>next());
     const wx=new Weather(cv,stage), loop=n=>{ if(ended) return; wx.tick(Math.min(.05,(n-last)/1000)); last=n; requestAnimationFrame(loop) }; requestAnimationFrame(loop);
     [...new Set(L.map(b=>b.bg))].forEach(warmScene); warmBusts([...new Set(L.map(b=>b.who).filter(Boolean))]); /* 새 곡을 받지 않는다: 제목의 곡을 낮춰 이어 가고, 포화가 오르면 곧 싸움에서 쓸 곡을 여리게 깐다 */ audio.music('title',{fade:1.2,vol:.5});
     /** 그림 위의 한 자리(가로 0..1)를 화면의 % 로. 화면이 그림보다 네모지면 양옆이 잘린다 */

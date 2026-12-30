@@ -174,3 +174,17 @@
 .swi.on{background:var(--red)}.swi.on::after{transform:translateX(22u)}
 .se-p{font:400 14t/1.6 var(--fb);color:var(--ink2);padding:6u 0 4u;word-break:keep-all}
 .se-f{display:flex;align-items:center;gap:10u;margin-top:14u}
+/* 살펴볼 곳 단추 줄(잠시 멈춤 창, 다음 장 화면) */
+.ckr{display:flex;justify-content:center;gap:5u}
+.ckb{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3u;width:52u;height:56u}
+.ckb .bk{position:relative;isolation:isolate;width:38u;height:36u;display:grid;place-items:center;color:#f3e9d3;transition:transform .08s}
+.ckb .bk::before{content:'';position:absolute;inset:-1u;z-index:-1;background:#1e1814;-webkit-mask:url(../assets/ui/btn_c.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_c.webp) center/100% 100% no-repeat}
+.ckb b{font:400 12.5t/1 var(--ft);color:var(--ink)}.ckb .rd{right:5u;top:0}.ckb.press .bk{transform:scale(.93)}
+/* 잠시 멈춤 */
+.pz .in{width:330u;text-align:center}.pz-t{font:400 12.5t/1.5 var(--fb);color:var(--ink2);margin:2u 0 8u}.pz .ckr{padding:2u 0 9u;border-bottom:1.2u solid rgba(40,30,20,.18)}
+.pz-b{display:flex;align-items:center;justify-content:space-between;gap:8u;padding:9u 2u 8u}.pz-b .b1{min-width:172u;min-height:46u}
+/* 다음 장으로 가기 전에 살펴보기 */
+.nx-v[hidden]{display:none}
+.nx-k{margin-top:5u;padding-top:4u;border-top:1u solid rgba(40,30,20,.24)}.nx-k small{display:block;font:400 11.5t/1 var(--fb);color:var(--ink2);margin:0 0 2u 2u}.nx-k .ckr{justify-content:flex-start;gap:2u}.nx-k .ckb{width:50u;height:50u;gap:2u}.nx-k .ckb .bk{width:36u;height:33u}
+.nxt.ck .nx-p{height:80u}.nar .nxt.ck .nx-p{height:72u}#stage.big .nxt.ck .nx-p{height:62u}#stage.big.nar .nxt.ck .nx-p{height:54u}
+.rs-k{display:flex;align-items:center;gap:4u;border-top:1.2u solid rgba(40,30,20,.18);margin-top:5u;padding-top:3u}.rs-k small{font:400 11.5t/1.3 var(--fb);color:var(--ink2);margin-right:auto}.rs-k .ckr{gap:1u}.rs-k .ckb{width:46u;height:50u;gap:2u}.rs-k .ckb .bk{width:32u;height:30u}.rs-k .ckb b{font-size:11.5t}

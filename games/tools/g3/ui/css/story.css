@@ -1,6 +1,6 @@
 /* 이야기 장면 */
 .sty{position:absolute;inset:0;overflow:hidden;background:#0e0c0a;animation:fade .3s}
-.sbg,.sbg .pic,.swx,.svig,.shit{position:absolute;inset:0;width:100%;height:100%}.sty .svig{bottom:auto;height:112u}
+.sbg,.sbg .pic,.swx,.svig{position:absolute;inset:0;width:100%;height:100%}.sty .svig{bottom:auto;height:112u}
 .sbg .pic{left:-4%;top:-4%;width:108%;height:108%;background:#0e0c0a center/cover no-repeat;animation:pan 26s linear both alternate infinite}
 .sbg .pic.in{animation:pan 26s linear both alternate infinite,picin .9s ease both}
 .sbg .pic.blk{background:#0c0a08}
@@ -36,21 +36,24 @@
 @keyframes hop{from{opacity:0;margin-top:14u}}
 .sbu.ghost.on{opacity:.46}.sbu.ghost.on i{filter:drop-shadow(0 0 12u rgba(255,244,214,.9)) brightness(1.25)}
 
-.sbox{position:absolute;left:50%;bottom:9u;width:min(calc(100% - 28u),690u);min-height:92u;transform:translate(-50%,16u);opacity:0;transition:opacity .2s,transform .24s;border-style:solid;border-width:22u;border-image:url(../assets/ui/sheet.webp) 60 fill/22u/0 stretch;z-index:3;filter:drop-shadow(0 3u 8u rgba(0,0,0,.45));pointer-events:none}
+.sbox{position:absolute;left:50%;bottom:23u;width:min(calc(100% - 28u),690u);min-height:92u;transform:translate(-50%,16u);opacity:0;transition:opacity .2s,transform .24s;border-style:solid;border-width:22u;border-image:url(../assets/ui/sheet.webp) 60 fill/22u/0 stretch;z-index:3;filter:drop-shadow(0 3u 8u rgba(0,0,0,.45));pointer-events:none}
 .sbox.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .sbox .tx{margin:-3u 10u -6u;font:400 17.5t/1.58 var(--fb);color:#1d1712;word-break:keep-all;min-height:54u;padding-top:3u}
 .sbox .nm{position:absolute;top:-37u;height:32u;min-width:92u;padding:0 22u;display:grid;place-items:center;isolation:isolate;color:#f7eedb;font:400 23t/1 var(--ft);letter-spacing:.06em;white-space:nowrap}
 .sbox .nm::before{content:'';position:absolute;inset:-1u -5u;z-index:-1;background:#1b1612;-webkit-mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat}
 .sbox.mine .nm::before{background:var(--red)}
 .sbox.l .nm{left:8u}.sbox.r .nm{right:8u}
-.nx{position:absolute;right:2u;bottom:-5u;width:13u;height:13u;opacity:0;background:var(--red);-webkit-mask:url(../assets/ui/blot_1.webp) center/contain no-repeat;mask:url(../assets/ui/blot_1.webp) center/contain no-repeat}
-.rdy .nx,.act .nx{opacity:1;animation:nx 1s ease-in-out infinite}
-@keyframes nx{50%{transform:translateY(4u) scale(.86)}}
-.scap{position:absolute;left:0;right:0;bottom:0;padding:34u 40u 25u;opacity:0;transition:opacity .25s;pointer-events:none;z-index:2;background:linear-gradient(180deg,transparent,rgba(13,10,7,.66) 34%,rgba(13,10,7,.86))}
+/* 넘김 표시: 대사, 설명, 큰 글씨, 막, 여는 장면이 모두 같은 자리(오른쪽 아래)에서 부른다. 글이 다 나오면(.rdy) 뜬다. 눌러도 되는 곳은 이 표시가 아니라 화면 전체다(dom.js tapAll) */
+.snx{position:absolute;right:calc(max(14u,50% - 345u) + 10u);bottom:9u;z-index:7;height:29u;padding:0 15u 1u 19u;display:flex;align-items:center;gap:8u;isolation:isolate;pointer-events:none;font:400 14t/1 var(--ft);letter-spacing:.03em;color:#fff3dd;white-space:nowrap;opacity:0;transform:translateY(5u);transition:opacity .16s,transform .16s}
+.snx::before{content:'';position:absolute;inset:-1u -3u;z-index:-1;background:var(--red);-webkit-mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_b.webp) center/100% 100% no-repeat}
+.snx i{width:0;height:0;border:solid transparent;border-width:5.4u 0 5.4u 8.6u;border-left-color:#fff3dd;animation:snx .9s ease-in-out infinite}
+.rdy>.snx,.opn>.snx{opacity:1;transform:none}.tch>.snx{transform:scale(.93);filter:brightness(1.2)}
+@keyframes snx{50%{transform:translateX(4.5u)}}
+.scap{position:absolute;left:0;right:0;bottom:0;padding:34u 40u 43u;opacity:0;transition:opacity .25s;pointer-events:none;z-index:2;background:linear-gradient(180deg,transparent,rgba(13,10,7,.66) 34%,rgba(13,10,7,.86))}
 .scap.on{opacity:1;pointer-events:auto}
 .scap .tx{max-width:640u;margin:0 auto;text-align:center;font:400 18.5t/1.72 var(--fb);color:#f6edda;text-shadow:0 1u 4u rgba(0,0,0,.9);word-break:keep-all;text-wrap:balance;min-height:32u}
 .sbox .tx .w,.scap .tx .w{display:inline-block;white-space:nowrap}
-.sbox .tx i,.scap .tx i{font-style:normal;animation:ch .24s both;animation-delay:calc(var(--i)*24ms)}
+.sbox .tx i,.scap .tx i{font-style:normal;animation:ch .2s both;animation-delay:calc(var(--i)*15ms)}
 .sbox .tx.all i,.scap .tx.all i{animation:none}
 @keyframes ch{from{opacity:0;filter:blur(2u)}}
 
@@ -68,8 +71,6 @@
 .sbig .an b{font:400 24t/1.3 var(--ft);word-break:keep-all;animation:rise .5s .15s both}
 .sbig .an span{font:400 13t/1 var(--fb);opacity:.75;animation:rise .5s .3s both}
 .sbig.act p{font:400 15.5t/1.85 var(--fb);color:#ece1cb;word-break:keep-all;padding:4u 0 4u 22u;border-left:1.2u solid rgba(177,41,27,.75);animation:rise .6s .4s both}
-.nxl{position:absolute;right:26u;bottom:15u;display:flex;align-items:center;gap:8u;font:400 13.5t/1 var(--fb);color:#eadfc8}
-.nxl .nx{position:static;width:19u;height:19u;background:var(--redl)}
 .sbig.fin{background:rgba(10,8,6,.86)}
 .fn{position:relative;padding:0 10u 34u}
 .fn b{font:400 27t/1.5 var(--ft);color:#f8efdc;letter-spacing:.06em;animation:fade 2.2s .2s both}

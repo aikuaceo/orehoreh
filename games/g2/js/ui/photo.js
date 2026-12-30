@@ -20,6 +20,11 @@ export function photoStyle(m,b,{asp=1,km=70}={}){
   return {backgroundImage:`radial-gradient(60% 60% at 50% 48%,rgba(255,190,90,.20),transparent 60%),radial-gradient(95% 95% at 50% 50%,transparent 45%,rgba(8,13,15,.62)),url(./assets/ui/map/relief.webp),${FADE}`, backgroundSize:`auto,auto,${(s*100).toFixed(1)}% auto,auto`, backgroundPosition:`0 0,0 0,${p(x/MAP.w,s)} ${p(y/MAP.h,sy)},0 0`} }
 // 지도 카드의 작은 사진: 한 장에 모은 thumbs.webp 에서 오린다(사진 마흔다섯 장을 한꺼번에 받지 않도록)
 export function thumbStyle(m,b,o){ const T=A.thumbs, i=T?.ids.indexOf(photoId(m,b))??-1; if(i<0) return photoStyle(m,b,o); const c=i%T.cols, r=i/T.cols|0; return {backgroundImage:'url(./assets/ui/photo/thumbs.webp)',backgroundSize:`${T.cols*100}% ${T.rows*100}%`,backgroundPosition:`${T.cols>1?c/(T.cols-1)*100:0}% ${T.rows>1?r/(T.rows-1)*100:0}%`} }
+// 화면 그림(지도, 기록 쪽의 종이, 무전 얼굴)은 한 번만 받아 한 번만 푼다. css 의 배경 그림은 그 화면이 닫히면 브라우저가 놓아 버리고 다음에 열면 새 그림으로 다시 푸는데,
+// 앞서 푼 것은 곧바로 치워지지 않아 판마다 겹쳐 쌓였다. 처음 쓰인 그림을 붙들어 두면 늘 그 한 장이 쓰인다. 붙드는 것은 받은 파일(모두 몇 MB)뿐이다. 마을과 무기고의 재질은 그림칩에 올리고 끝이라 뺀다
+const kept=new Map(), MINE=/\/(?:assets\/ui\/(?!town\/|tex\/)|record_img\/|shared\/img\/)[^?]*\.(?:webp|png|jpg)/;
+try{ new globalThis.PerformanceObserver(L=>{ for(const e of L.getEntries()) if(/^(css|img)$/.test(e.initiatorType)&&MINE.test(e.name)&&!kept.has(e.name)){ const im=new Image(); im.decoding='async'; im.src=e.name; kept.set(e.name,im) } }).observe({type:'resource',buffered:true}) }catch{ /* 옛 브라우저: 그냥 둔다 */ }
+export const heldPictures=()=>kept.size;
 export const portrait=id=>has('portrait',id)?`url(./assets/ui/portrait/${id}.webp)`:'none';
 // 무전 카드의 얼굴 자리. 우리 부대원은 인물 그림, 두 글자 나라 부호(tr, et …)는 그 나라 국기, 그 밖은 무전기
 let nationOf=()=>null; export const setNations=f=>{ nationOf=f };

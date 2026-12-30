@@ -252,3 +252,5 @@
 .hasally .lm,.hasally .mates{opacity:0;transition:opacity .25s}
 /* 파인 화면: 양옆에 붙은 것을 안으로(base.css 의 --sl --sr) */
 .me,.mates,.lm,.bl,.talk,.ally,.djt,.djl{margin-left:var(--sl)}.tr,.m7,.sk-c,.pst,.combo,.dja,.dju{margin-right:var(--sr)}
+/* 잠시 멈춤 단추: 차림표 왼쪽 */
+.tr .hp{width:40u;height:34u;margin:-3u -6u 0 -4u;display:grid;place-items:center;font-size:23u;position:relative}.tr .hp::after{content:'';position:absolute;inset:-5u -1u -12u -3u}

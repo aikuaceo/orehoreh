@@ -15,12 +15,15 @@ const MUSIC={ title:'title', map:'map', brief:'briefing', armory:'briefing', tow
 const songOf=n=>(n==='map'||n==='brief')&&!Object.keys(profile.wins||{}).length?'title':MUSIC[n];
 
 export const ctx={ Q, stage, ui, over, canvas, audio, profile, save, session, toast, ask, war:null, screen:null, name:'', params:null, go, back };
-let busy=0, history=[];
+let busy=0, history=[]; pace.carry('g2',session);      // 함께하기를 몇 번 권했는지는 화면을 새로 열어도 이어서 센다
 
 // 화면 바꾸기: go('map') / go('brief',{id:'g2-02'})
 async function go(name, params={}, {replace=false}={}){
   const token=++busy; const mod=await SCREENS[name](); if(token!==busy) return;
-  const old=ctx.screen, oldName=ctx.name; if(old&&!replace&&oldName!=='mission'&&oldName!=='result') history.push([oldName,ctx.params]); if(name==='map'||name==='title') history.length=0;
+  const old=ctx.screen, oldName=ctx.name; if(oldName==='mission') pace.fought();
+  // 여덟 판마다, 결과 화면에서 지도로 갈 때 화면을 새로 연다(pace.js ⑤). 열리고 나면 그 지도에서 그대로 잇는다. 새로 열리지 않으면 4초 뒤 하던 대로 간다
+  if(name==='map'&&(oldName==='result'||oldName==='mission')&&pace.stale){ const e=stage.el; e.style.transition='opacity .24s'; e.style.opacity=0; await sleep(250); if(pace.renew({name,params})) await sleep(4000); e.style.opacity=''; e.style.transition=''; if(token!==busy) return }
+  if(old&&!replace&&oldName!=='mission'&&oldName!=='result') history.push([oldName,ctx.params]); if(name==='map'||name==='title') history.length=0;
   // 임무에서 임무로(다시 하기) 갈 때는 앞의 임무가 쥔 화면과 메모리를 먼저 놓는다
   if(old&&oldName==='mission'&&name==='mission'){ old.leave?.(); old.destroy?.(); old.destroy=old.leave=old.update=old.step=null }
   const s=await mod.default(ctx,params); if(token!==busy){ s.destroy?.(); return }
@@ -44,6 +47,6 @@ const g=window.__game={ ready:false, get state(){ const s=ctx.screen; return {sc
 
 async function boot(){
   const artP=loadArt(); ctx.war=await loadWar(); await artP; setMissions(ctx.war.missions); setOrder(id=>ctx.war.byId(id)?.order||0);
-  await Promise.race([document.fonts?.ready||0, sleep(2500)]); const first=Q.get('go'); if(first){ await g.goto(first) } else await go('title'); g.ready=true;
+  await Promise.race([document.fonts?.ready||0, sleep(2500)]); const first=Q.get('go'), again=pace.again(); if(again&&SCREENS[again.name]){ audio.init(); await go(again.name,again.params||{}) } else if(first){ await g.goto(first) } else await go('title'); g.ready=true;
 }
 boot().catch(e=>{ console.error(e); $('#ui').append(h('div.screen.canvasbg',{style:{alignItems:'center',justifyContent:'center'}},h('p','게임을 불러오지 못했습니다. 새로 고쳐 주세요.'))) });

@@ -19,13 +19,15 @@ export default async function result(ctx,{id,r,gain,demo}){
     again?h('div.rsup',h('i',{html:icon('supply')}),h('span','보급품'),h('b.num','+0')):null,
     h('i.sp'), h('div.rfact',h('small','기록에는'),h('p',b.resultText)), r.win?h('p.rline',h('b','노을 하사'),line):null, h('i.sp.b')),
     h('div.rgo',!r.win&&button('.btn.wide',{},()=>ctx.go('mission',{id:m.id}),{},'다시 하기'),button('.btn.pri.big.wide',{},()=>next(),{sfx:'ui_confirm'},again?'작전 지도로':'이 전투의 사람들'),again&&button('.btn.ghost.wide',{},()=>next(true),{},'기록관에서 다시 보기')));
+  // 별과 표가 다 나온 뒤에는 단추가 아니라 화면 아무 곳이나 눌러도 이어진다(이겼을 때만. 졌을 때는 갈 곳이 둘이라 단추로 고른다)
+  let told=false; el.addEventListener('click',e=>{ if(told&&r.win&&!e.target.closest('button')) next() });
   let done=false; async function next(door){ if(done) return; done=true; el.classList.add('lift');
     if(!again||door===true) try{ const R=await import('../../shared/record.js'), o={battleId:b.id,theme:'dark',stage:ctx.stage,root:ctx.over,game:'g2'}, rec=(profile.seen={...profile.seen,['rec_'+b.id]:1},save(),await R.showRecord({...o,won:!!r.win,savedCount:r.win&&!last?nPeople:0,savedLabel:whoSaved(m)}));
       // 함께하기는 이겼을 때만, 한 번 켠 동안 두 번까지. 기록 화면이 이미 보여 주었거나 '다음으로'를 고른 뒤면 다시 묻지 않는다(record.js 가 센다).
       let gave=rec?.giving; if(r.win&&!gave&&session.giving<2&&!demo&&R.openGiving) gave=await R.openGiving({...o,from:'win'}); if(gave&&gave.shown!==false){ session.giving++; profile.givingShown=(profile.givingShown||0)+1; save() } }catch(e){ console.warn('기록 화면',e) }
     ctx.go('map',{gain:again?0:gain?.supplies||0,after:r.win?m.id:null,focus:r.win?(nextMission()?.battle||b.id):b.id}) }
   return { el, async enter(){ audio.music(last?'armistice':r.win?'victory':'story_sad',{fade:.6}); audio.sfx(r.win?'sting_win':'sting_lose'); await sleep(380); people.classList.add('go'); if(nPeople&&!last) countUp(nSaved,nPeople,{ms:r.win?1100:700}); await sleep(r.win?900:150);
-      if(r.win) for(let i=0;i<3;i++){ if(!el.isConnected) return; if(i<r.stars){ star.children[i].classList.add('on'); audio.sfx('stamp',{vol:.8,rate:1+i*.06}) } await sleep(210) } el.querySelector('.rtable').classList.add('in'); audio.sfx('typewriter',{vol:.4}); const sb=el.querySelector('.rsup b'); if(sb){ await sleep(260); audio.sfx('ui_gain'); countUp(sb,gain?.supplies||0,{ms:600,fmt:v=>'+'+comma(v)}); el.querySelector('.rsup').classList.add('in') } },
+      if(r.win) for(let i=0;i<3;i++){ if(!el.isConnected) return; if(i<r.stars){ star.children[i].classList.add('on'); audio.sfx('stamp',{vol:.8,rate:1+i*.06}) } await sleep(210) } el.querySelector('.rtable').classList.add('in'); told=true; audio.sfx('typewriter',{vol:.4}); const sb=el.querySelector('.rsup b'); if(sb){ await sleep(260); audio.sfx('ui_gain'); countUp(sb,gain?.supplies||0,{ms:600,fmt:v=>'+'+comma(v)}); el.querySelector('.rsup').classList.add('in') } },
     next, state:()=>({mission:m.id,battle:b.id,win:r.win}), back(){ next(); return true } };
 }
 // 기록 화면의 첫 줄에 넣을 말: 이 임무에서 데려온 사람들('강을 건넌 사람' 따위). 임무의 목표 글에서 가져온다.

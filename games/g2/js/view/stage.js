@@ -43,7 +43,7 @@ export function createViewStage({ THREE, renderer, quality = 'high', fov = 52 } 
       // 조준할수록 세계 카메라의 화면 중심(위로 옮긴 렌즈 자리)에 맞춘다
       const sh = worldCamera ? worldCamera.projectionMatrix.elements[9] : 0, k = st.views[0]?.aim || 0; if (sh && k) { cam.projectionMatrix.elements[9] = sh * k * k; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
       // 세계의 그림자를 새로 그리는 장에서는 손에 든 것의 그림자를 한 장 쉰다(둘이 겹쳐 무거운 장이 생기지 않게). 잇따라 두 장을 쉬지는 않는다
-      st.rested = !!(st.rest && !st.rested && sun.shadow.map); sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = !st.rested;
+      st.rested = !!(st.rest && !st.rested && st.drawn); st.drawn = true; sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = !st.rested;      // 처음 한 장은 쉬지 않는다(그림자 판이 아직 비어 있다)
       const a = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(scene, cam); r.autoClear = a;
     },
   };

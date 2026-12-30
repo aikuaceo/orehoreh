@@ -76,9 +76,10 @@ public final class MainActivity extends Activity {
       }
     };
     frame.setBackgroundColor(NIGHT);
-    frame.setOnApplyWindowInsetsListener((v, in) -> {                                               // 카메라 구멍 자리는 비워 둔다
+    frame.setOnApplyWindowInsetsListener((v, in) -> {                                               // 카메라 구멍 자리는 비워 둔다. 숨겨지지 않고 남은 막대(펼친 화면의 작업 표시줄 같은)가 있으면 그 자리도 비운다: 게임의 맨 아래 단추가 가려지지 않게
       int l = 0, t = 0, r = 0, b = 0;
-      if (Build.VERSION.SDK_INT >= 28) { DisplayCutout c = in.getDisplayCutout(); if (c != null) { l = c.getSafeInsetLeft(); t = c.getSafeInsetTop(); r = c.getSafeInsetRight(); b = c.getSafeInsetBottom(); } }
+      if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets q = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); l = q.left; t = q.top; r = q.right; b = q.bottom; }   // 숨긴 막대는 0 으로 온다
+      else if (Build.VERSION.SDK_INT >= 28) { DisplayCutout c = in.getDisplayCutout(); if (c != null) { l = c.getSafeInsetLeft(); t = c.getSafeInsetTop(); r = c.getSafeInsetRight(); b = c.getSafeInsetBottom(); } }
       v.setPadding(l, t, r, b); return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : in.consumeSystemWindowInsets();
     });
     setContentView(frame); bars();

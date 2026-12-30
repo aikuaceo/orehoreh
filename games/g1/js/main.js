@@ -30,6 +30,8 @@ export const app = {
     if (this.busy) { this._next = [name, params, {wipe}]; return; } this.busy = true;
     try {
       const fx = wipe && this.cur && !Q.has('nofx'); if (fx) await curtain(true);
+      const from = this.cur?.name; if (from === 'battle') pace.fought();
+      if (name === 'map' && (from === 'result' || from === 'battle') && pace.stale && pace.renew({screen: name, params})) await new Promise(r => setTimeout(r, 4000));      // 여덟 판마다 막이 닫힌 사이에 화면을 새로 연다(pace.js ⑤). 새로 열리지 않으면 4초 뒤 그대로 잇는다
       const old = this.cur; this.cur = null; try { old?.close?.(); } catch (e) { console.warn(e); } old?.el?.remove(); el.querySelectorAll('.veil').forEach(v => v.remove());
       const mod = await SCREENS[name](); const s = await mod.open(this, params); s.name = name; s.params = params; el.insertBefore(s.el, el.querySelector('.toasts') || null); this.cur = s; s.shown?.(); boot.remove();
       if (fx) await curtain(false);
@@ -63,7 +65,8 @@ const G = window.__game = {
 };
 
 bootWithHot(() => ({screen: app.cur?.name === 'battle' ? 'map' : app.cur?.name, params: app.cur?.name === 'battle' ? {} : app.cur?.params}), async hot => {
-  progress(.2, '지도를 펴는 중'); app.applySettings(); setLayer(el);
+  const again = pace.again(); if (again) { hot = again; audio.init(); }      // 여러 판 뒤에 새로 연 것이면 있던 곳에서 잇는다
+  pace.carry('g1', app.save.session); progress(.2, '지도를 펴는 중'); app.applySettings(); setLayer(el);
   const [camp, A] = await Promise.all([loadCampaign(), import('./atlas.js').then(m => (app.atlasMod = m).loadAtlas({units: ['rok_rifle', 'rok_bar', 'rok_mg', 'rok_officer', 'nk_rifle']})).catch(e => { console.warn('그림 창고를 열지 못했습니다', e); return null; })]);
   app.camp = camp; app.A = A; app.art = new Art(A); progress(.7, '중대를 모으는 중'); await app.art.loadBusts(); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 2500))]);
   try { await Promise.all(["15px 'Do Hyeon'", "20px 'Black Han Sans'", "12px Galmuri11", "bold 12px Galmuri11", "15px Galmuri14", "10px Galmuri9"].map(f => document.fonts.load(f, '방어선 가나다 123'))); } catch {}

@@ -98,3 +98,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 #wipe.on{pointer-events:auto}
 /* 둥근 마스코트 소식 */
 .leo{width:34u;height:34u;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2u var(--paper),0 0 0 3.2u var(--ink)}
+/* 결과 화면 위에서 연 화면(마을·성장·무예·장비·부관)은 그 위에 뜬다 */
+.peek #menu{z-index:30}
+/* 작은 창 위에 또 작은 창(잠시 멈춤 → 설정): 두 번 어두워지지 않게 */
+#menu>.layer~.layer>.veil{background:rgba(10,8,6,.42)}#menu>.layer:not(:last-child)>.pop{visibility:hidden}

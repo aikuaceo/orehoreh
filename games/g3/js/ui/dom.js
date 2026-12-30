@@ -21,6 +21,10 @@ export const dprOf=(w,h,cap=2,max)=>globalThis.__pace?globalThis.__pace.dpr(w,h,
 // 누르면 곧바로 반응하고(소리·눌림), 손을 뗄 때 일이 일어난다. 목록을 끌면 눌림이 취소된다.
 let pressed=null; export const cancelPress=()=>{ if(pressed){ pressed.el.classList.remove('press'); pressed.dead=true; pressed=null } };
 export function tap(el,fn,{sound='ui_tap'}={}){ el.classList.add('hit'); el._tap=fn; el._snd=el._snd||sound; if(!el.hasAttribute('role')&&el.tagName!=='BUTTON') el.setAttribute('role','button'); return el }
+/** 화면 전체를 누르는 곳으로 쓴다(이야기, 여는 장면): 어디를 누르든 떼는 때에 한 번. 손가락이 미끄러지거나, 다른 손가락이 이미 닿아 있거나, 누르는 사이에 글이 바뀌어도 놓치지 않는다. 제 단추(.hit)와 겹쳐 뜬 창(skip)은 뺀다 */
+export function tapAll(el,fn,skip='.slog'){ const on=new Set(); let at=-1e9; const off=e=>{ const was=on.delete(e.pointerId); if(!on.size) el.classList.remove('tch'); return was };
+  el.addEventListener('pointerdown',e=>{ if(e.button>0||e.target.closest?.('.hit,'+skip)) return; on.add(e.pointerId); el.classList.add('tch') }); el.addEventListener('pointercancel',off);
+  el.addEventListener('pointerup',e=>{ if(!off(e)||e.timeStamp-at<90) return; at=e.timeStamp; fn(e) }); return el }
 addEventListener('pointerdown',e=>{ audio.init(); const el=e.target.closest?.('.hit'); if(!el||el.disabled||!el._tap) return; pressed={el,id:e.pointerId}; el.classList.add('press'); audio.sfx(el.dataset.snd||el._snd) },{capture:true});
 addEventListener('pointerup',e=>{ const p=pressed; pressed=null; if(!p) return; p.el.classList.remove('press'); if(p.dead||p.id!==e.pointerId) return; const t=document.elementFromPoint(e.clientX,e.clientY); if(t&&(t===p.el||p.el.contains(t)||t.contains(p.el))) p.el._tap(e,p.el) },{capture:true});
 addEventListener('pointercancel',cancelPress,{capture:true});

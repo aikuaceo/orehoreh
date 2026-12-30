@@ -10,16 +10,20 @@
 //   wide(세로 게임만, 기본은 없음): 거의 네모인 화면(접는 전화기의 안쪽, w/h 가 maxAspect~wide)에서 양옆을 비우지 않고 다 쓴다. 그때 stage.wide 가 참이고 --u 는 높이(wideH 칸)로 잡힌다
 export function createStage(el, {mode='landscape', minAspect, maxAspect, fill=0, wide=0, wideH=722}={}){
   const land = mode==='landscape', lo = minAspect ?? (land?(fill?.78:1.55):0.44), hi = maxAspect ?? (land?2.35:0.66);
-  const s = {el, mode, w:0, h:0, rot:0, u:1, wide:false, _cb:new Set()};
+  const s = {el, mode, w:0, h:0, rot:0, u:1, wide:false, pad:0, _cb:new Set()};
   function fit(){
-    const W=document.documentElement.clientWidth||innerWidth, H=innerHeight; let rot=0, w=W, h=H;
+    const W=document.documentElement.clientWidth||innerWidth, H=innerHeight-s.pad; let rot=0, w=W, h=H;
     if(land && H>W*(fill?1.25:1.05)){ rot=90; w=H; h=W }
     const a=w/h; s.wide=!land&&a>hi&&a<=wide; if(a>hi&&!s.wide) w=Math.round(h*hi); else if(a<lo) h=Math.round(w/lo);
     s.w=w; s.h=h; s.rot=rot; s.u=land?Math.min(h/390,fill?w/fill:1e9):s.wide?Math.min(w/390,h/wideH):w/390; s.W=W; s.H=H;
-    Object.assign(el.style,{position:'fixed',left:'50%',top:'50%',width:w+'px',height:h+'px',overflow:'hidden',transform:`translate(-50%,-50%) rotate(${rot}deg)`,transformOrigin:'50% 50%',touchAction:'none'});
+    Object.assign(el.style,{position:'fixed',left:W/2+'px',top:H/2+'px',width:w+'px',height:h+'px',overflow:'hidden',transform:`translate(-50%,-50%) rotate(${rot}deg)`,transformOrigin:'50% 50%',touchAction:'none'});
     el.style.setProperty('--u', s.u+'px'); el.dataset.rot=rot; for(const f of s._cb) f(s);
   }
   s.toLocal=(cx,cy)=>{ const dx=cx-s.W/2, dy=cy-s.H/2; return s.rot ? {x:dy+s.w/2, y:-dx+s.h/2} : {x:dx+s.w/2, y:dy+s.h/2} };
   s.onResize=f=>{ s._cb.add(f); f(s); return ()=>s._cb.delete(f) };
+  // 다른 앱의 창 안에서 열리면(클로드 앱 따위) 안드로이드의 아래 단추 줄이 우리 화면의 맨 아래를 덮을 수 있는데, 웹 쪽에는 그것을 알려 주는 값이 없다.
+  // 손가락이 닿은 곳의 '전화기 화면에서의 자리'와 '이 창 안의 자리'를 견주면 창이 전화기의 맨 끝까지 내려가 있는지 알 수 있다. 맨 끝까지 내려가 있으면 그 줄만큼(44) 비우고 화면을 올린다.
+  // 설치한 앱(OrehPhone)은 단추 줄을 숨기고 화면을 다 쓰므로 해당이 없다
+  addEventListener('pointerup',e=>{ if(e.pointerType!=='touch'||globalThis.OrehPhone||!/Android/.test(navigator.userAgent)) return; const gap=screen.height-(e.screenY-e.clientY+innerHeight), p=!document.fullscreenElement&&Math.abs(gap)<12?44:0; if(p!==s.pad){ s.pad=p; setTimeout(fit,60) } },{capture:true,passive:true});
   s.fit=fit; fit(); addEventListener('resize',fit); addEventListener('orientationchange',()=>setTimeout(fit,120)); return s;
 }

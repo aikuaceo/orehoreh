@@ -4,10 +4,13 @@
 //  ② 뜨거우면 스스로 낮춘다: 설치 앱에서는 전화기가 알려 주는 온도와 열 단계를 5초마다 읽는다(globalThis.OrehPhone). 39.5도부터 해상도, 42도부터 30장. 웹에는 온도가 없으므로 게임마다 있는 자동 해상도가 맡는다
 //  ③ 손을 놓고 자동으로 두면 5분 뒤부터 30장. 손이 닿으면 바로 60장으로 돌아온다
 //  ④ 화소 상한: 펴는 전화기의 큰 화면(2504×2256)에서도 보통 전화기만큼만 그린다
+//  ⑤ 여덟 판마다(또는 전화기의 메모리가 모자라면) 쉬는 때에 화면을 새로 연다: 설치 앱에서만. 웹뷰가 속에 쥔 것까지 통째로 비우는 마지막 안전장치다
 //   pace.k        해상도에 곱할 값(1 → .6). 바뀌면 pace.on(fn) 으로 알린다
 //   pace.dpr(w,h,cap[,max])   화면 크기에 알맞은 배율. w,h 는 CSS 픽셀, max 는 화소 상한
 //   pace.saver(true)   배터리 아끼기: 늘 30장
 //   pace.stats()  1초 장수, 화면이 바뀌는 수, 온도 …   pace.log  10초마다 적은 표(전화기 점검에서 쓴다)
+//   pace.fought()  싸움 한 판이 끝날 때마다 부른다   pace.stale  이제 새로 열 때인가   pace.renew(이어 갈 곳)  새로 연다(막이 닫힌 뒤, 저장을 마친 뒤에)   pace.again()  새로 열린 것이면 이어 갈 곳, 아니면 null
+//   pace.carry(이름, 객체)  켜 둔 동안만 세는 것(함께하기를 몇 번 권했는지 따위)을 새로 연 뒤에도 잇는다
 // 점검(check.js)이 빌려 쓴 저장을 되돌린다. 게임이 저장을 읽기 전이어야 하므로 여기서 한다
 try { const c = JSON.parse(localStorage.getItem('oreh.check.keep') || 'null'); if (c) { for (const k of Object.keys(localStorage)) if (k.startsWith(c.like) && !(k in c.data)) localStorage.removeItem(k); for (const k in c.data) localStorage.setItem(k, c.data[k]); localStorage.removeItem('oreh.check.keep') } } catch {}
 const W = globalThis, raf0 = W.requestAnimationFrame.bind(W), now = () => performance.now(), Phone = W.OrehPhone || null;
@@ -31,6 +34,8 @@ function pump(t) {
 const tell = () => { for (const f of subs) try { f(pace) } catch (e) { console.error(e) } };
 function aim() { const h = heat >= 2, v = saver || h || away ? HALF : FULL; if (v !== target) { target = v; acc = 1; tell() } }
 function step(n) { if (n === heat) return; heat = n; cool = 0; calmAt = now(); pace.k = K[n]; aim(); tell() }
+const EVERY = 8, AGAIN = 'oreh.again', bags = {}; let fought = 0, back = null;      // ⑤
+try { const a = JSON.parse(sessionStorage.getItem(AGAIN) || 'null'); sessionStorage.removeItem(AGAIN); if (a && a.p === location.pathname && Date.now() - a.t < 6e4) back = a } catch {}
 let n1 = 0, tLast = now(), sum = {n: 0, f: 0, w: 0};
 setInterval(() => {
   if (document.hidden) { tLast = now(); frames = 0; worst = 0; return } const t = now(), s = (t - tLast) / 1000; tLast = t;
@@ -54,6 +59,10 @@ export const pace = W.__pace = {
   // 화면 크기에 알맞은 배율: 기기의 배율과 cap 가운데 작은 것에서, 화소가 max 를 넘지 않게 줄인다
   dpr(w, h, cap = 2, max = MAXPX) { return Math.max(.75, Math.min(W.devicePixelRatio || 1, cap, Math.sqrt(max / Math.max(1, w * h)))) },
   read() { if (Phone) read(); return st },
+  // ⑤ 파일이 모두 전화기 안에 있어 1초쯤 걸린다. 점검하는 동안(hold)에는 쌓이는지를 보아야 하므로 하지 않는다. 인터넷으로 연 게임에서는 다시 받게 될 수 있어 하지 않는다
+  fought() { fought++ }, get stale() { return !!Phone && !hold && (fought >= EVERY || fought > 0 && !!st && (!!st.low || st.avail > 0 && st.avail < 700)) },
+  renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags})) } catch { return false } location.reload(); return true },
+  again() { const s = back?.state || null; if (back) back.state = null; return s }, carry(name, o) { if (back?.bags?.[name]) Object.assign(o, back.bags[name]); return bags[name] = o },
   stats() { return {fps: pace.fps, gap: pace.worst, hz: Math.round(hz), on: target, k: pace.k, heat, away, saver, ...(st || {})} },
   // 시험용: 뜨거워진 것처럼(0~3), 1초에 몇 번 바뀌는 화면인 것처럼
   test(o = {}) { if (o.heat !== undefined) step(o.heat); if (o.away !== undefined) { away = !!o.away; aim() } if (o.hz) hz = o.hz },
