@@ -6,6 +6,7 @@
     read.py fighting <g1|g2|g3> <기록> 마지막 살핌 줄에서 지금 싸우고 있는가(싸움 화면이고 시계가 흐르는 중). 그러면 0
     read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 메모리(처음→끝, 가장 많을 때), 오류와 경고, 없는 파일
     read.py swaps <기록>               그림을 맡는 과정이 도중에 바뀌었으면(죽고 새로 켜졌으면) 그 번호들
+    read.py lost <죽인 것> <기록…>     시험이 죽이지 않았는데 웹 화면이나 그림을 맡는 과정이 죽은 적이 있는가. 없으면 0, 한 번이면 1, 더 많으면 2
     read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호, mem 은 '앱/웹 화면/그림' 의 MB)
     read.py foot <웹 화면/그림>        두 과정(번호)이 지금 쥔 메모리(MB)를 띄어 적는다
     read.py peak <웹 화면/그림> <기록> <줄> <글> <초>   기록의 그 줄 뒤에 그 글이 나올 때까지 두 과정의 메모리를 재어, 가장 많을 때를 적는다. 끝내 나오지 않으면 1
@@ -159,6 +160,31 @@ def swapped(P):
 def swaps(path):
     print(swapped(probes(path)))
     return 0
+
+
+# 앱은 '과정이 닫힘' 이라고 적고 같은 게임을 다시 연다. <죽인 것> 은 시험이 일부러 죽일 때마다 그때의 기록 이름을 한 줄씩 적어 둔 것이다.
+# 그림 과정이 죽으면 게임은 앱이 알아차릴 때까지 빈 그림을 읽으려다 오류를 남긴다. 그 오류는 게임의 탓이 아니므로 이름을 바꾸어 적는다(까닭이 된 일은 여기서 따로 센다)
+def lost(killed, *paths):
+    with open(killed, encoding='utf-8') as f:
+        asked, out = collections.Counter(f.read().split('\n')), []
+    for path in filter(os.path.exists, paths):      # 아무것도 켜 보지 못했으면 기록도 없다
+        with open(path, encoding='utf-8', errors='replace') as f:
+            old = f.read().split('\n')
+        new, start, n = list(old), 0, 0
+        for i, x in enumerate(old):
+            if x.startswith('[oreh] 열기 '):
+                start = i
+            elif re.match(r'\[oreh\] (뒤에 있는 동안 )?(그림|화면) 과정이 닫힘', x):
+                n += 1
+                for j in range(start, i) if '그림 과정' in x else ():
+                    if re.search('InvalidStateError|그림 장치를 잃음', old[j]):
+                        new[j] = old[j].replace('[oreh] 화면 오류: ', '[oreh] 화면 오류(그림 과정을 잃은 뒤): ', 1)
+        if new != old:
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('\n'.join(new))
+        out += [os.path.basename(path)[:-4]] * (n - asked[path])
+    print(' '.join(out))
+    return min(len(out), 2)
 
 
 def last(name, path):
@@ -316,4 +342,4 @@ def apps(listing, *want):
 
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
-    sys.exit({'app': app, 'apps': apps, 'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'foot': foot, 'peak': peak, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))
+    sys.exit({'app': app, 'apps': apps, 'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))

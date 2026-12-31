@@ -35,7 +35,7 @@ scan() {         # scan <이름> <Keepers.app>
   none '쓰는 까닭을 적어 내야 하는 API, 이름으로 부르는 것' 'systemUptime|activeInputModes|standardUserDefaults|UserDefaults' "$TMP/strings.txt" || ok=1
   none '시험용 고리와 Apple 이 공개하지 않은 이름' 'OREH_(OPEN|PROBE|BOX|FPS|NETTEST)|oreh-do|proc_pid_rusage|ProcessIdentifier|__orehN|__orehGL' "$TMP/strings.txt" || ok=1
   if [ -n "$store" ]; then
-    grep -rl -E '발열 점검|trial\.js' "$app/web" > "$TMP/trial.txt"; none "시험 단추 '발열 점검'" . "$TMP/trial.txt" || ok=1
+    grep -rl 'trial\.js' "$app/web" > "$TMP/trial.txt"; none "시험 앱에만 넣는 것(trial.js: 첫 화면의 '발열 점검' 단추)" . "$TMP/trial.txt" || ok=1      # '발열 점검'이라는 말로 찾지는 않는다: 같은 이름의 점검이 게임의 설정에도 있고, 그것은 정식 출시용에도 남는다
     (cd "$app/web" && find . -type d -name hub) > "$TMP/hub.txt"; none '대문' . "$TMP/hub.txt" || ok=1
   fi
   return "$ok"
