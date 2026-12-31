@@ -60,7 +60,7 @@ function pick(name,list){ let i=Math.floor(Math.random()*list.length); if(list.l
 
 function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['master','music','sfx']) bus[k].gain.setTargetAtTime(vol[k],t,.03); bus.ui.gain.setTargetAtTime(vol.sfx,t,.03); bus.hit.gain.setTargetAtTime(vol.sfx*(vol.hit??1),t,.03) }
 // 주인공이 맞히는 동안 음악을 3dB 물러서게 한다. 맞을 때마다 값을 새로 걸지 않고 물러설 때와 돌아올 때 한 번씩만 건다(기록이 쌓이지 않는다). 큰 소리의 duck 과는 다른 자리라 서로 지우지 않는다
-let hitAt=0, dipped=false;
+let hitAt=0, dipped=false, waiting=0;
 function dip(){ hitAt=performance.now(); if(dipped) return; dipped=true; bus.dip.gain.setTargetAtTime(.71,ctx.currentTime,.02); const back=()=>{ const w=hitAt+450-performance.now(); if(w>0){ setTimeout(back,w+20); return } dipped=false; bus.dip.gain.setTargetAtTime(1,ctx.currentTime,.3) }; setTimeout(back,470) }
 function hold(on,m=1){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?0:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
 
@@ -70,7 +70,9 @@ function stream(kind,name){ const key=kind+'/'+name; if(!streams.has(key)){ stre
 // 한 이름에 곡이 둘이면(목록의 alt) 싸움마다 번갈아 낸다. 2분 30초 안에 다시 부르면 같은 곡(보스가 왔다 간 뒤에 곡이 바뀌지 않게)
 const turns=new Map();
 function realOf(name){ const a=man.music[name]?.alt; if(!a) return name; const L=[name,...a], q=turns.get(name), now=performance.now(); if(q&&now-q.t<150e3) return q.r; const i=(load('turn_'+name,-1)+1)%L.length; store('turn_'+name,i); turns.set(name,{r:L[i],t:now}); return L[i] }
-function fadeOut(c,f){ if(!c) return; const t=ctx.currentTime, g=c.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value,t); g.linearRampToValueAtTime(0,t+f); try{ c.s.stop(t+f+.05) }catch{} }
+// 소리 길이 막혀 있으면(ctx 가 running 이 아니면) 시간이 흐르지 않아 stop(나중)이 영영 오지 않고, 곡마다 푼 소리 30~40MB 를 붙들고 있다. 그때는 바로 끊고 놓아 준다
+const letGo=(s,...L)=>{ try{ s.stop() }catch{} try{ s.disconnect(); s.buffer=null }catch{} for(const n of L) try{ n?.disconnect() }catch{} };
+function fadeOut(c,f){ if(!c) return; if(ctx.state!=='running'){ letGo(c.s,c.g); return } const t=ctx.currentTime, g=c.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value,t); g.linearRampToValueAtTime(0,t+f); try{ c.s.stop(t+f+.05) }catch{} }
 async function play(kind,name,{fade=1.2,vol:v=1,exact=false}={}){                                                                // exact: 번갈아 내지 않고 그 곡 그대로
   want[kind]=name?{name,fade,vol:v}:null; if(held&&cur[kind]?.name!==name) hold(false);                                               // 멈춘 채 다른 화면으로 가면(새 음악) 소리를 되살린다
   if(!ctx){ if(name) manifest().then(()=>{ const d=man[kind]?.[name]; if(d&&want[kind]?.name===name) get(d.file) }); return }   // 첫 터치 전: 파일만 미리 받아 둔다
@@ -113,8 +115,9 @@ export const audio={
   async preload(names){ if(!ctx) return; await manifest(); for(const n of names){ await clipsOf(n); const f=man.sfx[n]?.far; if(f) await clipsOf(f) } },
   async preloadMusic(names){ if(!ctx) return; await manifest(); for(const n of names) if(man.music[n]) await stream('music',realOf(n)) },
   async sfx(name,{vol:v=1,rate=1,pan=0,dist=0,delay=0}={}){
-    if(!ctx) return; const t0=performance.now(); if(ctx.state!=='running'){ if(document.hidden) return; await ctx.resume().catch(()=>{}) }
-    if(!man) await manifest(); let d=man.sfx[name]; if(!d) return;
+    if(!ctx||!vol.sfx||!vol.master) return; const t0=performance.now();                                                          // 꺼 둔 소리는 만들지도 않는다: 들리지 않는 소리가 음악을 끌어내리지 않게
+    if(ctx.state!=='running'){ if(document.hidden||waiting>7) return; waiting++; await ctx.resume().catch(()=>{}); waiting-- }   // 스스로 새로 연 뒤 아직 누르지 않아 소리 길이 막혀 있으면 기다리는 부름이 끝없이 쌓인다: 여덟까지만
+    if(!man) await manifest(); let d=man.sfx[name]; if(!d||d.hit&&!(vol.hit??1)) return;
     if(d.far&&dist>.55&&man.sfx[d.far]){ name=d.far; d=man.sfx[name]; dist=(dist-.55)*1.1 }                                        // 먼 총성·포성은 따로 만든 소리로
     const t=ctx.currentTime; if((live.get(name)||0)>=(d.max||8)||playing>=VOICES||t-(last.get(name)??-9)<(d.gap??.025)) return; last.set(name,t);
     const list=clips.get(name)||await clipsOf(name); if(!list||!list.length||performance.now()-t0>LATE*1000+(name.startsWith('ui_')?300:0)) return;
@@ -131,7 +134,7 @@ export const audio={
       rate(x){ this._r=x; if(this.s) this.s.playbackRate.setTargetAtTime(x,ctx.currentTime,.1) },
       pan(x){ if(this.p) this.p.pan.setTargetAtTime(clamp(x,-1,1),ctx.currentTime,.1) },
       hush(on){ if(this.q) this.q.gain.setTargetAtTime(on?0:1,ctx.currentTime,.05) },
-      stop(f=.4){ this.stopped=true; loops.delete(this); if(this.g){ this.g.gain.setTargetAtTime(0,ctx.currentTime,f/3); try{ this.s.stop(ctx.currentTime+f+.1) }catch{} } } };
+      stop(f=.4){ this.stopped=true; loops.delete(this); if(this.g&&ctx.state!=='running') letGo(this.s,this.g,this.q,this.p); else if(this.g){ this.g.gain.setTargetAtTime(0,ctx.currentTime,f/3); try{ this.s.stop(ctx.currentTime+f+.1) }catch{} } } };
     (async()=>{ if(!ctx) return; await manifest(); let d=man.sfx[name], buf; if(d) buf=(await clipsOf(name))?.[0]; else if(man.ambient[name]){ d=man.ambient[name]; buf=(await stream('ambient',name))?.buf } if(!buf||h.stopped) return;
       h.base=d.vol??1; h.s=ctx.createBufferSource(); h.s.buffer=buf; h.s.loop=true; const o=lead(buf,d); if(d.loopEnd){ h.s.loopStart=d.loopStart+o; h.s.loopEnd=Math.min(buf.duration,d.loopEnd+o) } h.s.playbackRate.value=h._r;
       h.g=ctx.createGain(); h.g.gain.value=0; h.g.gain.setTargetAtTime(h._v*h.base,ctx.currentTime,.05); h.q=ctx.createGain(); h.s.connect(h.g); h.g.connect(h.q); let node=h.q; if(ctx.createStereoPanner){ h.p=ctx.createStereoPanner(); node.connect(h.p); node=h.p } node.connect(bus.world); loops.add(h); h.s.start(0,(d.loopStart||0)+o+Math.random()*Math.max(0,(d.loopEnd||0)-(d.loopStart||0))*.9) })();
