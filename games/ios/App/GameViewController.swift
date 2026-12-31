@@ -1,3 +1,4 @@
+import LinkPresentation
 import UIKit
 import WebKit
 
@@ -86,6 +87,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     #if DEBUG
     let env = ProcessInfo.processInfo.environment
     if env["OREH_PROBE"] == "1" { timers.append(Timer.scheduledTimer(timeInterval: 5, target: self, selector: #selector(probe), userInfo: nil, repeats: true)) }
+    if env["OREH_BOX"] == "1" { Log.say("상자 " + GameViewController.box.path); timers.append(Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(errand), userInfo: nil, repeats: true)) }
     if let o = env["OREH_OPEN"], !o.isEmpty { go(GameViewController.root + o); return }
     #endif
     go(first ?? GameViewController.hub)
@@ -159,7 +161,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   private func plant(_ u: WKUserContentController) {
     u.removeAllUserScripts()
     #if DEBUG
-    u.addUserScript(WKUserScript(source: GameViewController.counter, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    let cap = Int(ProcessInfo.processInfo.environment["OREH_FPS"] ?? "") ?? 0
+    u.addUserScript(WKUserScript(source: GameViewController.counter.replacingOccurrences(of: "__CAP__", with: String(cap)), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     #endif
     u.addUserScript(WKUserScript(source: phone.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
   }
@@ -260,7 +263,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     push()
     tint()
     #if DEBUG
-    if !tested { tested = true; netTest(); errands() }
+    if !tested { tested = true; netTest() }
     #endif
   }
 
@@ -404,11 +407,18 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
   // ── 시험할 때만 (GitHub 의 시험기에서 켜 볼 때 쓴다. 출시용으로 묶을 때는 들어가지 않는다)
   #if DEBUG
-  /// 그린 장수(raf 는 아이폰이 '지금 그려라' 하고 부른 횟수, drawn 은 게임이 실제로 그린 장수)와 경고를 세는 글. 게임의 스크립트보다 먼저 돈다
+  /// 그린 장수(raf 는 아이폰이 '지금 그려라' 하고 부른 횟수, drawn 은 게임이 실제로 그린 장수)와 경고를 세는 글. 게임의 스크립트보다 먼저 돈다.
+  /// OREH_FPS 를 주면 1초에 그 장수까지만 그리게 한다: GitHub 의 맥은 셈틀 3개뿐이라, 3D 게임이 마음껏 그리면 맥의 다른 일이 모두 멈춘다(3안의 제목 화면만으로 8분 동안 아무 명령도 돌지 못했다)
   private static let counter = #"""
   (function(){
-    var N=window.__orehN={raf:0,drawn:0,warn:0},r=window.requestAnimationFrame.bind(window),w=console.warn,H=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.orehPhone;
-    window.requestAnimationFrame=function(f){return r(function(t){N.raf++;return f(t)})};
+    var N=window.__orehN={raf:0,drawn:0,warn:0},r=window.requestAnimationFrame.bind(window),c=window.cancelAnimationFrame.bind(window),w=console.warn,H=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.orehPhone;
+    var CAP=__CAP__,now=-1,last=-1e9,late={};
+    window.requestAnimationFrame=function(f){
+      var id=r(go);
+      function go(t){if(CAP&&t!==now&&t-last<1000/CAP-3){late[id]=r(go);return}delete late[id];if(t!==now)last=now=t;N.raf++;return f(t)}
+      return id;
+    };
+    window.cancelAnimationFrame=function(i){c(i);if(late[i]){c(late[i]);delete late[i]}};
     setInterval(function(){var p=window.__pace;if(p&&!document.hidden)N.drawn+=p.fps||0},1000);
     var words=function(a){try{if(a instanceof Error)return a.name+': '+a.message;if(typeof a==='object'&&a)return JSON.stringify(a)}catch(e){}return String(a)};
     console.warn=function(){try{if(N.warn++<40&&H)H.postMessage({t:'warn',v:Array.prototype.map.call(arguments,words).join(' ').slice(0,300)})}catch(e){}return w.apply(console,arguments)};
@@ -416,17 +426,29 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   """#
 
   /// 이 웹 화면을 그리는 과정의 번호. 시험에서 바로 그 과정만 죽여 보고, 게임을 옮긴 뒤 앞의 것이 정말 사라졌는지 보려고 읽는다(출시용에는 없다)
-  private static func processes(_ v: WKWebView) -> String {
-    func id(_ name: String) -> Int { return v.responds(to: NSSelectorFromString(name)) ? (v.value(forKey: name) as? Int ?? 0) : 0 }
-    return "\(id("_webProcessIdentifier"))/\(id("_gpuProcessIdentifier"))"
+  private static func processes(_ v: WKWebView) -> [Int] {
+    return ["_webProcessIdentifier", "_gpuProcessIdentifier"].map { v.responds(to: NSSelectorFromString($0)) ? (v.value(forKey: $0) as? Int ?? 0) : 0 }
+  }
+
+  /// 앱, 웹 화면, 그림 과정이 지금 쥔 메모리(MB). 오래 놀아도 쌓이지 않는지 5초마다 본다. 맥의 시험기에서만 잴 수 있다(실제 아이폰은 남의 과정을 들여다보지 못하게 한다)
+  private static func weigh(_ pids: [Int]) -> String {
+    typealias Ask = @convention(c) (Int32, Int32, UnsafeMutableRawPointer) -> Int32
+    guard let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "proc_pid_rusage") else { return "" }
+    let ask = unsafeBitCast(f, to: Ask.self)
+    return pids.map { pid -> String in
+      var b = [UInt64](repeating: 0, count: 64)                       // rusage_info_v0: 열째 칸이 phys_footprint
+      let rc = b.withUnsafeMutableBytes { ask(Int32(pid), 0, $0.baseAddress!) }
+      return rc == 0 ? String(b[9] / 1_048_576) : "?"
+    }.joined(separator: "/")
   }
 
   /// 5초마다 게임 화면의 사정을 한 줄로 적는다: 어느 주소인지, 다 열렸는지, 어느 화면인지, 몇 장을 그렸는지, 싸움이 어디까지 갔는지, 다리가 주는 값
   @objc private func probe() {
     guard let v = web else { Log.say("살핌: 웹 화면 없음"); return }
-    let js = "var __pid='" + GameViewController.processes(v) + "';" + #"""
+    let pids = GameViewController.processes(v), mem = GameViewController.weigh([Int(getpid())] + pids)
+    let js = "var __pid='\(pids[0])/\(pids[1])',__mem='\(mem)';" + #"""
     (function(){try{
-      var g=window.__game,p=window.__pace,c=document.querySelector('canvas'),oc=document.querySelector('#oc h2')||document.querySelector('#oc .pill span'),S=g&&g.state||{},st,q=null;
+      var g=window.__game,p=window.__pace,c=Array.prototype.slice.call(document.querySelectorAll('canvas')).sort(function(a,b){return b.width*b.height-a.width*a.height})[0],oc=document.querySelector('#oc h2')||document.querySelector('#oc .pill span'),S=g&&g.state||{},st,q=null;
       var obj=function(o){return !!o&&typeof o==='object'},pick=function(o,k){var r={};if(!obj(o))return r;k.forEach(function(x){var y=o[x];if(typeof y==='number')r[x]=Math.round(y*100)/100;else if(typeof y==='string'||typeof y==='boolean'||Array.isArray(y)&&y.length<4&&!obj(y[0]))r[x]=y});return r};
       try{st=JSON.parse(window.OrehPhone.status())}catch(e){st='status '+e}
       try{q=pick(g&&g.stats?g.stats():null,['fps','drawCalls','calls','tris','sprites','alive','drawn','quality','dpr','scale','res','cpuMs','simMs','drawMs'])}catch(e){q='stats '+e}
@@ -434,7 +456,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
       var d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)';
       document.documentElement.appendChild(d);var cs=getComputedStyle(d),safe=[cs.top,cs.right,cs.bottom,cs.left].join(' ');d.remove();
       if(!window.__orehGL){try{var k=document.createElement('canvas'),gl=k.getContext('webgl2'),x=gl&&gl.getExtension('WEBGL_debug_renderer_info'),z=gl&&gl.getExtension('WEBGL_lose_context');window.__orehGL=gl?(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'webgl2')+' max'+gl.getParameter(gl.MAX_TEXTURE_SIZE):'none';if(z)z.loseContext()}catch(e){window.__orehGL='error '+e}}
-      return JSON.stringify({href:location.href,ready:!!(g&&g.ready),screen:S.screen||null,fps:p?p.fps:null,n:window.__orehN||null,fight:f,stats:q,heat:p?p.heat:null,vis:document.visibilityState,size:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,canvas:c?c.width+'x'+c.height:null,pid:__pid,
+      return JSON.stringify({href:location.href,ready:!!(g&&g.ready),screen:S.screen||null,fps:p?p.fps:null,n:window.__orehN||null,fight:f,stats:q,heat:p?p.heat:null,vis:document.visibilityState,size:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,canvas:c?c.width+'x'+c.height:null,pid:__pid,mem:__mem,
         rot:(document.getElementById('stage')||{dataset:{}}).dataset.rot||null,safe:safe,gl:window.__orehGL,secure:window.isSecureContext,vibrate:typeof navigator.vibrate,keys:Object.keys(localStorage).length,oc:oc?oc.textContent:null,
         text:(document.body&&document.body.innerText||'').replace(/\s+/g,' ').slice(0,100),phone:st});
     }catch(e){return 'probe '+e}})()
@@ -454,27 +476,30 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
   }
 
-  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일(OREH_JS). "초:자바스크립트" 를 @@ 로 이어 적는다. 초는 첫 화면이 다 열린 때부터 센다
-  private func errands() {
-    guard let all = ProcessInfo.processInfo.environment["OREH_JS"], !all.isEmpty else { return }
-    for piece in all.components(separatedBy: "@@") {
-      guard let colon = piece.firstIndex(of: ":"), let after = Double(piece[..<colon].trimmingCharacters(in: .whitespaces)) else { continue }
-      let js = String(piece[piece.index(after: colon)...])
-      DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in
-        guard let v = self?.web else { Log.say("시킨 일: 웹 화면 없음"); return }
-        Log.say("시킨 일(\(Int(after))초): " + String(js.prefix(90)))
-        v.evaluateJavaScript(js) { r, e in Log.say("시킨 일의 답: " + (r.map { String(describing: $0) } ?? "-") + (e.map { " 오류 " + String(describing: $0) } ?? "")) }
-      }
-    }
+  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다.
+  /// 시간을 정해 두고 시키지 않는 까닭: 빌린 맥이 느릴 때는 화면을 찍기도 전에 다음 일로 넘어가 버린다
+  private static let box = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("oreh-do.js")
+  @objc private func errand() {
+    guard let js = try? String(contentsOf: GameViewController.box, encoding: .utf8) else { return }
+    try? FileManager.default.removeItem(at: GameViewController.box)
+    guard let v = web else { Log.say("시킨 일: 웹 화면 없음"); return }
+    Log.say("시킨 일: " + String(js.prefix(90)))
+    v.evaluateJavaScript(js) { r, e in Log.say("시킨 일의 답: " + (r.map { String(describing: $0) } ?? "-") + (e.map { " 오류 " + String(describing: $0) } ?? "")) }
   }
   #endif
 }
 
-/// 보내기 창에 넘기는 글. 메일로 보낼 때는 제목도 함께 준다
+/// 보내기 창에 넘기는 글. 메일로 보낼 때는 제목도 함께 준다. 창의 머리에는 앱의 그림과 제목을 보인다(주지 않으면 빈 모눈 그림이 뜬다)
 final class Letter: NSObject, UIActivityItemSource {
   private let text: String, subject: String
   init(_ text: String, _ subject: String) { self.text = text; self.subject = subject; super.init() }
   func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any { return text }
   func activityViewController(_ activityViewController: UIActivityViewController, itemForActivityType activityType: UIActivity.ActivityType?) -> Any? { return text }
   func activityViewController(_ activityViewController: UIActivityViewController, subjectForActivityType activityType: UIActivity.ActivityType?) -> String { return subject }
+  func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
+    let m = LPLinkMetadata()
+    m.title = subject
+    if let icon = UIImage(named: "AppIcon60x60") { m.iconProvider = NSItemProvider(object: icon) }
+    return m
+  }
 }

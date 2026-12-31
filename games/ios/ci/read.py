@@ -4,10 +4,10 @@
     read.py look <화면.png>            텅 빈 화면인가. "그림 …" 이면 0, "빈 화면 …" 이면 1 로 끝난다
     read.py battle <g1|g2|g3> <기록>   싸움 화면에 갔는가, 싸움이 10초 넘게 흘렀는가, 100장 넘게 그렸는가. 됐으면 0
     read.py fighting <g1|g2|g3> <기록> 마지막 살핌 줄에서 지금 싸우고 있는가(싸움 화면이고 시계가 흐르는 중). 그러면 0
-    read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 오류와 경고, 없는 파일
-    read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호)
+    read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 메모리(처음→끝, 가장 많을 때), 오류와 경고, 없는 파일
+    read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호, mem 은 '앱/웹 화면/그림' 의 MB)
     read.py load <load.txt>            맥이 가장 힘들었던 때
-    read.py crash <폴더>               앱이나 웹 화면이 스스로 죽은 기록에서 까닭과 자리
+    read.py crash <폴더> [맥의 폴더…]  앱이나 웹 화면이 스스로 죽은 기록에서 까닭과 자리. 맥의 폴더에서는 그 밖에 죽은 것의 이름만
 
 <기록> 은 앱이 표준 오류에 남긴 줄이다(App/AppDelegate.swift 의 Log, App/GameViewController.swift 의 살핌).
 """
@@ -122,6 +122,9 @@ def pages(paths):
             seen = collections.Counter(str(p.get('screen')) for p in r['probe'])
             print(f"{os.path.basename(path)[:-4]} · {r['url']}: 살핌 {len(r['probe'])}번, 그린 장수 {max([x.get('drawn', 0) for x in n] or [0])}(부른 횟수 {max([x.get('raf', 0) for x in n] or [0])}), "
                   f"오류 {len(r['err'])}, 경고 {len(r['warn'])}, 없는 파일 {len(r['miss'])}, 화면 {' '.join(f'{k}×{v}' for k, v in seen.items()) or '-'}")
+            m = [[int(v) for v in p['mem'].split('/')] for p in r['probe'] if re.fullmatch(r'\d+(/\d+)+', str(p.get('mem') or ''))]
+            if m:
+                print('    메모리(MB): ' + ', '.join(f"{name} {m[0][i]}→{m[-1][i]}(가장 많을 때 {max(x[i] for x in m)})" for i, name in enumerate(('앱', '웹 화면', '그림')) if i < len(m[0])) + f", {(len(m) - 1) * 5}초쯤 동안")
             for kind, L in (('오류', r['err']), ('경고', r['warn']), ('빠짐', r['miss'])):
                 for t, k in collections.Counter(L).most_common(6):
                     print(f"    {kind}{f' ×{k}' if k > 1 else ''}: {t[:260]}")
@@ -147,14 +150,19 @@ def load(path):
     num = lambda r, x: float((re.search(r, x) or [0, 0])[1])
     print(f"{L[0][:8]}부터 {L[-1][:8]}까지 {len(L)}번 적음. 메모리단계 가장 높을 때 {max(num(r'메모리단계 (\d+)', x) for x in L):.0f}(1 보통, 2 모자람, 4 바닥), 남은 메모리 가장 적을 때 {min(num(r'남음 (\d+)%', x) for x in L):.0f}%, "
           f"스왑 가장 많을 때 {max(num(r'스왑 (\d+)MB', x) for x in L):.0f}MB, 디스크 가장 적을 때 {min(num(r'디스크 (\d+)MB', x) for x in L):.0f}MB, 부담 가장 클 때 {max(num(r'부담 ([\d.]+)', x) for x in L):.0f}")
-    print(f"메모리(RSS) 가장 많을 때: 앱 {max(num(r'앱(\d+)', x) for x in L):.0f}MB, 웹 화면 {max(num(r'웹(\d+)', x) for x in L):.0f}MB(과정 {max(num(r'웹\d+\((\d+)개', x) for x in L):.0f}개까지), 그림 {max(num(r'그림(\d+)', x) for x in L):.0f}MB")
+    print(f"메모리(RSS) 가장 많을 때: 앱 {max(num(r'앱(\d+)', x) for x in L):.0f}MB, 웹 화면 {max(num(r'웹(\d+)', x) for x in L):.0f}MB(과정 {max(num(r'웹\d+\((\d+)개', x) for x in L):.0f}개까지), 그림 {max(num(r'그림(\d+)', x) for x in L):.0f}MB, "
+          f"맥에서 대신 그리는 과정 {max(num(r'맥의그림(\d+)', x) for x in L):.0f}MB, 시험기의 과정 {max(num(r'시험기\d+\((\d+)개', x) for x in L):.0f}개까지")
+    at = lambda x: sum(int(v) * k for v, k in zip(x[:8].split(':'), (3600, 60, 1)))
+    gap = [(at(b) - at(a), a[:8]) for a, b in zip(L, L[1:]) if at(b) - at(a) > 30]
+    if gap:
+        print('파수꾼마저 멈춰 있던 때: ' + ', '.join(f'{t}부터 {n}초' for n, t in gap))
     step = max(1, len(L) // 40)
     for x in L[::step] + ([L[-1]] if (len(L) - 1) % step else []):
         print('  ' + x[:330])
     return 0
 
 
-def crash(folder):
+def crash(folder, *mac):
     hit = [f for f in sorted(glob.glob(os.path.join(folder, '*.ips'))) if re.search(r'keepers|webkit', os.path.basename(f), re.I)]
     for f in hit:
         try:
@@ -168,6 +176,21 @@ def crash(folder):
             print('    ' + ' < '.join(fr))
         except Exception as e:
             print(f'{os.path.basename(f)}: 읽지 못함 {e}')
+    other = collections.Counter()
+    for f in [f for d in mac for f in glob.glob(os.path.join(d, '*.ips'))]:
+        name = re.sub(r'-\d{4}-\d\d-\d\d-\d+.*$', '', os.path.basename(f))
+        if re.search(r'keepers|webkit', name, re.I):
+            continue
+        try:
+            with open(f, encoding='utf-8', errors='replace') as h:
+                h.readline()
+                j = json.loads(h.read())
+            why = (j.get('termination') or {}).get('indicator') or (j.get('exception') or {}).get('signal') or j.get('reason') or ''
+        except Exception:
+            why = ''
+        other[f'{name}({str(why)[:60]})' if why else name] += 1
+    if other:
+        print('그 밖에 이 맥에서 죽은 것(우리 앱이 아님): ' + ', '.join(f'{n}×{k}' for n, k in other.most_common(14)))
     return len(hit)
 
 

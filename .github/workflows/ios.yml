@@ -174,7 +174,7 @@ jobs:
           if grep -E "NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLContentModificationDateKey|NSURLCreationDateKey|_stat\$|_fstat\$|_lstat\$|_fstatat\$|_getattrlist|_statfs|_statvfs|_mach_absolute_time|NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume" "$RUNNER_TEMP/nm.txt"; then bad=1; else echo "none"; fi
           if grep -E "systemUptime|activeInputModes|standardUserDefaults|UserDefaults" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none (selectors)"; fi
           echo "--- test-only hooks and private names in the release binary (expected: none)"
-          if grep -E "OREH_(OPEN|PROBE|JS|NETTEST)|ProcessIdentifier|__orehN|__orehGL" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none"; fi
+          if grep -E "OREH_(OPEN|PROBE|BOX|FPS|NETTEST)|oreh-do|proc_pid_rusage|ProcessIdentifier|__orehN|__orehGL" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none"; fi
           exit "$bad"
 
       - name: Upload screenshots and logs
