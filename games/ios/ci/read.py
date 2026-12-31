@@ -5,7 +5,10 @@
     read.py battle <g1|g2|g3> <기록>   싸움 화면에 갔는가, 싸움이 10초 넘게 흘렀는가, 100장 넘게 그렸는가. 됐으면 0
     read.py fighting <g1|g2|g3> <기록> 마지막 살핌 줄에서 지금 싸우고 있는가(싸움 화면이고 시계가 흐르는 중). 그러면 0
     read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 메모리(처음→끝, 가장 많을 때), 오류와 경고, 없는 파일
+    read.py swaps <기록>               그림을 맡는 과정이 도중에 바뀌었으면(죽고 새로 켜졌으면) 그 번호들
     read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호, mem 은 '앱/웹 화면/그림' 의 MB)
+    read.py foot <웹 화면/그림>        두 과정(번호)이 지금 쥔 메모리(MB)를 띄어 적는다
+    read.py peak <웹 화면/그림> <기록> <줄> <글> <초>   기록의 그 줄 뒤에 그 글이 나올 때까지 두 과정의 메모리를 재어, 가장 많을 때를 적는다. 끝내 나오지 않으면 1
     read.py load <load.txt>            맥이 가장 힘들었던 때
     read.py crash <폴더> [맥의 폴더…]  앱이나 웹 화면이 스스로 죽은 기록에서 까닭과 자리. 맥의 폴더에서는 그 밖에 죽은 것의 이름만
     read.py app <Keepers.app> <all|g1|g2|g3> [store]   앱 꾸러미를 열어 이름표, 홈 화면의 이름, 아이콘, 방향, 담긴 게임이 맞는지. store 는 정식 출시용(시험 단추가 없어야 한다). 맞으면 0
@@ -14,6 +17,7 @@
 <기록> 은 앱이 표준 오류에 남긴 줄이다(App/AppDelegate.swift 의 Log, App/GameViewController.swift 의 살핌).
 """
 import collections
+import ctypes
 import glob
 import json
 import os
@@ -23,6 +27,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 FIGHT = {'g1': 'battle', 'g2': 'mission', 'g3': 'field'}
 NAME = {'g1': '방어선', 'g2': '저격수', 'g3': '무명'}
@@ -76,7 +81,12 @@ def battle(game, path):
         last = P[-1] if P else {}
         print(f"싸움 화면({FIGHT[game]})을 본 적이 없음. 마지막: 화면 {last.get('screen')}, 글 {str(last.get('text'))[:80]!r}")
         return 1
-    clock = [p['fight'].get('t') for p in F if isinstance(p.get('fight'), dict) and isinstance(p['fight'].get('t'), (int, float))]
+    text = F[-1].get('text')
+    F = [p for p in F if isinstance(p.get('fight'), dict) and isinstance(p['fight'].get('t'), (int, float))]      # 싸움의 시계가 있는 것만 싸움으로 친다: '전투를 열지 못했습니다' 라는 글이 떠 있어도 화면의 이름은 싸움이다
+    if not F:
+        print(f'싸움 화면({FIGHT[game]})에는 갔으나 싸움이 열리지 않음. 글: {str(text)[:120]!r}')
+        return 1
+    clock = [p['fight']['t'] for p in F]
     ran = sum(b - a for a, b in zip(clock, clock[1:]) if b > a)      # 싸움의 시계가 흐른 만큼(싸움이 여러 판이면 더한다)
     fps = [p.get('fps') or 0 for p in F]
     n = [(p.get('n') or {}).get('drawn', 0) for p in F]
@@ -85,7 +95,7 @@ def battle(game, path):
     calls = max([(p.get('stats') or {}).get('drawCalls') or (p.get('stats') or {}).get('calls') or 0 for p in F if isinstance(p.get('stats'), dict)] or [0])
     tris = max([(p.get('stats') or {}).get('tris') or 0 for p in F if isinstance(p.get('stats'), dict)] or [0])
     ends = [f"{k} {F[0]['fight'].get(k)}→{F[-1]['fight'].get(k)}" for k in ('kills', 'enemy', 'ours', 'alive', 'targets', 'wave') if k in (F[-1].get('fight') or {})]
-    print(f"싸움 화면을 {len(F)}번 봄({(len(F) - 1) * 5}초쯤), 싸움 시계로 {ran:.0f}초 흐름, "
+    print(f"싸우는 것을 {len(F)}번 봄({(len(F) - 1) * 5}초쯤), 싸움 시계로 {ran:.0f}초 흐름, "
           f"그 사이 그린 장수 {frames}, 1초 장수 가장 적을 때 {min(fps)} 가운데 {sorted(fps)[len(fps) // 2]} 많을 때 {max(fps)}, 한 장에 그린 덩어리 {calls} 세모 {tris}, 품질 {s.get('quality', '?')}, 도화지 {F[-1].get('canvas')}, {' · '.join(ends)}, 장치 {F[-1].get('gl')}")
     if ran >= 10 and frames >= 100 and calls > 0:
         return 0
@@ -131,9 +141,23 @@ def pages(paths):
             m = [[int(v) for v in p['mem'].split('/')] for p in r['probe'] if re.fullmatch(r'\d+(/\d+)+', str(p.get('mem') or ''))]
             if m:
                 print('    메모리(MB): ' + ', '.join(f"{name} {m[0][i]}→{m[-1][i]}(가장 많을 때 {max(x[i] for x in m)})" for i, name in enumerate(('앱', '웹 화면', '그림')) if i < len(m[0])) + f", {(len(m) - 1) * 5}초쯤 동안")
+            if swapped(r['probe']):
+                print('    그림을 맡는 과정이 죽고 새로 켜짐: ' + swapped(r['probe']))
             for kind, L in (('오류', r['err']), ('경고', r['warn']), ('빠짐', r['miss'])):
                 for t, k in collections.Counter(L).most_common(6):
                     print(f"    {kind}{f' ×{k}' if k > 1 else ''}: {t[:260]}")
+    return 0
+
+
+# 살핌 줄의 pid 는 '웹 화면/그림'. 뒤의 것이 바뀌었으면 그 사이에 그림을 맡는 과정이 죽은 것이다(앱이 죽은 것은 아니지만, 담아 둔 그림이 날아간다)
+def swapped(P):
+    g = [str(p.get('pid') or '').partition('/')[2] for p in P]
+    g = [x for x, y in zip(g, [''] + g) if x and x != '0' and x != y]
+    return ' → '.join(g) if len(g) > 1 else ''
+
+
+def swaps(path):
+    print(swapped(probes(path)))
     return 0
 
 
@@ -142,6 +166,36 @@ def last(name, path):
     v = P[-1].get(name) if P else None
     print('' if v is None else v)
     return 0
+
+
+# ── 어떤 일을 하는 동안 과정들의 메모리가 어디까지 커지는가. 맥이 세어 주는 값(phys_footprint)으로, 아이폰이 메모리가 모자라 앱을 끌 때 보는 것과 같은 값이다
+def held(pid):
+    b = (ctypes.c_uint64 * 64)()
+    try:
+        if ctypes.CDLL('/usr/lib/libproc.dylib').proc_pid_rusage(int(pid), 0, b) == 0:
+            return b[9] >> 20
+    except (OSError, ValueError):
+        pass
+    r = subprocess.run(['ps', '-o', 'rss=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()      # 알려 주지 않으면 ps 의 값으로
+    return int(r) // 1024 if r.isdigit() else 0
+
+
+def foot(pids):
+    print(*[held(p) for p in pids.split('/')[:2]])
+    return 0
+
+
+def peak(pids, path, mark, text, secs):
+    P, top, line, k, end = pids.split('/')[:2], [0, 0], '', 0, time.time() + float(secs)
+    while not line and time.time() < end:
+        top = [max(t, held(p)) for t, p in zip(top, P)]
+        if k % 10 == 0:
+            with open(path, encoding='utf-8', errors='replace') as f:
+                line = next((x for x in f.read().split('\n')[int(mark):] if text in x), '')
+        k += 1
+        time.sleep(.03)
+    print(f"{text.strip()}: 가장 많을 때 웹 화면 {top[0]}MB, 그림 {top[1]}MB ({line.split(text, 1)[1].strip() if line else '끝나지 않음'})")
+    return 0 if line else 1
 
 
 def load(path):
@@ -191,6 +245,10 @@ def crash(folder, *mac):
             with open(f, encoding='utf-8', errors='replace') as h:
                 h.readline()
                 j = json.loads(h.read())
+            if name == 'JetsamEvent':      # 맥이 메모리가 모자라 끈 것들: 무엇을, 왜, 얼마나 쥐고 있을 때
+                size = (j.get('memoryStatus') or {}).get('pageSize') or 16384
+                K = [f"{p.get('name')} {p['reason']} {p.get('rpages', 0) * size >> 20}MB" for p in j.get('processes', []) if p.get('reason')]
+                print(f"맥이 메모리가 모자라 끈 것({os.path.basename(f)}, 가장 큰 것 {j.get('largestProcess')}): {', '.join(K[:12]) or '없음'}")
             why = (j.get('termination') or {}).get('indicator') or (j.get('exception') or {}).get('signal') or j.get('reason') or ''
         except Exception:
             why = ''
@@ -258,4 +316,4 @@ def apps(listing, *want):
 
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
-    sys.exit({'app': app, 'apps': apps, 'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))
+    sys.exit({'app': app, 'apps': apps, 'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'foot': foot, 'peak': peak, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))

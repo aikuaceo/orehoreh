@@ -2,7 +2,7 @@
 #
 #   simulator   GitHub 의 맥에서 앱을 묶고, 시험기(시뮬레이터)에 깔아 켜 보고, 화면을 찍는다. 비밀 값이 하나도 필요 없다.
 #               세 갈래가 빨리 끝나는 것부터 하나씩 돈다. 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
-#                 hub    아이폰: 대문과 세 게임을 모두 담은 앱. 대문, 켜고 끄기, 다리
+#                 hub    아이폰: 대문과 세 게임을 모두 담은 앱. 대문, 켜고 끄기, 다리. 그다음 정식 출시용으로 묶은 앱 셋을 켜 보고, 1안의 그림 메모리가 쌓이지 않는지
 #                 ipad   아이패드: 모두 담은 앱, 그다음 게임 하나만 담은 앱 셋의 첫 화면. 끝에서 실제 아이폰용으로도 만들어 보고(서명하지 않는다), 시험용 고리나 시험 단추가 섞이지 않았는지 살핀다
 #                 games  아이폰: 게임 하나만 담은 앱 셋(방어선, 저격수, 무명)을 나란히 깔고, 저마다 첫 화면과 싸움
 #               한꺼번에 돌리지 않는 까닭: GitHub 가 빌려주는 맥이 모자랄 때는 새로 줄을 선 것 하나만 바로 빌려주고, 함께 줄을 선 나머지는 15분을 기다리다 취소되곤 했다. 갈래를 더 잘게 나누지 않는 까닭도 같다.
@@ -49,7 +49,7 @@ jobs:
       matrix:
         # apps 는 games/ios/ci/build.sh 의 이름(all 은 모두 담은 앱), 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다
         include:
-          - { leg: 'iPhone, hub and lifecycle', key: hub, device: iphone, apps: 'all', one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore' }
+          - { leg: 'iPhone, hub and lifecycle', key: hub, device: iphone, apps: 'all g1-store g2-store g3-store', one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore', six: 'store g1 g2 g3', seven: 'sheets game copy plain game copy plain' }
           - { leg: 'iPad, hub and game 3', key: ipad, device: ipad, apps: 'all g1 g2 g3', one: 'hub', two: 'game g3', three: 'titles g1 g2 g3' }
           - { leg: 'iPhone, three separate apps', key: games, device: iphone, apps: 'g1 g2 g3', one: 'apps', two: 'solo g1', three: 'solo g2', four: 'solo g3', five: 'deaths g1' }
     steps:
@@ -81,7 +81,7 @@ jobs:
           echo "OREH_OUT=$RUNNER_TEMP/oreh" >> "$GITHUB_ENV"
           echo "OREH_APPS=$RUNNER_TEMP/apps" >> "$GITHUB_ENV"
 
-      - name: "Pack and build for the iOS Simulator (Debug): ${{ matrix.apps }}"
+      - name: "Pack and build for the iOS Simulator (Debug; Release for -store): ${{ matrix.apps }}"
         timeout-minutes: 15
         run: bash games/ios/ci/build.sh sim ${{ matrix.apps }}
 
@@ -124,6 +124,16 @@ jobs:
         if: ${{ !cancelled() && matrix.five }}
         timeout-minutes: 7
         run: bash games/ios/ci/smoke.sh ${{ matrix.five }}
+
+      - name: "Look: ${{ matrix.six }}"
+        if: ${{ !cancelled() && matrix.six }}
+        timeout-minutes: 9
+        run: bash games/ios/ci/smoke.sh ${{ matrix.six }}
+
+      - name: "Look: ${{ matrix.seven }}"
+        if: ${{ !cancelled() && matrix.seven }}
+        timeout-minutes: 11
+        run: bash games/ios/ci/smoke.sh ${{ matrix.seven }}
 
       - name: Results (red if anything did not work)
         if: always()

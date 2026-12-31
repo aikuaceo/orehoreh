@@ -1,6 +1,6 @@
 #!/bin/bash
 # 게임을 묶고(build.mjs) Xcode 로 앱을 만든다. GitHub 의 맥에서 쓴다(.github/workflows/ios.yml).
-#   build.sh sim <all|g1|g2|g3 …>      시험기용(Debug). 나온 앱은 $OREH_APPS/<이름>/Keepers.app 에 놓는다
+#   build.sh sim <all|g1|g2|g3 …>      시험기용(Debug). 나온 앱은 $OREH_APPS/<이름>/Keepers.app 에 놓는다. g1-store 처럼 적으면 정식 출시용(--release, Release)을 시험기에 깔 수 있게 만든다
 #   build.sh phone <all|g1|g2|g3 …>    실제 아이폰용(Release, 서명하지 않음)으로 만들어 보고, 들어 있으면 안 되는 것이 섞이지 않았는지 살핀다. 게임 하나만 담은 것은 정식 출시용(--release)으로 묶는다
 # all 은 대문과 세 게임을 모두 담은 앱, g1 g2 g3 은 그 게임 하나만 담은 앱이다. 하나가 잘못돼도 나머지는 마저 해 보고, 잘못된 것이 있으면 1 로 끝난다.
 # 받는 값(환경): OREH_OUT 결과 폴더, OREH_DEV 시험기의 번호와 OREH_APPS 앱을 놓을 폴더(sim 만)
@@ -43,16 +43,17 @@ scan() {         # scan <이름> <Keepers.app>
 
 for a in "$@"; do
   echo; echo "===== $a ($kind)"
-  case "$kind-$a" in *-all) how="" ;; phone-*) how="--only $a --release" ;; *) how="--only $a" ;; esac
+  g="${a%-store}"; how=""; conf=Debug; store=""; if [ "$g" != all ]; then how="--only $g"; fi
+  if [ "$kind" = phone ] || [ "$a" != "$g" ]; then conf=Release; if [ "$g" != all ]; then how="$how --release"; store=store; fi; fi
   pack "$how" || { bad="$bad $a"; continue; }
-  if [ "$a" != all ] && ! grep -qF "OREH_ICON = AppIcon-$a" "$IOS/build/app.xcconfig"; then echo "다른 앱의 쪽지가 남아 있음"; bad="$bad $a"; continue; fi
+  if [ "$g" != all ] && ! grep -qF "OREH_ICON = AppIcon-$g" "$IOS/build/app.xcconfig"; then echo "다른 앱의 쪽지가 남아 있음"; bad="$bad $a"; continue; fi
   project || { bad="$bad $a"; continue; }
   if [ "$kind" = sim ]; then
-    if make "$a" -configuration Debug -destination "platform=iOS Simulator,id=$OREH_DEV"; then
-      mkdir -p "$OREH_APPS/$a"; mv "$TMP/dd-$kind-$a/Build/Products/Debug-iphonesimulator/Keepers.app" "$OREH_APPS/$a/" && python3 "$HERE/read.py" app "$OREH_APPS/$a/Keepers.app" "$a" || bad="$bad $a"
+    if make "$a" -configuration "$conf" -destination "platform=iOS Simulator,id=$OREH_DEV" ONLY_ACTIVE_ARCH=YES; then
+      mkdir -p "$OREH_APPS/$a"; mv "$TMP/dd-$kind-$a/Build/Products/$conf-iphonesimulator/Keepers.app" "$OREH_APPS/$a/" && python3 "$HERE/read.py" app "$OREH_APPS/$a/Keepers.app" "$g" $store || bad="$bad $a"
     else bad="$bad $a"; fi
   else
-    if make "$a" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO; then scan "$a" "$TMP/dd-$kind-$a/Build/Products/Release-iphoneos/Keepers.app" || bad="$bad $a"; else bad="$bad $a"; fi
+    if make "$a" -configuration "$conf" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO; then scan "$a" "$TMP/dd-$kind-$a/Build/Products/Release-iphoneos/Keepers.app" || bad="$bad $a"; else bad="$bad $a"; fi
   fi
   rm -rf "$TMP/dd-$kind-$a"
 done
