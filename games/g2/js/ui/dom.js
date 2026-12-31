@@ -62,5 +62,5 @@ let toastEl; export function toast(text, {ms=1900, kind=''}={}){ const root=$('#
 // 물어보기 창(브라우저의 confirm 은 게시 환경에서 막힌다). ask({title,text,ok,no}) → true|false
 export function ask({title, text, ok='확인', no='취소', danger=false, body}){
   return new Promise(res=>{ const close=v=>{ audio.sfx(v?'ui_confirm':'ui_back'); back.classList.add('out'); setTimeout(()=>back.remove(),180); res(v) };
-    const back=h('div.sheet-back',h('div.sheet.plate',h('h3',title),text&&h('p',{html:markText(text)}),body,h('div.row',no&&button('.btn.ghost',{},()=>close(false),{sfx:null},no),button('.btn'+(danger?'.danger':''),{},()=>close(true),{sfx:null},ok)))); $('#over').append(back); audio.sfx('ui_open') });
+    const back=h('div.sheet-back',h('div.sheet.plate',h('h3',title),text&&h('p',{html:markText(text)}),body,h('div.row',no&&button('.btn.ghost',{},()=>close(false),{sfx:null},no),button('.btn'+(danger?'.danger':''),{},()=>close(true),{sfx:null},ok)))); back._esc=()=>close(!no); $('#over').append(back); audio.sfx('ui_open') });
 }

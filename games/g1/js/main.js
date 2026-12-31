@@ -30,10 +30,10 @@ export const app = {
   // 이어 갈 곳에는 글자와 수만 넘긴다(끝없는 방어의 싸움터는 battle.js 가 다시 만든다). 새로 열리지 않으면 4초 뒤 하던 대로 잇는다
   async renew(name, p) {
     const keep = {map: () => p, deploy: () => p, scene: () => p, archive: () => p, battle: () => ({...p, stage: undefined}), endless: () => p.result ? {result: {wave: p.result.wave || p.result.waves || 0}} : {}}[name];
-    if (!keep || !pace.stale) return; this.save.d.mid = null; this.save.save(); if (pace.renew({screen: name, params: keep()})) await new Promise(r => setTimeout(r, 4000));
+    if (!keep || !pace.stale) return; this.save.d.mid = this.save.d.after = null; this.save.save(); if (pace.renew({screen: name, params: keep()})) await new Promise(r => setTimeout(r, 4000));
   },
   async go(name, params = {}, {wipe = true} = {}) {
-    if (this.busy) { this._next = [name, params, {wipe}]; return; } this.busy = true;
+    if (this.busy) { this._next = [name, params, {wipe}]; return; } this.busy = true; this.since = performance.now();
     try {
       const fx = wipe && this.cur && !Q.has('nofx'); if (fx) await curtain(true);
       const from = this.cur?.name; if (from === 'battle') pace.fought();
@@ -63,6 +63,12 @@ addEventListener('keydown', e => { const m = topModal(); if (!m) return app.cur?
 
 const G = window.__game = {
   ready: false, app, get state() { const c = app.cur, b = c?.battle?.state; return {screen: c?.name || null, params: c?.params || null, cleared: app.save.clearedCount, res: {...app.save.d.res}, power: app.save.totalPower, ...(b ? {battle: {t: b.t, timeLeft: b.timeLeft, phase: b.phase, mode: b.mode, enemy: b.enemy?.alive, ours: b.squads.reduce((a, q) => a + q.alive, 0), wave: b.wave}} : {})}; },
+  /** 안드로이드 앱의 뒤로 가기. 열린 것을 닫거나 한 걸음 물러났으면 'shut', 제목이고 열린 것이 없으면 'title'(앱을 뒤로 보낸다), 물러날 곳이 없으면 'ask'(전화기의 '잠시 멈췄습니다' 창) */
+  back() {
+    const m = topModal(), n = app.cur?.name, esc = () => !dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    if (app.busy) return performance.now() - app.since > 3000 ? 'ask' : 'shut'; if (m) { if (!m.esc) return 'ask'; m.esc(); return 'shut'; } if (n === 'title') return 'title'; if (n === 'battle') { app.cur.hide?.(); return topModal() ? 'shut' : 'ask'; }
+    if (!n) return ''; const hit = esc(); return n === 'result' && !hit ? 'ask' : 'shut';
+  },
   async goto(id) { const [n, a] = String(id).split(':'), B = app.camp.battles; app._next = null; const id2 = a || app.save.d.last || 'chuncheon';
     if (n === 'brief') return app.go('map', {open: a || app.save.current(B).id}, {wipe: false}); if (n === 'battle') return app.go('battle', {id: id2, skipStory: true, skipGuide: true}, {wipe: false}); if (n === 'story') return app.go('battle', {id: id2, storyOnly: Q.get('part') || 'pre'}, {wipe: false}); if (n === 'deploy') return app.go('deploy', {id: a || app.save.current(B).id}, {wipe: false});
     if (n === 'result') { const b = app.camp.byId(id2); return app.go('result', {id: b.id, demo: true}, {wipe: false}); } if (n === 'settings') return app.over('settings'); if (app.camp.byId(n)) return app.go('battle', {id: n, skipStory: true, skipGuide: true}, {wipe: false}); return app.go(n, {id: a, tab: a}, {wipe: false}); },

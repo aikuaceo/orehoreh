@@ -24,7 +24,7 @@ import org.json.JSONObject;
 
 /**
  * 전화기의 사정(온도, 배터리, 남은 메모리)을 게임에 알려 주는 다리. 게임 쪽에서는 window.OrehPhone 이다.
- * 게임의 shared/pace.js 가 5초마다 status() 를 읽어 뜨거워지면 그리는 양을 줄이고, shared/check.js 가 '내 전화기로 점검하기'의 표를 만든다.
+ * 게임의 shared/pace.js 가 5초마다 status() 를 읽어 뜨거워지면 그리는 양을 줄이고, shared/check.js 가 '발열 점검'의 표를 만든다.
  * 재는 일은 뒤쪽 실에서 10초에 한 번만 하고, 게임이 물으면 마지막으로 잰 것을 바로 준다. 밖으로 보내는 것은 없다.
  */
 class Phone {

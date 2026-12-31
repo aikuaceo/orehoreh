@@ -20,7 +20,7 @@ let busy=0, history=[]; pace.carry('g2',session);      // 함께하기를 몇 �
 // 화면 바꾸기: go('map') / go('brief',{id:'g2-02'})
 async function go(name, params={}, {replace=false}={}){
   const token=++busy; const mod=await SCREENS[name](); if(token!==busy) return;
-  const old=ctx.screen, oldName=ctx.name; if(oldName==='mission') pace.fought();
+  const old=ctx.screen, oldName=ctx.name; if(oldName==='mission'&&old?.m?.()) pace.fought();
   // 여덟 판마다, 임무나 결과 화면을 떠날 때 화면을 새로 연다(pace.js ⑤). 지도로 가든 바로 다시 하든 열리고 나면 거기서 그대로 잇는다. 새로 열리지 않으면 4초 뒤 하던 대로 간다
   if((name==='map'||name==='mission')&&(oldName==='result'||oldName==='mission')&&pace.stale){ const e=stage.el; e.style.transition='opacity .24s'; e.style.opacity=0; await sleep(250); if(pace.renew({name,params})) await sleep(4000); e.style.opacity=''; e.style.transition=''; if(token!==busy) return }
   if(old&&!replace&&oldName!=='mission'&&oldName!=='result') history.push([oldName,ctx.params]); if(name==='map'||name==='title') history.length=0;
@@ -42,6 +42,9 @@ const applySettings=()=>{ $('#stage').style.setProperty('--ts',profile.settings.
 
 // 시험용 고리
 const g=window.__game={ ready:false, get state(){ const s=ctx.screen; return {screen:ctx.name, params:ctx.params, profile:JSON.parse(JSON.stringify(profile)), session:{...session}, ...(s?.state?.()||{})} },
+  /** 안드로이드 앱의 뒤로 가기. 떠 있는 창을 닫거나(멈춤 창이면 이어서 하기) 한 걸음 물러났으면 'shut', 제목이고 열린 것이 없으면 'title'(앱을 뒤로 보낸다), 물러날 곳이 없으면 'ask'(전화기의 '잠시 멈췄습니다' 창) */
+  back(){ const top=()=>{ const t=over.lastElementChild; return t?.classList.contains('sheet-back')&&!t.classList.contains('out')?t:null }, t=top(); if(t){ if(!t._esc) return 'ask'; t._esc(); return 'shut' } if(ctx.name==='title') return 'title'; if(ctx.name==='mission'){ const s=ctx.screen; if(!s?.m?.()||s.state().ended) return 'ask'; s.back(); return top()?'shut':'ask' }
+    if(!ctx.name) return ''; dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); return 'shut' },
   async goto(id){ const [n,a]=String(id).split(':'); const w=ctx.war; let p={}; if(n==='brief'||n==='mission'||n==='result'){ const m=w.mission(a)||w.missions.find(x=>x.battle===a)||w.missions[0]; p={id:m.id, demo:n==='result'} } else if(n==='map'&&a) p={focus:a}; else if(a) p={tab:a,id:a}; $('#over').innerHTML=''; await go(n,p); await sleep(60); return true },
   step(ms,hz){ manual=true; if(ctx.screen?.step) ctx.screen.step(ms,hz); else for(let i=0;i<ms;i+=33) ctx.screen?.update?.(Math.min(33,ms-i)/1000); clearTimeout(g._m); g._m=setTimeout(()=>{ manual=false; last=performance.now() },400) }, autoplay(b){ g._auto=b; ctx.screen?.autoplay?.(b) }, win(){ return ctx.screen?.win?.() }, lose(){ return ctx.screen?.lose?.() }, stats(){ return ctx.screen?.stats?.()||{} }, ctx };
 

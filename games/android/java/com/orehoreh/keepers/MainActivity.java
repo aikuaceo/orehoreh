@@ -60,7 +60,7 @@ public final class MainActivity extends Activity {
 
   private final Handler ui = new Handler(Looper.getMainLooper());
   private FrameLayout frame; private WebView web; private Shelf shelf; private Phone phone; private Dialog ask;
-  private String home, at; private boolean hub, front, awake; private long touched, goneAt; private int row; private volatile int gone; private volatile String engine = "";
+  private String home, at; private boolean hub, front, awake, later; private long touched, goneAt; private int row; private volatile int gone; private volatile String engine = "";
 
   @Override protected void onCreate(Bundle old) {
     super.onCreate(old);
@@ -102,7 +102,8 @@ public final class MainActivity extends Activity {
 
   /** 화면을 새로 열어 그 주소로 간다. 앞의 화면은 통째로 버린다(앞 게임의 그림과 소리가 남지 않는다) */
   private void go(String url) {
-    drop(); at = hub || part(url).equals(shelf.home) ? url : home; turn(); WebView v;                // 게임 하나만 담은 앱에는 갈 곳이 그 게임뿐이다
+    drop(); later = false; if (awake) { awake = false; touch(); }                                      // 점검이 켜 둔 화면은 여기서 놓는다. 점검을 이어 가는 쪽이면 게임이 다시 부탁한다
+    at = hub || part(url).equals(shelf.home) ? url : home; turn(); WebView v;                // 게임 하나만 담은 앱에는 갈 곳이 그 게임뿐이다
     try { v = new WebView(this); } catch (RuntimeException e) { sorry("화면을 여는 부품을 찾지 못했습니다.\nPlay 스토어에서 ‘Android System WebView’와 ‘Chrome’을 업데이트한 뒤 다시 열어 주세요.", null); return; }
     web = v; v.setBackgroundColor(NIGHT); v.setOverScrollMode(View.OVER_SCROLL_NEVER); v.setHapticFeedbackEnabled(false); v.setOnLongClickListener(x -> true); v.setHorizontalScrollBarEnabled(false); v.setVerticalScrollBarEnabled(false);
     if (engine.isEmpty()) { PackageInfo i = WebView.getCurrentWebViewPackage(); engine = i == null ? "?" : i.versionName; }
@@ -139,10 +140,10 @@ public final class MainActivity extends Activity {
      *  대문이 없는 앱은 그 게임의 첫 화면을 가볍게 열고, 거기서 또 죽으면 저절로 다시 열지 않고 누르기를 기다린다: 죽고 열기를 되풀이하면 전화기만 뜨거워진다 */
     @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
       boolean mine = v == web; if (mine) web = null; frame.removeView(v); v.destroy(); if (!mine) return true;                        // 죽은 화면에는 다른 일을 시키지 않고 바로 버린다
-      if (!front && !d.didCrash()) { go(first()); return true; }                 // 뒤로 가 있는 동안 전화기가 자리를 비운 것이다: 품질을 낮추지 않고 조용히 다시 연다
+      if (!front && !d.didCrash()) { later = true; return true; }                // 뒤로 가 있는 동안 전화기가 자리를 비운 것이다: 지금 다시 열면 모자란 메모리를 또 쓴다. 앞으로 돌아올 때 품질을 낮추지 않고 연다
       gone++; long t = SystemClock.elapsedRealtime(); boolean again = goneAt > 0 && t - goneAt < 60_000; goneAt = t; row = again ? row + 1 : 1; phone.error(d.didCrash() ? "화면 과정이 오류로 죽음" : "화면 과정이 메모리 때문에 닫힘");
       if (!hub && row > 2) { at = home; sorry("게임이 자꾸 멈춥니다.\n다른 앱을 닫거나 전화기를 잠시 식힌 뒤 화면을 눌러 주세요. 다시 엽니다.\n지난 싸움까지의 기록은 그대로입니다.", () -> go(lighter(home))); return true; }
-      go(!again && !part(at).equals("hub") ? lighter(at) : hub ? home : lighter(home)); say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : "게임을 가볍게 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다."); return true;
+      go(!again && !part(at).equals("hub") ? lighter(at) : hub ? home : lighter(home)); say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : "게임이 멈춰서 그림을 조금 가볍게 하고 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다."); return true;
     }
   }
   static String lighter(String url) { Uri u = Uri.parse(url); Uri.Builder b = u.buildUpon().clearQuery().fragment(null); for (String k : u.getQueryParameterNames()) if (!k.equals("q")) b.appendQueryParameter(k, u.getQueryParameter(k)); return b.appendQueryParameter("q", "low").toString(); }
@@ -153,8 +154,9 @@ public final class MainActivity extends Activity {
   }
 
   // ── 멈추고 잇기: 앱이 뒤로 가면 그림도 셈도 소리도 모두 멈춘다
-  @Override protected void onStart() { super.onStart(); if (web != null) web.resumeTimers(); }
-  @Override protected void onResume() { super.onResume(); front = true; touch(); if (web != null) { web.resumeTimers(); if (ask == null) web.onResume(); } phone.watch(true); bars(); }
+  private void reopen() { if (later && web == null) go(first()); later = false; }
+  @Override protected void onStart() { super.onStart(); reopen(); if (web != null) web.resumeTimers(); }
+  @Override protected void onResume() { super.onResume(); front = true; reopen(); touch(); if (web != null) { web.resumeTimers(); if (ask == null) web.onResume(); } phone.watch(true); bars(); }
   @Override protected void onPause() { front = false; phone.watch(false); if (web != null) web.onPause(); super.onPause(); }
   @Override protected void onStop() { if (web != null) web.pauseTimers(); super.onStop(); }
   @Override protected void onDestroy() { ui.removeCallbacksAndMessages(null); if (ask != null) ask.dismiss(); if (web != null) web.resumeTimers(); drop(); phone.close(); super.onDestroy(); }
@@ -176,21 +178,23 @@ public final class MainActivity extends Activity {
 
   // ── 뒤로 가기
   @SuppressWarnings("deprecation") @Override public void onBackPressed() {
-    if (web == null) { finish(); return; } if (!hub) { where(); return; } if (!part(at).equals("hub")) { stopHere(); return; }
+    if (web == null) { finish(); return; } if (!hub) { where(); return; } if (!part(at).equals("hub")) { stopHere("play"); return; }
     web.evaluateJavascript("!!(window.__back&&window.__back())", r -> { if (!"true".equals(r)) moveTaskToBack(true); });        // 대문에서 열어 둔 기록관이 있으면 그것부터 닫는다
   }
-  /** 게임 하나만 담은 앱: 제목 화면의 뒤로 가기는 대문에서와 같다(열린 것이 있으면 닫고, 없으면 앱을 뒤로 보낸다). 다른 화면이거나 게임이 0.6초 안에 대답하지 못하면 '잠시 멈췄습니다' 창을 연다 */
+  /** 게임 하나만 담은 앱: 뒤로 가기는 게임이 스스로 한 걸음 물러난다(열린 것을 닫고, 싸우는 중이면 게임의 멈춤 창을 연다). 제목이면 앱을 뒤로 보낸다. 물러날 곳이 없거나, 점검하는 중이거나, 게임이 0.6초 안에 대답하지 못하면 '잠시 멈췄습니다' 창을 연다 */
   private void where() {
-    boolean[] told = {false}; Runnable late = () -> { if (!told[0]) { told[0] = true; stopHere(); } }; ui.postDelayed(late, 600);
-    web.evaluateJavascript(WHERE, r -> { if (told[0]) return; told[0] = true; ui.removeCallbacks(late); if ("\"title\"".equals(r)) moveTaskToBack(true); else if (!"\"shut\"".equals(r)) stopHere(); });
+    boolean[] told = {false}; Runnable late = () -> { if (!told[0]) { told[0] = true; stopHere("play"); } }; ui.postDelayed(late, 600);
+    web.evaluateJavascript(WHERE, r -> { if (told[0]) return; told[0] = true; ui.removeCallbacks(late); String w = r == null ? "" : r.replace("\"", ""); if (w.equals("title")) moveTaskToBack(true); else if (!w.equals("shut")) stopHere(w); });
   }
-  /** 게임에게 묻는 말. shut: 제목 위에 열린 것을 방금 닫았다(발열 점검, 점검 결과, 설정 같은 창) · play: 제목이 아닌 화면이다 · title: 제목이고 열린 것이 없거나, 아직 여는 중이다 */
-  static final String WHERE = "(function(){var g=window.__game,s=g&&g.state&&g.state.screen,q=document.querySelectorAll('#oc .sheet button'),n=function(){return document.getElementsByTagName('*').length},a;"
-      + "if(window.__back&&window.__back())return 'shut';if(q.length){q[q.length-1].click();return 'shut'}if(s!='title')return s?'play':'title';"
+  /** 게임에게 묻는 말(게임의 window.__game.back). shut: 방금 열린 것을 닫았거나 한 걸음 물러났다 · title: 제목이고 열린 것이 없거나, 아직 여는 중이다 · ask: 물러날 곳이 없다(이야기, 결과) · check: 점검하는 중이다 · play: 어디인지 알 수 없다 */
+  static final String WHERE = "(function(){var g=window.__game,s=g&&g.state&&g.state.screen,q=document.querySelectorAll('#oc .sheet button'),n=function(){return document.getElementsByTagName('*').length},a,r;"
+      + "if(window.__back&&window.__back())return 'shut';if(q.length){q[q.length-1].click();return 'shut'}if(document.querySelector('#oc .pill'))return 'check';"
+      + "if(g&&g.ready&&g.back&&(r=g.back()))return r;if(s!='title')return s?'play':'title';"
       + "a=n();dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return n()<a?'shut':'title'})()";
-  private void stopHere() {
+  private void stopHere(String where) {
+    boolean check = where.equals("check"); String kept = "지난 싸움까지의 기록은 저장되어 있습니다.";
     if (ask != null) return; if (web != null) web.onPause();
-    ask = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("잠시 멈췄습니다").setMessage("지난 싸움까지의 기록은 저장되어 있습니다.\n지금 하던 싸움은 처음부터 다시 하게 됩니다.")
+    ask = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(check ? "점검하는 중입니다" : "잠시 멈췄습니다").setMessage(check ? "계속하기를 누르면 점검이 이어집니다.\n지금 나가면 그때까지 적은 것만 남습니다." : where.equals("ask") ? kept : kept + "\n지금 하던 싸움은 처음부터 다시 하게 됩니다.")
         .setPositiveButton("계속하기", null).setNeutralButton(hub ? "게임 고르기" : "첫 화면으로", (d, i) -> home()).setNegativeButton("끝내기", (d, i) -> finishAndRemoveTask()).create();
     ask.setOnDismissListener(d -> { ask = null; if (front && web != null) web.onResume(); bars(); }); ask.show();
   }

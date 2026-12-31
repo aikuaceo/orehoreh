@@ -6,7 +6,7 @@ let D=null; const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const groupOf=id=>{ const s=SKILLS[id]?.spirit; return GR.some(g=>g[0]===s)&&s!=='body'?s:'body' };
 /* 빌려 쓴 것을 되돌린다: 연무장에서 한 일은 기록에 남지 않는다 */ const giveBack=(k,b)=>{ P.st=JSON.parse(k.st); P.set.auto=k.auto; P.set.camera=k.cam; P.guide=k.guide; P.gate=k.gate; P.prog.cur=b.cur };
 export async function openDojang(place=PLACE[0][0],was=null){ if(app.busy?.()) return;
-  /* 자리를 여러 번 바꾸었으면 화면을 새로 열어 메모리를 비우고 고른 자리에서 그대로 잇는다(pace.js ⑤, main.js boot) */ if(D&&pace.stale){ was=D.back; D.stop(); giveBack(D.keep,was); D=app.dojang=null; save(); await app.renew({dojang:place,back:was}) }
+  /* 자리를 여러 번 바꾸었거나 여러 번 드나들었으면 화면을 새로 열어 메모리를 비우고 고른 자리에서 그대로 잇는다(pace.js ⑤, main.js boot). was 가 있으면 방금 새로 연 것이다 */ if(pace.stale&&(D||!was)){ if(D){ was=D.back; D.stop(); giveBack(D.keep,was); D=app.dojang=null } else was={cur:P.prog.cur,field:app.root.classList.contains('field')&&!!app.field}; save(); await app.renew({dojang:place,back:was}) }
   const back=D?D.back:was||{cur:P.prog.cur,field:app.root.classList.contains('field')&&!!app.field}, keep=D?D.keep:{st:JSON.stringify(P.st),auto:P.set.auto,cam:P.set.camera,guide:P.guide,gate:P.gate}; D?.stop(); if(!P.guide) P.guide=9; await app.goField(place,{story:false,as:{top:'연습',name:'연무장',one:'이야기와 상관없이 모든 무예를 마음껏 써 봅니다. 지나온 기록은 바뀌지 않습니다.'}}); const f=app.field; if(!f?.sandbox) return; app.noRun?.(); P.prog.cur=back.cur; save(); f.setAuto?.(false,true); const hud=document.getElementById('hud'); hud.classList.add('doj','man');
   let foes=24; const S=await f.sandbox(true,{foes,dummies:6}); if(!S) return; app.noRun?.(); f.setParty?.([],{}); { const R=f.F?.rig, H=f.F?.hero; if(R?.cuts&&H){ R.cuts.length=0; R.snap?.(H.x,H.z) } }
   const cap=h('div.djc'), fo=h('div.dseg'), pl=h('div.dseg'); let demo=0, capT=0, cstT=0;
@@ -22,7 +22,7 @@ export async function openDojang(place=PLACE[0][0],was=null){ if(app.busy?.()) r
   const el=h('div.dj',h('div.djt',tap(h('button.back',icon('back',22)),()=>leave(),{sound:'ui_back'}),h('h1','연무장'),h('p','이야기와 기록에는 남지 않습니다')),h('div.djl',h('small','적'),fo,h('small','자리'),pl,dm),h('div.dja',cols,tap(h('button.dju',{data:{sk:'mumyeonggeom'}},putSkill(h('span.gx'),'mumyeonggeom'),h('b',SKILLS.mumyeonggeom.name)),()=>{ stopDemo(); cast('mumyeonggeom') },{sound:'none'})),cap);
   document.getElementById('hud').append(el);
   const stop=()=>{ demo=0; clearTimeout(capT); clearTimeout(cstT); el.remove(); hud.classList.remove('doj'); try{ f.sandbox(false) }catch(e){ console.warn(e) } };
-  async function leave(){ stop(); D=null; giveBack(keep,back); hud.classList.toggle('man',!P.set.auto); save(); if(back.field) app.goField(back.cur,{story:false}); else app.showTitle() }
+  async function leave(){ stop(); D=app.dojang=null; giveBack(keep,back); hud.classList.toggle('man',!P.set.auto); save(); if(back.field) app.goField(back.cur,{story:false}); else app.showTitle() }
   if(!P.prog.seen.dojang){ P.prog.seen.dojang=1; touch('set'); setTimeout(()=>{ if(el.isConnected&&!demo) cast('mumyeonggeom') },1100) } /* 처음 들어온 때만 네 신이 한 번 내려온다 */
   D={stop,back,keep,leave,cast,S,setF}; app.dojang=D; return D }
 if(KIT.id==='muin') app.openDojang=openDojang;

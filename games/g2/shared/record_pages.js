@@ -66,8 +66,8 @@ const open = () => sheet(box, '이 글의 출처', [
 h('ul', {class: 'rec-links'}, list.map(s => h('li', {}, h('b', {}, s.name), s.url ? h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer'}, s.url) : null))),
 h('div', {class: 'rec-srcnote'},
 h('p', {}, `${dateWords(checked)}에 확인했습니다. 계급과 소속은 기록에 적힌 대로입니다. 옛 기록을 옮긴 것이라 사실과 다를 수 있습니다.`),
-h('p', {}, '기록이 사실과 다르거나 유족께서 이름을 내리기를 바라시면 알려 주세요. 확인하는 동안 그 쪽을 먼저 가려 둡니다.'),
-h('p', {class: 'sm'}, '까닭은 적지 않으셔도 됩니다. 시연판이라 받는 곳이 아직 없고, 정식판에서 여기에 적습니다.'))], 'src');
+h('p', {}, '기록이 사실과 다르거나 유족께서 이름을 내리기를 바라시면, 확인해서 고친 새 판을 냅니다.'),
+h('p', {class: 'sm'}, '까닭은 적지 않으셔도 됩니다. 시연판이라 알려 주실 곳이 아직 없고, 정식판에서 여기에 적습니다.'))], 'src');
 return h('div', {class: 'rec-src'},
 tap('text', '', open, {'aria-label': '출처와 바로잡기 안내 보기, ' + names.join(', '), kids: [h('span', {class: 'k'}, '출처'), h('span', {class: 'v'}, brief(names)), h('span', {class: 'go', 'aria-hidden': 'true'})]}));
 }

@@ -61,6 +61,11 @@ public class StartTest {
   /** 앱이 게임에게 물은 것에 게임 대신 대답한다 */
   private void answer(String json) { shadowOf(web()).getLastEvaluatedJavascriptCallback().onReceiveValue(json); idle(); }
   private static void skip(boolean when, String why) { if (when) System.out.println("\n건너뜀: " + why); Assume.assumeFalse(why, when); }
+  private boolean lit() { return (a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0; }
+  /** 화면이 멈추고 깨어난 자국을 지운다: 다음에 무엇이 불렸는지 다시 보려고 */
+  private void forget(WebView v) { try { for (String f : new String[] {"onPauseCalled", "onResumeCalled"}) { Field x = org.robolectric.shadows.ShadowWebView.class.getDeclaredField(f); x.setAccessible(true); x.set(shadowOf(v), false); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); } }
+  private AlertDialog pop() { return (AlertDialog) ShadowDialog.getLatestDialog(); }
+  private String said() { return String.valueOf(shadowOf(pop()).getMessage()); }
   private void onlyHub(String why) { skip(one != null, why); }
   private void onlyOne(String why) { skip(one == null, why); }
   private void to(String path) { boolean taken = web().getWebViewClient().shouldOverrideUrlLoading(web(), ask("https://appassets.androidplatform.net/" + path, true)); assertTrue("다른 게임으로 갈 때는 화면을 새로 연다", taken); idle(); }
@@ -123,7 +128,7 @@ public class StartTest {
   @Test public void 화면_과정이_죽어도_앱은_산다() {
     onlyHub("두 번 죽으면 갈 대문이 없는 앱이다. 대신 '하나만_화면_과정이_죽어도_그_게임으로'가 본다"); to("g2/index.html?check=10&next=g3"); WebView one = web(); assertTrue(one.getWebViewClient().onRenderProcessGone(one, died(true))); idle(); assertNotSame(one, web()); assertTrue(shadowOf(one).wasDestroyCalled());
     String u = shadowOf(web()).getLastLoadedUrl(); assertTrue(u, u.contains("/g2/") && u.contains("q=low") && u.contains("next=g3")); assertEquals(1, a.gone()); WebView two = web(); two.getWebViewClient().onRenderProcessGone(two, died(false)); idle(); assertTrue("1분 안에 또 죽으면 대문으로", shadowOf(web()).getLastLoadedUrl().endsWith("/hub/index.html")); assertFalse(a.isFinishing());
-    to("g1/index.html"); c.pause().stop(); WebView bg = web(); bg.getWebViewClient().onRenderProcessGone(bg, died(false)); idle(); String v = shadowOf(web()).getLastLoadedUrl(); assertTrue("뒤에 있을 때 비운 것은 품질을 낮추지 않는다 " + v, v.endsWith("/g1/index.html")); c.restart().start().resume();
+    to("g1/index.html"); c.pause().stop(); WebView bg = web(); bg.getWebViewClient().onRenderProcessGone(bg, died(false)); idle(); assertNull("뒤에 있는 동안에는 다시 열지 않는다", web()); c.restart().start().resume(); idle(); String v = shadowOf(web()).getLastLoadedUrl(); assertTrue("뒤에 있을 때 비운 것은 품질을 낮추지 않는다 " + v, v.endsWith("/g1/index.html"));
   }
 
   @Test public void 하나만_화면_과정이_죽어도_그_게임으로() {
@@ -133,16 +138,19 @@ public class StartTest {
     die(false); assertNull("세 번 이어서 죽으면 저절로 다시 열지 않는다", web()); assertEquals("글 한 장만 있다", 1, frame().getChildCount()); assertFalse(a.isFinishing()); TextView t = (TextView) frame().getChildAt(0); assertTrue(t.getText().toString().contains("화면을 눌러 주세요"));
     c.pause().stop(); c.restart().start().resume(); idle(); assertTrue(t.performClick()); idle(); assertEquals("누르면 다시 연다", first + "?q=low", last()); assertEquals(1, frame().getChildCount());
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61)); die(true); assertEquals("1분이 지나면 처음부터 다시 센다", first + "?q=low", last());
-    c.pause().stop(); die(false); assertEquals("뒤에 있을 때 전화기가 비운 것은 품질을 낮추지 않는다", first, last()); c.restart().start().resume(); assertEquals(4, a.gone());
+    c.pause().stop(); die(false); assertNull("뒤에 있는 동안에는 다시 열지 않는다", web()); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofHours(1)); assertNull(web()); assertEquals(0, frame().getChildCount()); c.restart().start().resume(); idle(); assertEquals("앞으로 돌아오면 품질을 낮추지 않고 연다", first, last()); assertEquals(1, frame().getChildCount()); assertFalse("새 화면은 깨어 있다", shadowOf(web()).wasOnPauseCalled()); assertEquals(4, a.gone());
+    a.awake(true); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(40)); assertTrue("점검하는 동안에는 화면을 켜 둔다", lit()); die(true); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(9)); assertTrue(lit()); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(2)); assertFalse("점검하다 게임이 죽으면 10분 뒤에는 화면이 꺼질 수 있다", lit());
   }
 
   @SuppressWarnings("deprecation") @Test public void 하나만_뒤로_가기() {
     onlyOne("모두 담은 앱이다. 대신 '뒤로_가기'가 본다"); String first = ROOT + one + "/index.html";
     a.onBackPressed(); idle(); assertEquals(MainActivity.WHERE, shadowOf(web()).getLastEvaluatedJavascript()); answer("\"shut\""); assertNull("제목 위에 열린 것만 닫았다", ShadowDialog.getLatestDialog()); assertFalse(shadowOf(a).isTaskMovedToBack());
     a.onBackPressed(); idle(); answer("\"title\""); assertTrue("제목에서 뒤로 가면 대문에서처럼 앱을 뒤로 보낸다", shadowOf(a).isTaskMovedToBack()); assertNull(ShadowDialog.getLatestDialog()); assertFalse("닫지는 않는다", a.isFinishing()); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2)); assertNull("대답을 들었으면 창이 뒤늦게 뜨지 않는다", ShadowDialog.getLatestDialog());
-    a.onBackPressed(); idle(); answer("\"play\""); AlertDialog d = (AlertDialog) ShadowDialog.getLatestDialog(); assertTrue(d.isShowing()); String b = d.getButton(AlertDialog.BUTTON_POSITIVE).getText() + "/" + d.getButton(AlertDialog.BUTTON_NEUTRAL).getText() + "/" + d.getButton(AlertDialog.BUTTON_NEGATIVE).getText(); assertEquals("'게임 고르기'가 없다", "계속하기/첫 화면으로/끝내기", b);
+    forget(web()); a.onBackPressed(); idle(); answer("\"ask\""); assertTrue(pop().isShowing()); assertEquals("싸움이 없으면 싸움 이야기를 하지 않는다", "지난 싸움까지의 기록은 저장되어 있습니다.", said()); assertTrue("창이 떠 있는 동안 게임은 멈춘다", shadowOf(web()).wasOnPauseCalled()); assertFalse(shadowOf(web()).wasOnResumeCalled()); pop().getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle(); assertTrue("계속하기는 게임을 깨운다", shadowOf(web()).wasOnResumeCalled());
+    a.onBackPressed(); idle(); answer("\"check\""); assertEquals("점검하는 중입니다", String.valueOf(shadowOf(pop()).getTitle())); assertTrue(said(), said().contains("그때까지 적은 것만 남습니다") && !said().contains("싸움")); pop().getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle();
+    a.onBackPressed(); idle(); answer("\"play\""); AlertDialog d = pop(); assertTrue(d.isShowing()); assertTrue(said(), said().contains("처음부터 다시 하게 됩니다")); String b = d.getButton(AlertDialog.BUTTON_POSITIVE).getText() + "/" + d.getButton(AlertDialog.BUTTON_NEUTRAL).getText() + "/" + d.getButton(AlertDialog.BUTTON_NEGATIVE).getText(); assertEquals("'게임 고르기'가 없다", "계속하기/첫 화면으로/끝내기", b);
     WebView v = web(); d.getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle(); assertFalse(d.isShowing()); assertSame(v, web()); a.onBackPressed(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700)); d = (AlertDialog) ShadowDialog.getLatestDialog(); assertTrue("게임이 대답하지 못해도 빠져나갈 창이 뜬다", d.isShowing()); answer("\"title\""); assertTrue("늦은 대답은 듣지 않는다", d.isShowing());
-    d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick(); idle(); assertNotSame(v, web()); assertEquals("그 게임의 첫 화면을 새로 연다", first, last()); a.onBackPressed(); idle(); answer("null"); ((AlertDialog) ShadowDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); idle(); assertTrue("끝내기", a.isFinishing());
+    a.awake(true); d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick(); idle(); assertNotSame(v, web()); assertTrue("앞의 화면을 버렸다", shadowOf(v).wasDestroyCalled()); assertEquals(1, frame().getChildCount()); assertEquals("그 게임의 첫 화면을 새로 연다", first, last()); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(11)); assertFalse("점검하다 첫 화면으로 나오면 10분 뒤에는 화면이 꺼질 수 있다", lit()); a.onBackPressed(); idle(); answer("null"); ((AlertDialog) ShadowDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); idle(); assertTrue("끝내기", a.isFinishing());
   }
 
   @SuppressWarnings("deprecation") @Test public void 뒤로_가기() {
