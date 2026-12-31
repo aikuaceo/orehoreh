@@ -26,12 +26,18 @@ export const app = {
   get quality() { if (!this.autoQ) return Q.get('q') || this.save.cfg.quality; const n = navigator, ios = /iPhone|iPad|iPod/.test(n.userAgent) || n.platform === 'MacIntel' && n.maxTouchPoints > 1; return !ios && ((n.hardwareConcurrency || 4) < 4 || (n.deviceMemory || 4) < 3) ? 'low' : 'high'; },
   get dpr() { const low = this.quality === 'low'; return pace.dpr(stage.w, stage.h, Math.min(low ? 1.25 : 2, Math.max(1, 2400 / stage.w)), low ? 1.1e6 : undefined) * pace.k; },      // 큰 화면(펴는 전화기)에서도 화소가 상한을 넘지 않고, 뜨거우면 pace.k 가 줄인다
   applySettings() { const c = this.save.cfg; pace.saver(!!c.saver); el.style.setProperty('--t', c.text || 1); el.classList.toggle('mark', !!c.mark); },
+  // 여덟 판마다 막이 닫힌 사이에 화면을 새로 연다(pace.js ⑤). 싸움이나 결과를 떠나는 길이면 어디로 가든 한다: 지도, 편성, 끝없는 방어, 바로 다시 싸우기.
+  // 이어 갈 곳에는 글자와 수만 넘긴다(끝없는 방어의 싸움터는 battle.js 가 다시 만든다). 새로 열리지 않으면 4초 뒤 하던 대로 잇는다
+  async renew(name, p) {
+    const keep = {map: () => p, deploy: () => p, scene: () => p, archive: () => p, battle: () => ({...p, stage: undefined}), endless: () => p.result ? {result: {wave: p.result.wave || p.result.waves || 0}} : {}}[name];
+    if (!keep || !pace.stale) return; this.save.d.mid = null; this.save.save(); if (pace.renew({screen: name, params: keep()})) await new Promise(r => setTimeout(r, 4000));
+  },
   async go(name, params = {}, {wipe = true} = {}) {
     if (this.busy) { this._next = [name, params, {wipe}]; return; } this.busy = true;
     try {
       const fx = wipe && this.cur && !Q.has('nofx'); if (fx) await curtain(true);
       const from = this.cur?.name; if (from === 'battle') pace.fought();
-      if (name === 'map' && (from === 'result' || from === 'battle') && pace.stale && pace.renew({screen: name, params})) await new Promise(r => setTimeout(r, 4000));      // 여덟 판마다 막이 닫힌 사이에 화면을 새로 연다(pace.js ⑤). 새로 열리지 않으면 4초 뒤 그대로 잇는다
+      if (from === 'result' || from === 'battle') await this.renew(name, params);
       const old = this.cur; this.cur = null; try { old?.close?.(); } catch (e) { console.warn(e); } old?.el?.remove(); el.querySelectorAll('.veil').forEach(v => v.remove());
       const mod = await SCREENS[name](); const s = await mod.open(this, params); s.name = name; s.params = params; el.insertBefore(s.el, el.querySelector('.toasts') || null); this.cur = s; s.shown?.(); boot.remove();
       if (fx) await curtain(false);

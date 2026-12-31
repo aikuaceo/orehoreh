@@ -21,8 +21,8 @@ let busy=0, history=[]; pace.carry('g2',session);      // 함께하기를 몇 �
 async function go(name, params={}, {replace=false}={}){
   const token=++busy; const mod=await SCREENS[name](); if(token!==busy) return;
   const old=ctx.screen, oldName=ctx.name; if(oldName==='mission') pace.fought();
-  // 여덟 판마다, 결과 화면에서 지도로 갈 때 화면을 새로 연다(pace.js ⑤). 열리고 나면 그 지도에서 그대로 잇는다. 새로 열리지 않으면 4초 뒤 하던 대로 간다
-  if(name==='map'&&(oldName==='result'||oldName==='mission')&&pace.stale){ const e=stage.el; e.style.transition='opacity .24s'; e.style.opacity=0; await sleep(250); if(pace.renew({name,params})) await sleep(4000); e.style.opacity=''; e.style.transition=''; if(token!==busy) return }
+  // 여덟 판마다, 임무나 결과 화면을 떠날 때 화면을 새로 연다(pace.js ⑤). 지도로 가든 바로 다시 하든 열리고 나면 거기서 그대로 잇는다. 새로 열리지 않으면 4초 뒤 하던 대로 간다
+  if((name==='map'||name==='mission')&&(oldName==='result'||oldName==='mission')&&pace.stale){ const e=stage.el; e.style.transition='opacity .24s'; e.style.opacity=0; await sleep(250); if(pace.renew({name,params})) await sleep(4000); e.style.opacity=''; e.style.transition=''; if(token!==busy) return }
   if(old&&!replace&&oldName!=='mission'&&oldName!=='result') history.push([oldName,ctx.params]); if(name==='map'||name==='title') history.length=0;
   // 임무에서 임무로(다시 하기) 갈 때는 앞의 임무가 쥔 화면과 메모리를 먼저 놓는다
   if(old&&oldName==='mission'&&name==='mission'){ old.leave?.(); old.destroy?.(); old.destroy=old.leave=old.update=old.step=null }

@@ -21,20 +21,24 @@ public final class Shelf {
 
   private final Opener opener;
   private final Map<String, String> same = new HashMap<>();   // 여러 게임에 똑같이 든 파일은 한 벌만 담고, 여기에 '이 이름은 저 파일'이라고 적어 둔다
+  /** 앱을 켜면 열 쪽: 대문이 들어 있으면 hub, 게임 하나만 담은 앱이면 그 게임(g1, g2, g3). 무엇이 담겼는지 보고 안다 */
+  public final String home;
 
   public Shelf(Opener opener) {
     this.opener = opener;
     try (BufferedReader r = new BufferedReader(new InputStreamReader(opener.open("same.txt"), StandardCharsets.UTF_8))) {
       for (String line; (line = r.readLine()) != null; ) { int t = line.indexOf('\t'); if (t > 0) same.put(line.substring(0, t), line.substring(t + 1)); }
     } catch (IOException none) { /* 표가 없으면 모두 제자리에 있는 것이다 */ }
+    String first = "hub"; for (String g : new String[] {"hub", "g1", "g2", "g3"}) try (InputStream in = open(g + "/index.html")) { first = g; break; } catch (IOException none) { /* 담기지 않은 쪽 */ }
+    home = first;
   }
 
   /** 주소의 경로(/g1/js/main.js)를 담긴 이름(g1/js/main.js)으로. 담을 수 없는 이름이면 null */
-  public static String name(String path) {
+  public String name(String path) {
     if (path == null) return null;
     int i = 0; while (i < path.length() && path.charAt(i) == '/') i++;
     String n = path.substring(i);
-    if (n.isEmpty()) n = "hub/index.html"; else if (n.endsWith("/")) n += "index.html";
+    if (n.isEmpty()) n = home + "/index.html"; else if (n.endsWith("/")) n += "index.html";
     for (String part : n.split("/")) if (part.equals("..") || part.equals(".") || part.isEmpty()) return null;
     return n;
   }

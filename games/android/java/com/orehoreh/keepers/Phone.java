@@ -27,9 +27,9 @@ import org.json.JSONObject;
  * 게임의 shared/pace.js 가 5초마다 status() 를 읽어 뜨거워지면 그리는 양을 줄이고, shared/check.js 가 '내 전화기로 점검하기'의 표를 만든다.
  * 재는 일은 뒤쪽 실에서 10초에 한 번만 하고, 게임이 물으면 마지막으로 잰 것을 바로 준다. 밖으로 보내는 것은 없다.
  */
-final class Phone {
+class Phone {
   private static final int MB = 1048576;
-  private final MainActivity app; private final Handler back; private final ActivityManager am; private final PowerManager pm;
+  final MainActivity app; private final Handler back; private final ActivityManager am; private final PowerManager pm;
   private volatile String now = "{}"; private volatile boolean on; private volatile boolean checking;
   private int errors; private final java.util.ArrayDeque<String> notes = new java.util.ArrayDeque<>(); private JSONObject last;
   private final Vibrator vib;
@@ -94,8 +94,6 @@ final class Phone {
   @JavascriptInterface public void checking(boolean on) { checking = on; back.post(look); }
   /** 점검 결과를 문자나 메신저로 보내는 창 */
   @JavascriptInterface public void share(String text) { app.runOnUiThread(() -> app.share(text)); }
-  /** 게임 고르는 화면으로 */
-  @JavascriptInterface public void home() { app.runOnUiThread(app::home); }
   /**
    * 진동: 게임이 큰 순간(필살기)에 부른다. 무늬는 [[밀리초, 세기 0~255], …], 세기 0 은 쉼. 빈 무늬는 울리던 것을 멈춘다.
    * 한 번에 6초, 64마디까지만 받는다. 전화기의 진동(미디어) 설정을 따르므로 거기서 꺼 두면 울리지 않는다.
@@ -117,5 +115,11 @@ final class Phone {
     for (int i = 0; i < t.length; i++) { boolean y = s[i] > 0; if (y == on) { run += t[i]; continue; } v.add(run); run = t[i]; on = y; }
     v.add(run); if (!on) v.remove(v.size() - 1);                                                     // 끝의 쉼은 뺀다
     long[] o = new long[v.size()]; for (int i = 0; i < o.length; i++) o[i] = v.get(i); return o;
+  }
+
+  /** 대문이 들어 있는 앱의 다리: 게임 고르는 화면으로 가는 길이 하나 더 있다. 게임은 이것이 있을 때만 '게임 고르기'를 띄우므로(shared/app.js), 게임 하나만 담은 앱에는 그 단추가 나오지 않는다 */
+  static final class WithHub extends Phone {
+    WithHub(MainActivity app) { super(app); }
+    @JavascriptInterface public void home() { app.runOnUiThread(app::home); }
   }
 }

@@ -26,7 +26,7 @@ public class ShelfServer {
     char[] pw = System.getenv().getOrDefault("KEEPERS_KEY_PASS", "keepers-test").toCharArray(); KeyStore ks = KeyStore.getInstance("PKCS12"); try (FileInputStream in = new FileInputStream(a[1])) { ks.load(in, pw); }
     KeyManagerFactory k = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()); k.init(ks, pw); SSLContext c = SSLContext.getInstance("TLS"); c.init(k.getKeyManagers(), null, null);
     HttpsServer s = HttpsServer.create(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[2])), 64); s.setHttpsConfigurator(new HttpsConfigurator(c)); s.setExecutor(Executors.newFixedThreadPool(12));
-    s.createContext("/", x -> { try (HttpExchange e = x) { answer(shelf, e); } catch (IOException ignored) { } }); s.start(); System.out.println("ready " + a[2]);
+    s.createContext("/", x -> { try (HttpExchange e = x) { answer(shelf, e); } catch (IOException ignored) { } }); s.start(); System.out.println("ready " + a[2] + " " + shelf.home);
   }
   static void answer(Shelf shelf, HttpExchange x) throws IOException {
     String p = x.getRequestURI().getPath(), m = Shelf.mime(p); InputStream in; try { in = shelf.open(p); } catch (IOException none) { System.out.println("없음 " + p); x.sendResponseHeaders(404, -1); return; }

@@ -95,7 +95,7 @@ const film = new IntersectionObserver(async E => { for (const e of E) { const v 
 
 // ── 설치 앱에서만: 내 전화기로 점검하기 ──
 if (APP) {
-  const s = document.createElement('section'); s.className = 'trial band'; s.id = 'trial'; const W = [['g1,g2,g3', 10, '세 게임 이어서', '10분씩, 모두 30분'], ['g1', 20, '방어선', '20분'], ['g2', 20, '저격수', '20분'], ['g3', 20, '무명', '20분']];
+  const s = document.createElement('section'); s.className = 'trial band'; s.id = 'trial'; const W = [['g1,g2,g3', 10, '세 게임 이어서', '10분씩, 모두 30분'], ['g1', 30, '방어선', '30분'], ['g2', 30, '저격수', '30분'], ['g3', 30, '무명', '30분']];
   s.innerHTML = `<h2>내 전화기로 점검하기</h2><p>게임이 스스로 싸움을 이어 가는 동안 온도, 배터리, 메모리와 1초에 그린 장수를 적어 두었다가 끝나면 보여 드립니다. 충전기를 빼고 눌러 두면 됩니다. 놀던 기록은 바뀌지 않습니다.</p><div class="ways">${W.map(([g, m, a, b], i) => `<button type="button" data-i="${i}"><b>${a}</b><span>${b}</span></button>`).join('')}</div>`;
   s.onclick = e => { const b = e.target.closest('button'); if (!b) return; const [g, m] = W[+b.dataset.i], [first, ...next] = g.split(','); location.href = `../${first}/index.html?check=${m}&first=1${next.length ? '&next=' + next.join(',') : ''}`; };
   $('games').after(s); const a = document.createElement('a'); a.href = '#trial'; a.textContent = '점검하기'; a.className = 'line'; $('arch').after(a);

@@ -4,6 +4,7 @@ import {icon} from './icons.js';
 import {head} from './head.js';
 import {profile, save, resetProfile} from '../data/profile.js';
 import {audio} from '../../shared/audio.js';
+import {pace} from '../../shared/pace.js';
 function slider(ctx,label,get,setv,{min=0,max=1,fmt=v=>Math.round(v*100)+'%',step=.01}={}){
   const val=h('b.num'), kn=h('i'), bar=h('div.sl',{role:'slider',tabindex:0,'aria-label':label},h('u'),kn); const draw=()=>{ const v=get(), k=(v-min)/(max-min); bar.style.setProperty('--k',k); val.textContent=fmt(v); bar.setAttribute('aria-valuenow',v) };
   let on=false, lastTick=0; const at=e=>{ const r=bar.getBoundingClientRect(); const k=clamp((e.clientX-r.left-r.height/2)/(r.width-r.height),0,1); setv(Math.round((min+k*(max-min))/step)*step); draw(); if(performance.now()-lastTick>60){ lastTick=performance.now(); audio.sfx('ui_tap',{vol:.3}) } };
@@ -20,7 +21,8 @@ export function settingsBody(ctx,{inMission=false,onChange=()=>{}}={}){
     h('h3','보기'),!inMission&&choice('그림 품질',[['auto','자동'],['high','높음'],['low','가볍게']],()=>s.quality,S('quality')), !inMission&&choice('탄환을 따라가는 장면',[['always','자주'],['first','처음만'],['off','끄기']],()=>s.bulletcam||'always',S('bulletcam')), !inMission&&choice('화면 부드러움',[[60,'부드럽게'],[30,'배터리 아끼기']],()=>s.fps||60,S('fps')), choice('글자 크기',[[1,'보통'],[1.1,'크게'],[1.2,'더 크게']],()=>s.textSize,S('textSize')), toggle('색을 구별하기 쉽게','적은 밝은 주황, 우리 편은 파란색으로 보여 줍니다',()=>s.colorblind,S('colorblind')), toggle('진동',null,()=>s.vibrate,S('vibrate')),
     !inMission&&[h('h3','전화기'),press(h('button.tg.chk',{type:'button'},h('div.sn',h('span','내 전화기로 점검하기'),h('small','스스로 싸우며 느려지거나 뜨거워지지 않는지 봅니다')),h('i',{html:icon('next')})),()=>{ ctx.back(); import('../../shared/check.js').then(m=>m.open()).catch(e=>{ console.warn('점검',e); toast('점검을 열지 못했습니다') }) })],
     !inMission&&[h('h3','임무'),choice('난이도',[['easy','쉬움'],['normal','보통'],['hard','어려움']],()=>s.difficulty,S('difficulty')),toggle('모든 임무 열기','순서와 상관없이 어느 날짜든 골라 볼 수 있습니다',()=>s.openAll,S('openAll')),toggle('첫 임무 안내 다시 보기',null,()=>!profile.tutorial,x=>{ profile.tutorial=!x }),
-      h('div.sreset',button('.btn.ghost',{},async()=>{ if(await ask({title:'처음부터 다시 시작할까요?',text:'이 기기에 남은 임무 기록과 마을이 모두 지워집니다.',ok:'지우기',no:'그대로 두기',danger:true})){ resetProfile(); ctx.go('title') } },{},'기록 지우기'),h('p','기록은 이 기기의 이 브라우저에만 남습니다.'))]);
+      h('div.sreset',button('.btn.ghost',{},async()=>{ if(await ask({title:'처음부터 다시 시작할까요?',text:'이 기기에 남은 임무 기록과 마을이 모두 지워집니다.',ok:'지우기',no:'그대로 두기',danger:true})){ resetProfile(); ctx.go('title') } },{},'기록 지우기'),h('p',pace.app?'기록은 이 기기에 저장됩니다. 앱을 지우면 함께 사라질 수 있습니다.':'기록은 이 기기의 이 브라우저에만 남습니다.')),
+      press(h('button.tg.chk',{type:'button'},h('div.sn',h('span','쓰인 자료와 이용 조건')),h('i',{html:icon('next')})),()=>import('../../shared/check.js').then(m=>m.credits()).catch(e=>{ console.warn('자료',e); toast('목록을 열지 못했습니다') }))]);
 }
 export default async function settings(ctx){ const body=settingsBody(ctx); const el=h('div.screen.canvasbg.settings',head(ctx,'설정',{purse:false}),h('div.scroll.setw',body)); dragScroll(el.querySelector('.scroll')); return {el} }
 export function openSettings(ctx,opt){ const close=()=>back.remove(); const back=h('div.sheet-back.full',h('div.screen.canvasbg.settings.in',head(ctx,'설정',{purse:false,back:()=>{ ctx.audio.sfx('ui_back'); close() }}),h('div.scroll.setw',settingsBody(ctx,opt)))); ctx.over.append(back) }

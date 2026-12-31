@@ -6,6 +6,7 @@ import {scroller} from './kit.js';
 import {battleAir} from './air.js';
 export async function open(app, p) {
   const {id, endless} = p, B = app.camp.byId(id), el = h('div.scr.battle'), canvas = h('canvas.field'); el.append(canvas); const save = app.save, stage = app.stage; save.d.last = id;
+  if (endless && !p.stage) p.stage = (await import('./endless.js')).endlessStage(app, B);      // 화면을 새로 연 뒤에 이어서 싸울 때(main.js renew)
   // 처음 두 전투는 가볍게. 물러난 전투를 다시 하면 사단이 지원을 보내 적의 압박이 줄어든다(세 번까지)
   const help = endless ? 0 : save.helpOf(id), green = save.clearedCount < 2 && !save.cleared(id), diff = (save.cfg.diff || 'normal') === 'normal' ? (green ? 'easy' : 'normal') : save.cfg.diff;
   const raw = p.stage || app.camp.stage(id), st0 = help && !p.stage ? {...raw, power: (raw.power || 1) * (1 - .07 * help), crowd: (raw.crowd || 1) * (1 - .06 * help)} : raw;

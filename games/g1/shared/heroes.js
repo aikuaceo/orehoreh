@@ -872,7 +872,6 @@ const place=id=>PLACE[id]||['이 전투에','참전한'];
 export const SEARCHING='이 전투에서 훈장을 받은 분들의 기록을 찾고 있습니다.';
 const LAST_DAY=['마지막 날의 이름들','마지막 날까지 전선에 있던 분들의 기록을 찾고 있습니다.'];       // 정전은 싸움의 이름이 아니다
 export const searching=id=>id==='armistice'?LAST_DAY[1]:SEARCHING;
-export const TELL_US='알고 계신 이름이 있다면 들려주세요.';
 export const withTitle=id=>place(id)[0]+' 함께한 분들';
 export const NEAR='같은 무렵, 가까운 곳에서 싸운 영웅입니다';
 // 첫머리 제목: 훈장이 확인된 분이 있으면 그 분들을 앞세운다
