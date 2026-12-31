@@ -30,7 +30,7 @@ h1,h2,h3,h4,p,ul,ol{margin:0;padding:0;font-weight:inherit;font-size:inherit} li
 .dragging *{pointer-events:none}
 
 /* 위 띠: 웨빙 가로끈 + 화면 이름 + 보급품 */
-.top{position:relative;flex:none;height:calc(52*var(--u));display:flex;align-items:center;gap:calc(10*var(--u));padding:0 calc(12*var(--u)) 0 calc(6*var(--u));z-index:5;background:linear-gradient(180deg,rgba(255,255,240,.10),transparent 12%,transparent 80%,rgba(0,0,0,.45)),url(../assets/ui/tex/webbing.webp) 0 0/calc(150*var(--u));box-shadow:0 calc(2*var(--u)) calc(9*var(--u)) rgba(0,0,0,.55)}
+.top{position:relative;flex:none;height:calc(52*var(--u) + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:calc(10*var(--u));padding:env(safe-area-inset-top,0px) calc(12*var(--u)) 0 calc(6*var(--u)); /* 아이폰의 카메라 구멍 아래에서 글이 시작한다 */ z-index:5;background:linear-gradient(180deg,rgba(255,255,240,.10),transparent 12%,transparent 80%,rgba(0,0,0,.45)),url(../assets/ui/tex/webbing.webp) 0 0/calc(150*var(--u));box-shadow:0 calc(2*var(--u)) calc(9*var(--u)) rgba(0,0,0,.55)}
 .top:before,.top:after{content:"";pointer-events:none;position:absolute;left:0;right:0;height:calc(1.4*var(--u));background:repeating-linear-gradient(90deg,#c9bf95 0 calc(4.5*var(--u)),transparent 0 calc(7.5*var(--u)));opacity:.5} .top:before{top:calc(3.5*var(--u))} .top:after{bottom:calc(3.5*var(--u))}
 .top h2{flex:1;font-weight:900;font-size:calc(18.5*var(--u));color:#f5efd9;text-shadow:0 calc(1*var(--u)) calc(2*var(--u)) rgba(20,16,4,.85);letter-spacing:.01em;white-space:nowrap}
 .top .iconbtn{color:#f5efd9}
