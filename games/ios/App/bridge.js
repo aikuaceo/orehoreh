@@ -1,5 +1,6 @@
 // 아이폰 앱이 게임 화면에 심는 다리. 문서가 만들어지자마자(게임의 어떤 스크립트보다 먼저) 돈다. App/Phone.swift 가 읽어 넣는다.
 //   ① window.OrehPhone: 안드로이드 앱(Phone.java)이 주는 것과 같은 이름, 같은 꼴이다. status() 는 묻는 자리에서 바로 답해야 하므로, 앱이 미리 밀어 넣어 둔 글(JSON)을 그대로 돌려준다
+//      home() 은 대문이 든 앱에만 있다. 게임은 이것이 있을 때만 '게임 고르기'를 띄우므로(shared/app.js), 게임 하나만 담은 앱에는 그 단추가 나오지 않는다
 //   ② navigator.vibrate: 아이폰의 웹 화면에는 없다. 같은 꼴로 만들어 앱의 진동으로 잇는다(게임 쪽은 고치지 않는다)
 //   ③ 화면 안에서 난 오류(console.error, 잡지 못한 오류, 받아 주지 않은 약속)를 앱에 알린다. 앱은 적어 두었다가 점검표에 싣는다
 //   ④ 글씨가 저절로 커지거나, 길게 눌러 그림 저장 창이나 글 고르는 손잡이가 뜨거나, 두 손가락으로 대문이 커지지 않게 한다(안드로이드 앱의 setTextZoom(100), 길게 누르기 막기, 확대 막기와 같은 일)
@@ -7,6 +8,7 @@
   'use strict';
   var H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.orehPhone;
   if (!H || window.OrehPhone || location.protocol !== 'oreh:') return;
+  var first = "__OREH_HOME__";       // 앱이 이 자리에 켜면 여는 쪽을 넣는다: hub, 또는 게임 하나만 담은 앱의 그 게임(g1, g2, g3)
   var state = "__OREH_STATE__";      // 앱이 이 자리에 지금 값을 넣는다. 그 뒤로는 10초마다, 그리고 열 단계나 배터리가 바뀔 때마다 새 값을 밀어 넣는다
   var post = function (t, v) { try { H.postMessage({t: t, v: v}); } catch (e) {} };
 
@@ -16,9 +18,9 @@
     awake: function (on) { post('awake', !!on); },
     checking: function (on) { post('checking', !!on); },
     share: function (text) { post('share', String(text == null ? '' : text)); },
-    home: function () { post('home', null); },
     buzz: function (pattern) { post('buzz', String(pattern == null ? '[]' : pattern)); }
   };
+  if (first === 'hub') P.home = function () { post('home', null); };
   Object.defineProperty(window, 'OrehPhone', {value: Object.freeze(P)});
   Object.defineProperty(window, '__orehPhoneState', {value: function (s) { if (typeof s === 'string') state = s; }});
 

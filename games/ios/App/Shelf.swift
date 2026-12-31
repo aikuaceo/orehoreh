@@ -11,6 +11,8 @@ final class Shelf {
   /// 없는 파일을 달라고 했을 때 (점검표에 적는다)
   var missing: ((String) -> Void)?
   var count: Int { return names.count }
+  /// 앱을 켜면 열 쪽: 대문이 들어 있으면 hub, 게임 하나만 담은 앱(build.mjs --only)이면 그 게임(g1, g2, g3). files.txt 에 무엇이 적혔는지 보고 안다
+  private(set) var home = "hub"
 
   private let root: URL?
   private var names: [String: String] = [:]                    // 주소의 이름 → 실제로 담긴 이름(여러 게임에 똑같이 든 파일은 한 벌만 담겨 있다)
@@ -26,6 +28,7 @@ final class Shelf {
       if let t = line.firstIndex(of: "\t") { m[String(line[..<t])] = String(line[line.index(after: t)...]) } else { m[String(line)] = String(line) }
     }
     names = m
+    home = ["hub", "g1", "g2", "g3"].first { m[$0 + "/index.html"] != nil } ?? "hub"
   }
 
   // ── 웹 화면이 파일을 달라고 할 때
@@ -34,7 +37,7 @@ final class Shelf {
     live.insert(id)
     guard let url = request.url else { live.remove(id); task.didFailWithError(URLError(.badURL)); return }
     let path = url.path, head = request.httpMethod == "HEAD", range = request.value(forHTTPHeaderField: "Range")
-    guard url.host == Shelf.host, let root = root, let name = Shelf.name(path), let real = names[name] else {
+    guard url.host == Shelf.host, let root = root, let name = self.name(path), let real = names[name] else {
       if path != "/favicon.ico" { missing?(path) }
       answer(task, id, url, 404, "text/plain; charset=utf-8", Data(), nil, head)
       return
@@ -69,11 +72,11 @@ final class Shelf {
 
   // ── 이름과 종류
   /// 주소의 경로(/g1/js/main.js)를 담긴 이름(g1/js/main.js)으로. 담을 수 없는 이름이면 nil
-  static func name(_ path: String) -> String? {
+  func name(_ path: String) -> String? {
     var n = Substring(path)
     while n.hasPrefix("/") { n = n.dropFirst() }
     var s = String(n)
-    if s.isEmpty { s = "hub/index.html" } else if s.hasSuffix("/") { s += "index.html" }
+    if s.isEmpty { s = home + "/index.html" } else if s.hasSuffix("/") { s += "index.html" }
     for part in s.split(separator: "/", omittingEmptySubsequences: false) where part.isEmpty || part == "." || part == ".." { return nil }
     return s
   }

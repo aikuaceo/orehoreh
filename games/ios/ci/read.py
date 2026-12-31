@@ -8,6 +8,8 @@
     read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호, mem 은 '앱/웹 화면/그림' 의 MB)
     read.py load <load.txt>            맥이 가장 힘들었던 때
     read.py crash <폴더> [맥의 폴더…]  앱이나 웹 화면이 스스로 죽은 기록에서 까닭과 자리. 맥의 폴더에서는 그 밖에 죽은 것의 이름만
+    read.py app <Keepers.app> <all|g1|g2|g3> [store]   앱 꾸러미를 열어 이름표, 홈 화면의 이름, 아이콘, 방향, 담긴 게임이 맞는지. store 는 정식 출시용(시험 단추가 없어야 한다). 맞으면 0
+    read.py apps <listapps.plist> <g1 g2 g3 …>         시험기에 깔린 앱의 목록에서: 게임 하나만 담은 앱들이 나란히 깔려 있고 저마다 맞는지. 맞으면 0
 
 <기록> 은 앱이 표준 오류에 남긴 줄이다(App/AppDelegate.swift 의 Log, App/GameViewController.swift 의 살핌).
 """
@@ -15,6 +17,7 @@ import collections
 import glob
 import json
 import os
+import plistlib
 import re
 import struct
 import subprocess
@@ -22,6 +25,9 @@ import sys
 import tempfile
 
 FIGHT = {'g1': 'battle', 'g2': 'mission', 'g3': 'field'}
+NAME = {'g1': '방어선', 'g2': '저격수', 'g3': '무명'}
+ID = 'com.orehoreh.keepers'
+WAY = {'all': ['Portrait', 'LandscapeLeft', 'LandscapeRight'], 'g1': ['LandscapeLeft', 'LandscapeRight'], 'g2': ['Portrait'], 'g3': ['LandscapeLeft', 'LandscapeRight']}
 
 
 def lines(path):
@@ -194,6 +200,62 @@ def crash(folder, *mac):
     return len(hit)
 
 
+# ── 앱 꾸러미 열어 보기: build.mjs 가 적은 대로 나왔는가
+def inside(path, which, store):
+    with open(os.path.join(path, 'Info.plist'), 'rb') as f:
+        p = plistlib.load(f)
+    with open(os.path.join(path, 'web/files.txt'), encoding='utf-8') as f:
+        names = [x.split('\t')[0] for x in f.read().split('\n') if x]
+    one, test = which != 'all', which != 'all' and not store
+    parts, trial = sorted({n.split('/')[0] for n in names}), [n for n in names if n.endswith('/trial.js')]
+    way = [x.replace('UIInterfaceOrientation', '') for x in p.get('UISupportedInterfaceOrientations', [])]
+    icon = ((p.get('CFBundleIcons') or {}).get('CFBundlePrimaryIcon') or {}).get('CFBundleIconName')
+    want = {'이름표': (p.get('CFBundleIdentifier'), ID + (f'.{which}' if one else '') + ('.test' if test else '')),
+            '이름': (p.get('CFBundleDisplayName'), (NAME[which] + (' 시험' if test else '')) if one else '지켜낸 사람들'),
+            '아이콘': (icon, 'AppIcon' + (f'-{which}' if one else '')),
+            '아이폰의 방향': (way, WAY[which]),
+            '켜질 때의 바탕': ((p.get('UILaunchScreen') or {}).get('UIColorName'), 'Night' if one else 'Launch'),
+            '돌아올 자리의 이름표': (p.get('NSUserActivityTypes'), [f"{p.get('CFBundleIdentifier')}.at"]),
+            '담긴 것': (parts, [which] if one else ['g1', 'g2', 'g3', 'hub']),
+            '발열 점검': (trial, [f'{which}/trial.js'] if test else [])}
+    bad = [f'{k} {a}(바라던 것 {b})' for k, (a, b) in want.items() if a != b]
+    if one:
+        with open(os.path.join(path, f'web/{which}/index.html'), encoding='utf-8') as f:
+            if ('trial.js' in f.read()) != test:
+                bad.append('index.html 의 발열 점검 한 줄')
+    size = sum(os.path.getsize(os.path.join(d, f)) for d, _, L in os.walk(path) for f in L) / 1e6
+    return f"{p.get('CFBundleIdentifier')} 「{p.get('CFBundleDisplayName')}」 아이콘 {icon}, 방향 {'+'.join(way)}, 담긴 것 {'+'.join(parts)} {len(names)}개, 발열 점검 {'있음' if trial else '없음'}, {size:.0f}MB", bad
+
+
+def app(path, which, store=''):
+    line, bad = inside(path, which, store == 'store')
+    print(line + (' / 틀린 것: ' + '; '.join(bad) if bad else ''))
+    return 1 if bad else 0
+
+
+def apps(listing, *want):
+    with open(listing, 'rb') as f:
+        ours = {k: v for k, v in plistlib.load(f).items() if k.startswith(ID)}
+    out, wrong = [], 0
+    for g in want:
+        a = ours.pop(f'{ID}.{g}.test', None)
+        if not a:
+            out.append(f'{g}: 깔려 있지 않음')
+            wrong = 1
+            continue
+        line, bad = inside(a['Path'], g, False)
+        shown = a.get('CFBundleDisplayName')      # 시험기가 홈 화면에 쓰는 이름
+        if shown != f'{NAME[g]} 시험':
+            bad.append(f'시험기가 아는 이름 {shown}')
+        out.append(line + (' / 틀린 것: ' + '; '.join(bad) if bad else ''))
+        wrong = wrong or bool(bad)
+    if ours:
+        out.append('함께 깔린 다른 것: ' + ' '.join(ours))
+        wrong = 1
+    print(' | '.join(out))
+    return 1 if wrong else 0
+
+
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
-    sys.exit({'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))
+    sys.exit({'app': app, 'apps': apps, 'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))

@@ -100,6 +100,9 @@ final class Phone {
     #endif
   }
 
+  /// 홈 화면에 보이는 이름 (지켜낸 사람들, 방어선 시험 …)
+  static func name() -> String { return Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "지켜낸 사람들" }
+
   static func version() -> String {
     let i = Bundle.main.infoDictionary ?? [:]
     return "\(i["CFBundleShortVersionString"] as? String ?? "?")(\(i["CFBundleVersion"] as? String ?? "?"))"
@@ -126,11 +129,11 @@ final class Phone {
   }
 
   // ── 게임 화면에 심을 글
-  /// App/bridge.js 에 지금 값을 넣은 것. 웹 화면을 새로 만들 때마다 심는다
-  func script() -> String {
+  /// App/bridge.js 에 지금 값과 켜면 여는 쪽(hub, g1, g2, g3)을 넣은 것. 웹 화면을 새로 만들 때마다 심는다
+  func script(home: String) -> String {
     if source == nil, let u = Bundle.main.url(forResource: "bridge", withExtension: "js") { source = try? String(contentsOf: u, encoding: .utf8) }
     guard let s = source else { Log.say("bridge.js 를 읽지 못함"); return "" }
-    return s.replacingOccurrences(of: "\"__OREH_STATE__\"", with: Phone.quote(now))
+    return s.replacingOccurrences(of: "__OREH_HOME__", with: home).replacingOccurrences(of: "\"__OREH_STATE__\"", with: Phone.quote(now))
   }
 
   /// 글을 자바스크립트의 글 값으로 ("…")

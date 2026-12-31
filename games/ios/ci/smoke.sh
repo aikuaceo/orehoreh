@@ -8,9 +8,12 @@
 #   smoke.sh bridge                다리(진동, 게임 고르기, 결과 보내기)와 바깥 링크
 #   smoke.sh restore               뒤에 있는 동안 닫힌 앱을 다시 켜면 하던 게임으로 가는지, 놀던 기록이 남는지
 #   smoke.sh game <g1|g2|g3>       그 게임의 첫 화면까지, 그리고 게임에 들어 있는 '점검'(스스로 싸우기, shared/check.js)으로 싸움까지
+#   smoke.sh apps                  게임 하나만 담은 앱 셋이 나란히 깔렸는지: 이름표, 홈 화면의 이름, 아이콘, 방향, 대문이 들어 있지 않은지
+#   smoke.sh solo <g1|g2|g3>       그 게임만 담은 앱에서: 켜자마자 그 게임인지, '게임 고르기'가 없는지, '발열 점검'이 여닫히는지, 다른 쪽으로 가는 링크에 끌려가지 않는지. 그다음은 game 과 같다
+#   smoke.sh deaths <g1|g2|g3>     그 게임만 담은 앱에서: 화면 과정이 세 번 잇따라 죽으면 저절로 다시 열지 않고 안내 글을 띄우는지, 누르면 다시 열리는지
 #   smoke.sh finish                결과를 모아 찍는다. 안 된 것이 하나라도 있으면 1 로 끝난다
 #
-# 받는 값(환경): OREH_OUT 결과 폴더, OREH_APP 묶은 Keepers.app, OREH_DEV 시험기의 번호(UDID)
+# 받는 값(환경): OREH_OUT 결과 폴더, OREH_APPS 묶은 앱들의 폴더(<이름>/Keepers.app, build.sh 가 놓은 것. 모두 깐다), OREH_DEV 시험기의 번호(UDID)
 # 화면은 shots/, 앱이 남긴 줄은 logs/, 된 것과 안 된 것은 result.txt 에 한 줄씩 남는다.
 # 손으로 누르는 일은 여기서 할 수 없다. 대신 시험용으로 묶은 앱이 받는 것을 쓴다(App/GameViewController.swift 의 끝):
 #   OREH_OPEN 처음 열 곳   OREH_PROBE=1 5초마다 화면의 사정 적기   OREH_BOX=1 화면에 시킬 일을 파일로 받기(아래의 ask)   OREH_NETTEST=1 바깥 주소가 막히는지
@@ -18,7 +21,7 @@
 set -u
 export LC_ALL=en_US.UTF-8
 HERE=$(cd "$(dirname "$0")" && pwd)
-OUT="$OREH_OUT"; DEV="$OREH_DEV"; APP="${OREH_APP:-}"; BID="${OREH_BUNDLE_ID:-com.orehoreh.keepers}"
+OUT="$OREH_OUT"; DEV="$OREH_DEV"; APPS="${OREH_APPS:-}"; ID=com.orehoreh.keepers; BID="$ID"      # BID 는 지금 보고 있는 앱의 이름표. 게임 하나만 담은 앱을 볼 때는 solo 가 바꾼다
 SHOTS="$OUT/shots"; LOGS="$OUT/logs"; STATE="$OUT/state"; RESULT="$OUT/result.txt"; ROOT="oreh://app"
 mkdir -p "$SHOTS" "$LOGS" "$STATE"; touch "$RESULT"
 LOG=$(cat "$STATE/log" 2> /dev/null); LOG="${LOG:-$LOGS/none.err}"; MARK=0; END=$((SECONDS + 600)); FPS="${OREH_TEST_FPS:-15}"
@@ -41,11 +44,13 @@ tell() { fresh | grep -F "$@" | cut -c1-240 | tail -6 | tr '\n' ' '; }          
 probe() { fresh | grep -F '살핌 {' | tail -1 | cut -c1-"${1:-700}"; }
 webpid() { python3 "$HERE/read.py" last pid "$LOG" | cut -d/ -f1; }              # 지금 웹 화면을 그리는 과정의 번호
 gpupid() { python3 "$HERE/read.py" last pid "$LOG" | cut -d/ -f2; }
-ask() {                                                                         # 지금 화면에 시킨다: ask <자바스크립트> <초>.  답이 올 때까지 기다린다. 그 뒤로는 시킨 다음에 나온 줄만 본다
+give() {                                                                        # 앱이 보는 상자에 시킬 일을 놓는다: give <자바스크립트>.  그 뒤로는 시킨 다음에 나온 줄만 본다
   local box; box=$(grep -F '[oreh] 상자 ' "$LOG" 2> /dev/null | tail -1 | cut -d' ' -f3-); here
   if [ -z "$box" ]; then say "시킬 일을 놓을 자리를 모름"; return 1; fi
-  printf '%s' "$1" > "$box.new" && mv "$box.new" "$box"; seen '시킨 일의 답: ' "$2"
+  printf '%s' "$1" > "$box.new" && mv "$box.new" "$box"
 }
+ask() { give "$1" && seen '시킨 일의 답: ' "$2"; }                                # 지금 화면에 시키고 답이 올 때까지 기다린다: ask <자바스크립트> <초>
+said() { fresh | grep -qE "시킨 일의 답: $1"; }                                   # 방금 받은 답이 이 꼴인가
 lives() { [ "${1:-0}" -gt 1 ] 2> /dev/null && kill -0 "$1" 2> /dev/null; }
 cpu() { ps -o time= -p "$1" 2> /dev/null | awk -F: '{s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; printf "%.2f", s}'; }      # 그 과정이 지금까지 쓴 셈 시간(초)
 apppid() { pgrep -f "$DEV/data/Containers/Bundle/Application/.*/Keepers\.app/Keepers" 2> /dev/null | head -1; }
@@ -120,7 +125,10 @@ part_boot() {
   note boot PASS "시험기가 $((SECONDS - t0))초 만에 켜짐"
   calm 120                                                                      # 처음 켜진 시험기는 한동안 뒤에서 제 일을 한다
   t0=$SECONDS
-  if sim 240 install "$DEV" "$APP" > "$LOGS/install.txt" 2>&1; then note install PASS "앱을 $((SECONDS - t0))초 만에 깔았음"; touch "$STATE/ready"; else note install FAIL "$(tail -3 "$LOGS/install.txt" | tr '\n' ' ')"; fi
+  for k in "$APPS"/*/Keepers.app; do
+    if ! sim 240 install "$DEV" "$k" > "$LOGS/install.txt" 2>&1; then note install FAIL "$k: $(tail -3 "$LOGS/install.txt" | tr '\n' ' ')"; return; fi
+  done
+  note install PASS "앱 $(ls -d "$APPS"/*/Keepers.app | wc -l | tr -d ' ')개를 $((SECONDS - t0))초 만에 깔았음"; touch "$STATE/ready"
 }
 
 part_hub() {
@@ -152,8 +160,14 @@ part_background() {
   fi
 }
 
+# 가로 게임에서 대문으로 돌아온 뒤: 시험기는 세로로 들고 있는 전화기다. 대문이 가로로 누운 채 남지 않고 바로 서야 한다(아이폰만)
+upright() {
+  local z; here; seen '"href":"oreh://app/hub/index.html"' 20; z=$(python3 "$HERE/read.py" last size "$LOG")
+  if [ "${z%x*}" -lt "${z#*x}" ] 2> /dev/null; then note hub-upright PASS "가로 게임에서 돌아온 대문이 세로로 섬(${z})"; else note hub-upright FAIL "대문의 크기가 ${z:-?}: 가로로 누워 있음"; fi
+}
+
 part_webdeath() {
-  local a k; within 200; a=$(apppid); here; killweb
+  local a k; within 220; a=$(apppid); here; killweb
   if seen '화면 과정이 닫힘 (1번째' 30 && seen "열기 $ROOT/g1/index.html?q=low" 10; then
     sleep 1; shot 06-reopened-toast; note reopen-lighter PASS "$(tell -e '닫힘' -e '열기')"
   else
@@ -161,7 +175,7 @@ part_webdeath() {
   fi
   seen '"href":"oreh://app/g1/index.html?q=low","ready":true' 40; shot 07-g1-lighter; here; killweb
   if seen '화면 과정이 닫힘' 25 && ! fresh | grep -qF '1분 안에 또'; then say "다시 여는 데 1분이 넘어 앱이 처음으로 셈. 바로 한 번 더"; here; seen '살핌 {"href":"oreh://app/g1/' 40; here; killweb; fi
-  if seen '1분 안에 또' 25 && seen "다 열림 $ROOT/hub/index.html" 40; then sleep 3; shot 08-hub-after-two; note twice-to-hub PASS "$(tell -e '닫힘' -e '열기')"; else shot 08-hub-after-two; note twice-to-hub FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; fi
+  if seen '1분 안에 또' 25 && seen "다 열림 $ROOT/hub/index.html" 40; then note twice-to-hub PASS "$(tell -e '닫힘' -e '열기')"; upright; shot 08-hub-after-two; else shot 08-hub-after-two; note twice-to-hub FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; fi
   k=$(apppid); if [ -n "$a" ] && [ "$a" = "$k" ]; then note app-survives PASS "그동안 앱(과정 $a)은 한 번도 꺼지지 않음"; else note app-survives FAIL "앱 과정이 ${a:-없음} 에서 ${k:-없음} 으로 바뀜"; fi
 }
 
@@ -193,13 +207,18 @@ part_restore() {
   else note restore FAIL "다시 켜지지 않음: $(fresh | tail -3 | cut -c1-240 | tr '\n' ' ')"; fi
 }
 
-part_game() {
-  local g="$1" s i=0 n t0 r a pics=""; case "$g" in g1) s=battle ;; g2) s=mission ;; *) s=field ;; esac
+part_game() { play "$1" "$1/index.html"; }                                      # 모두 담은 앱에서 그 게임을 바로 연다
+part_solo() { quit; BID="$ID.$1.test"; play "$1" ''; }                          # 그 게임만 담은 앱을 그냥 켠다(처음 열 곳을 정해 주지 않는다)
+quit() { local k; for k in "" .g1.test .g2.test .g3.test; do sim 30 terminate "$DEV" "$ID$k" > /dev/null 2>&1; done; }      # 다른 앱이 뒤에 남아 메모리를 쥐고 있지 않게
+
+play() {
+  local g="$1" first="$2" s i=0 n t0 r a pics=""; case "$g" in g1) s=battle ;; g2) s=mission ;; *) s=field ;; esac
   # ① 첫 화면
-  sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 90; within 240
-  if ! launch "20-$g-title" "$g/index.html"; then note "$g-title" FAIL "앱이 켜지지 않음"; return; fi; t0=$SECONDS
+  sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 90; within 360
+  if ! launch "20-$g-title" "$first"; then note "$g-title" FAIL "앱이 켜지지 않음"; return; fi; t0=$SECONDS
   if seen '"ready":true,"screen":"title"' 150; then
     t0=$((SECONDS - t0)); sleep 6; if shot "20-$g-title"; then note "$g-title" PASS "${t0}초 만에 첫 화면. 메모리: $(mem). $(probe 520)"; else note "$g-title" FAIL "첫 화면이라는데 화면이 비었거나 찍지 못함. $(probe 520)"; fi
+    if [ -z "$first" ]; then alone "$g"; fi
   else shot "20-$g-title" 1; why; note "$g-title" FAIL "첫 화면이 되지 않음. 마지막 살핌: $(probe)"; fi
   # ② 싸움: 2분 동안 스스로 싸우게 하고 10초쯤마다 찍는다. 찍기 앞과 뒤에 모두 싸움의 시계가 흐르고 있었던 그림만 '싸우는 그림'으로 친다
   within 390
@@ -215,7 +234,51 @@ part_game() {
   fi
   r=$(python3 "$HERE/read.py" battle "$g" "$LOG"); if [ $? = 0 ] && [ -n "$pics" ]; then note "$g-battle" PASS "$r. 싸우는 그림:$pics"; else shot "31-$g-battle-last" 1; note "$g-battle" FAIL "$r. 싸우는 그림:${pics:- 없음}"; fi
   seen '점검 결과' 75; sleep 3; shot "32-$g-result"
-  if fresh | grep -qF '점검 결과'; then note "$g-check-finished" PASS "점검이 끝까지 돌아 결과표가 뜸"; else note "$g-check-finished" FAIL "점검이 끝나지 않음. 마지막 살핌: $(probe)"; fi
+  if fresh | grep -qF '점검 결과'; then note "$g-check-finished" PASS "점검이 끝까지 돌아 결과표가 뜸"; else note "$g-check-finished" FAIL "점검이 끝나지 않음. 마지막 살핌: $(probe)"; return; fi
+  # ③ 그 게임만 담은 앱에서 결과를 닫으면 대문이 아니라 그 게임의 첫 화면으로 돌아온다
+  if [ -n "$first" ]; then return; fi
+  if ask 'var b=document.querySelectorAll("#oc .sheet .r button");b[b.length-1].click();"closed"' 30 && seen "\"href\":\"oreh://app/$g/index.html\",\"ready\":true,\"screen\":\"title\"" 90; then note "$g-back-to-title" PASS "결과를 닫으니 그 게임의 첫 화면으로 돌아옴"; else note "$g-back-to-title" FAIL "$(tell '시킨 일') 마지막 살핌: $(probe)"; fi
+}
+
+# 게임 하나만 담은 앱의 첫 화면에서 볼 것. 지금 화면은 처음 켠 그대로여야 한다
+alone() {
+  local g="$1" other=g1 a; if [ "$g" = g1 ]; then other=g2; fi
+  a=$(grep -F '열기 ' "$LOG" | head -1)
+  if [ "$a" = "[oreh] 열기 $ROOT/$g/index.html" ] && grep -qF "켜면 여는 쪽 $g, 이름표 $BID," "$LOG"; then note "$g-opens-itself" PASS "아무 데도 정해 주지 않고 켜니 바로 그 게임이 열림. $(grep -F '켜면 여는 쪽' "$LOG" | head -1)"; else note "$g-opens-itself" FAIL "처음 연 곳: $a. $(grep -F '켜면 여는 쪽' "$LOG" | head -1)"; fi
+  # home() 이 없고 '게임 고르기'도 없다. 대신 '발열 점검'이 화면 안에 보인다
+  if ask '(function(){var t=document.querySelector("#trial > button"),r=t&&t.getBoundingClientRect(),v=t&&getComputedStyle(t).display!=="none"&&t.textContent==="발열 점검"&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;return ["home="+typeof window.OrehPhone.home,"pick="+[].filter.call(document.querySelectorAll("button"),function(b){return b.textContent.indexOf("게임 고르기")>=0}).length,"trial="+(v?[r.left,r.top,r.right,r.bottom].map(Math.round).join(","):"none")].join(" ")})()' 30 \
+     && said 'home=undefined pick=0 trial=[0-9]'; then note "$g-no-picker" PASS "'게임 고르기'도, 대문으로 가는 길도 없음. '발열 점검'은 보임: $(tell '시킨 일의 답')"; else note "$g-no-picker" FAIL "$(tell '시킨 일')"; fi
+  if ask 'document.querySelector("#trial > button").click();var d=document.querySelector("#trial > div");"asks "+(d?d.innerText.replace(/\s+/g," "):"none")' 30 && said 'asks 발열 점검 .*30분 점검 시작.*닫기'; then
+    sleep 2; shot "21-$g-trial"
+    if ask 'var b=document.querySelectorAll("#trial > div button");b[b.length-1].click();"left="+document.querySelectorAll("#trial > div").length' 30 && said 'left=0'; then note "$g-trial" PASS "'발열 점검'을 누르니 안내가 뜨고(21-$g-trial), '닫기'를 누르니 사라짐"; else note "$g-trial" FAIL "닫히지 않음: $(tell '시킨 일')"; fi
+  else note "$g-trial" FAIL "안내가 뜨지 않음: $(tell '시킨 일')"; fi
+  if ask "var a=document.createElement(\"a\");a.href=\"../$other/index.html\";document.body.append(a);a.click();a.remove();\"link\"" 30 && seen "담기지 않은 쪽으로 가는 링크: 그대로 있음 /$other/index.html" 20 && seen "\"href\":\"oreh://app/$g/index.html\",\"ready\":true,\"screen\":\"title\"" 20 && ! fresh | grep -qF '열기 '; then note "$g-stays" PASS "다른 게임으로 가는 링크를 눌러도 그대로 있음. $(tell '담기지 않은')"; else note "$g-stays" FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; fi
+}
+
+part_apps() {
+  local f; within 200
+  sim 60 listapps "$DEV" > "$LOGS/listapps.txt" 2> "$LOGS/listapps.err.txt"; lim 30 plutil -convert xml1 -o "$LOGS/listapps.plist" "$LOGS/listapps.txt"      # simctl 은 옛 꼴로 적는다
+  if f=$(python3 "$HERE/read.py" apps "$LOGS/listapps.plist" g1 g2 g3 2>&1); then note three-apps PASS "$f"; else note three-apps FAIL "$f"; fi
+  for f in g1 g2 g3; do sips -s format png "$(ls "$APPS/$f/Keepers.app/AppIcon"*60x60@2x.png | head -1)" --out "$SHOTS/09-icon-$f.png" > /dev/null 2>&1 || say "$f 의 아이콘 그림을 꺼내지 못함"; done
+  # 홈 화면에 나란히 놓인 모습: 손으로 넘길 수 없으므로, 켰다가 끄면 그 앱이 놓인 쪽이 보이기를 바란다(보이지 않아도 잘못은 아니다)
+  BID="$ID.g3.test"; launch 09-home '' && seen '다 열림' 60; sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; sleep 5; shot 09-home-screen 1; return 0
+}
+
+part_deaths() {
+  local g="$1" a k n=0; quit; BID="$ID.$g.test"; within 330
+  if ! { launch "40-$g-deaths" '' && seen '"ready":true,"screen":"title"' 150; }; then note "$g-deaths" FAIL "첫 화면이 되지 않음: $(probe)"; return; fi
+  a=$(apppid)
+  while [ "$n" -lt 6 ]; do                                                      # 맥이 느려 1분을 넘기면 앱은 처음부터 다시 센다. 그래서 여섯 번까지 해 본다
+    n=$((n + 1)); here; killweb; if ! seen '화면 과정이 닫힘' 30; then break; fi
+    if seen '안내 글: ' 3; then break; fi
+    seen "\"href\":\"oreh://app/$g/index.html?q=low\",\"ready\":true" 60; say "${n}번째: $(tell -e '닫힘' -e '열기')"; if [ "$n" = 2 ]; then shot "40-$g-second" 1; fi
+  done
+  if fresh | grep -qF '안내 글: 게임이 자꾸 멈춥니다.'; then
+    sleep 12; shot "41-$g-waits"
+    if fresh | grep -qF '열기 '; then note "$g-deaths" FAIL "안내 글을 띄우고도 저절로 다시 엶: $(tell '열기')"; else note "$g-deaths" PASS "잇따라 죽으니(${n}번 죽임) 가볍게 다시 열다가 멈추고 안내 글을 띄움. 12초가 지나도 저절로 열지 않음: $(grep -F -e '닫힘 (' -e '열기 ' "$LOG" | cut -c8-90 | tr '\n' ' ')"; fi
+    give '"tap"'; if seen '안내 글을 누름' 20 && seen "\"href\":\"oreh://app/$g/index.html?q=low\",\"ready\":true,\"screen\":\"title\"" 90; then sleep 3; shot "42-$g-after-tap"; note "$g-tap-reopens" PASS "안내 글을 누르니 그 게임의 첫 화면이 가볍게(q=low) 열림"; else note "$g-tap-reopens" FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; fi
+  else shot "41-$g-waits" 1; note "$g-deaths" FAIL "${n}번 죽여도 안내 글이 뜨지 않음: $(grep -F -e '닫힘 (' -e '열기 ' "$LOG" | cut -c8-90 | tr '\n' ' ')"; fi
+  k=$(apppid); if [ -n "$a" ] && [ "$a" = "$k" ]; then note "$g-app-survives" PASS "그동안 앱(과정 $a)은 한 번도 꺼지지 않음"; else note "$g-app-survives" FAIL "앱 과정이 ${a:-없음} 에서 ${k:-없음} 으로 바뀜"; fi
 }
 
 part_finish() {

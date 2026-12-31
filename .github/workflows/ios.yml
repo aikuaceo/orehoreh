@@ -1,11 +1,14 @@
 # 「지켜낸 사람들」 아이폰 앱 (games/ios)
 #
 #   simulator   GitHub 의 맥에서 앱을 묶고, 시험기(시뮬레이터)에 깔아 켜 보고, 화면을 찍는다. 비밀 값이 하나도 필요 없다.
-#               세 갈래가 한꺼번에 돈다(아이폰에서 대문과 켜고 끄기, 아이폰에서 세 게임, 아이패드). 하나가 느리거나 멈춰도 다른 것의 결과는 나온다.
+#               세 갈래가 한꺼번에 돈다. 하나가 느리거나 멈춰도 다른 것의 결과는 나온다.
+#                 hub    아이폰: 대문과 세 게임을 모두 담은 앱. 대문, 켜고 끄기, 다리
+#                 games  아이폰: 게임 하나만 담은 앱 셋(방어선, 저격수, 무명)을 나란히 깔고, 저마다 첫 화면과 싸움
+#                 ipad   아이패드: 모두 담은 앱. 끝에서 실제 아이폰용으로도 만들어 보고(서명하지 않는다), 시험용 고리나 시험 단추가 섞이지 않았는지 살핀다
 #               더 잘게 나누지 않는 까닭: GitHub 가 빌려주는 맥이 모자랄 때는 갈래가 많을수록 차례가 오지 않아 취소된다.
 #               맥 하나에는 시험기를 하나만 켠다. 빌려주는 맥은 셈틀 3개에 메모리 7GB 뿐이다. 한 맥에서 다 하려던 첫 시험은 GitHub 와의 연결이 끊긴 채 로그 없이 끝났다.
-#               아이패드 갈래의 끝에서 실제 아이폰용으로도 만들어 본다(서명하지 않는다). 시험용 고리가 섞이지 않았는지도 살핀다.
-#   testflight  실제 아이폰에 깔 수 있게 서명해 TestFlight 로 올린다. 저장소 변수 IOS_TESTFLIGHT 가 1 일 때만 돈다.
+#   testflight  게임 하나만 담은 앱을 실제 아이폰에 깔 수 있게 서명해 TestFlight 로 올린다. 저장소 변수 IOS_TESTFLIGHT 가 1 일 때만 돈다.
+#               어느 앱을 올릴지는 변수 IOS_TESTFLIGHT_APP(all, g1, g2, g3)이나 손으로 돌릴 때의 고르기로 정한다. 정하지 않으면 셋 다.
 #               Apple 계정의 키는 저장소 비밀(Secrets)에서만 읽는다. 아직 한 번도 돌려 보지 못했다(키가 없어서). games/ios/README.md 를 볼 것.
 #
 # 찍은 화면은 artifact(ios-simulator-<갈래>)로 올리고, 작게 줄인 것을 로그에도 글로 찍는다(games/ios/ci/shots.sh).
@@ -19,6 +22,12 @@ on:
       - 'games/ios/**'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
+    inputs:
+      app:
+        description: 'TestFlight 로 올릴 앱 (IOS_TESTFLIGHT 가 1 일 때만). settings 는 저장소 변수를 따른다'
+        type: choice
+        default: settings
+        options: [settings, all, g1, g2, g3]
 
 permissions:
   contents: read
@@ -35,11 +44,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다
+        # apps 는 games/ios/ci/build.sh 의 이름(all 은 모두 담은 앱), 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다
         include:
-          - { leg: 'iPhone, hub and lifecycle', key: hub, device: iphone, one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore' }
-          - { leg: 'iPhone, three games', key: games, device: iphone, one: 'game g1', two: 'game g2', three: 'game g3' }
-          - { leg: 'iPad, hub and game 3', key: ipad, device: ipad, one: 'hub', two: 'game g3' }
+          - { leg: 'iPhone, hub and lifecycle', key: hub, device: iphone, apps: 'all', one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore' }
+          - { leg: 'iPhone, three separate apps', key: games, device: iphone, apps: 'g1 g2 g3', one: 'apps', two: 'solo g1', three: 'solo g2', four: 'solo g3', five: 'deaths g1' }
+          - { leg: 'iPad, hub and game 3', key: ipad, device: ipad, apps: 'all', one: 'hub', two: 'game g3' }
     steps:
       - uses: actions/checkout@v4
 
@@ -59,17 +68,6 @@ jobs:
           xcrun simctl list runtimes
           echo "node $(node --version), $(python3 --version)"
 
-      - name: Pack the three games and the hub (same packing as the Android build)
-        working-directory: games
-        run: node ios/build.mjs
-
-      - name: Make the Xcode project (XcodeGen)
-        working-directory: games/ios
-        run: |
-          command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1 brew install xcodegen
-          echo "xcodegen $(xcodegen --version)"
-          xcodegen generate
-
       - name: Create one simulator (newest iOS runtime; a plain ${{ matrix.device }})
         timeout-minutes: 5
         run: |
@@ -78,32 +76,22 @@ jobs:
           echo "simulator: $made"
           echo "OREH_DEV=${made%%|*}" >> "$GITHUB_ENV"
           echo "OREH_OUT=$RUNNER_TEMP/oreh" >> "$GITHUB_ENV"
-          echo "OREH_APP=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Keepers.app" >> "$GITHUB_ENV"
+          echo "OREH_APPS=$RUNNER_TEMP/apps" >> "$GITHUB_ENV"
 
-      - name: Build for the iOS Simulator (Debug)
-        timeout-minutes: 10
-        run: |
-          set +e
-          LOG="$OREH_OUT/logs/xcodebuild-simulator.log"
-          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Debug \
-            -destination "platform=iOS Simulator,id=$OREH_DEV" -derivedDataPath "$RUNNER_TEMP/dd" build > "$LOG" 2>&1
-          rc=$?
-          echo "--- warnings and errors"
-          grep -E "(warning|error): " "$LOG" | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 150
-          echo "--- end of the build log"
-          tail -n 5 "$LOG"
-          if [ "$rc" -ne 0 ]; then echo "--- more of the build log"; tail -n 150 "$LOG"; exit "$rc"; fi
-          echo "files in web: $(find "$OREH_APP/web" -type f | wc -l | tr -d ' ')   app size: $(du -sh "$OREH_APP" | cut -f1)"
+      - name: "Pack and build for the iOS Simulator (Debug): ${{ matrix.apps }}"
+        timeout-minutes: 15
+        run: bash games/ios/ci/build.sh sim ${{ matrix.apps }}
 
       - name: Look inside the built app
         if: matrix.key == 'hub'
         run: |
-          ls -la "$OREH_APP" | head -n 40
+          APP="$OREH_APPS/all/Keepers.app"
+          ls -la "$APP" | head -n 40
           echo "--- Info.plist"
-          plutil -p "$OREH_APP/Info.plist"
+          plutil -p "$APP/Info.plist"
           echo "--- PrivacyInfo.xcprivacy"
-          plutil -p "$OREH_APP/PrivacyInfo.xcprivacy"
-          ls -la "$OREH_APP/bridge.js" "$OREH_APP/web/files.txt" "$OREH_APP/Assets.car"
+          plutil -p "$APP/PrivacyInfo.xcprivacy"
+          ls -la "$APP/bridge.js" "$APP/web/files.txt" "$APP/Assets.car"
 
       - name: Start the simulator and install the app
         timeout-minutes: 15
@@ -111,27 +99,27 @@ jobs:
 
       - name: "Look: ${{ matrix.one }}"
         if: ${{ !cancelled() && matrix.one }}
-        timeout-minutes: 12
+        timeout-minutes: 14
         run: bash games/ios/ci/smoke.sh ${{ matrix.one }}
 
       - name: "Look: ${{ matrix.two }}"
         if: ${{ !cancelled() && matrix.two }}
-        timeout-minutes: 12
+        timeout-minutes: 14
         run: bash games/ios/ci/smoke.sh ${{ matrix.two }}
 
       - name: "Look: ${{ matrix.three }}"
         if: ${{ !cancelled() && matrix.three }}
-        timeout-minutes: 12
+        timeout-minutes: 14
         run: bash games/ios/ci/smoke.sh ${{ matrix.three }}
 
       - name: "Look: ${{ matrix.four }}"
         if: ${{ !cancelled() && matrix.four }}
-        timeout-minutes: 7
+        timeout-minutes: 14
         run: bash games/ios/ci/smoke.sh ${{ matrix.four }}
 
       - name: "Look: ${{ matrix.five }}"
         if: ${{ !cancelled() && matrix.five }}
-        timeout-minutes: 6
+        timeout-minutes: 7
         run: bash games/ios/ci/smoke.sh ${{ matrix.five }}
 
       - name: Results (red if anything did not work)
@@ -154,28 +142,10 @@ jobs:
         timeout-minutes: 5
         run: bash games/ios/ci/shots.sh "$OREH_OUT/shots"
 
-      - name: Compile for a real iPhone (Release, unsigned) and scan the binary
+      - name: Compile for a real iPhone (Release, unsigned) and look for things that must not be inside
         if: ${{ !cancelled() && matrix.key == 'ipad' }}
-        timeout-minutes: 10
-        run: |
-          set +e
-          LOG="$OREH_OUT/logs/xcodebuild-device.log"
-          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-device" CODE_SIGNING_ALLOWED=NO build > "$LOG" 2>&1
-          rc=$?
-          echo "--- warnings and errors"
-          grep -E "(warning|error): " "$LOG" | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 80
-          tail -n 5 "$LOG"
-          if [ "$rc" -ne 0 ]; then tail -n 150 "$LOG"; exit "$rc"; fi
-          APP="$RUNNER_TEMP/dd-device/Build/Products/Release-iphoneos/Keepers.app"; bad=0
-          echo "app size: $(du -sh "$APP" | cut -f1)   architectures: $(lipo -archs "$APP/Keepers")   iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
-          echo "--- APIs that need a declared reason in the privacy manifest, referenced by the app binary (expected: none)"
-          nm -u "$APP/Keepers" > "$RUNNER_TEMP/nm.txt"; strings - "$APP/Keepers" > "$RUNNER_TEMP/strings.txt"
-          if grep -E "NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLContentModificationDateKey|NSURLCreationDateKey|_stat\$|_fstat\$|_lstat\$|_fstatat\$|_getattrlist|_statfs|_statvfs|_mach_absolute_time|NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume" "$RUNNER_TEMP/nm.txt"; then bad=1; else echo "none"; fi
-          if grep -E "systemUptime|activeInputModes|standardUserDefaults|UserDefaults" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none (selectors)"; fi
-          echo "--- test-only hooks and private names in the release binary (expected: none)"
-          if grep -E "OREH_(OPEN|PROBE|BOX|FPS|NETTEST)|oreh-do|proc_pid_rusage|ProcessIdentifier|__orehN|__orehGL" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none"; fi
-          exit "$bad"
+        timeout-minutes: 15
+        run: bash games/ios/ci/build.sh phone all g1 g2 g3
 
       - name: Upload screenshots and logs
         if: always()
@@ -196,32 +166,22 @@ jobs:
     needs: simulator
     if: ${{ vars.IOS_TESTFLIGHT == '1' }}
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
-      BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
-      BUILD_NUMBER: ${{ github.run_number }}
+      # 올릴 앱: 손으로 돌릴 때 고른 것, 아니면 저장소 변수, 그것도 없으면 셋 다
+      OREH_UPLOAD: ${{ (inputs.app && inputs.app != 'settings' && inputs.app) || vars.IOS_TESTFLIGHT_APP || 'all' }}
+      # 1 이면 정식 출시용(발열 점검 단추와 '시험'이라는 이름이 빠진 것), 아니면 시험용
+      OREH_STORE: ${{ vars.IOS_TESTFLIGHT_STORE }}
+      # 앱 이름표의 앞부분. 비워 두면 com.orehoreh.keepers 이고, 뒤에 .g1 .g2 .g3 이 붙는다
+      OREH_ID_BASE: ${{ vars.IOS_BUNDLE_ID }}
+      # 같은 실행을 다시 돌려도 앞에서 올린 것과 번호가 겹치지 않게 몇 번째로 돌리는지를 붙인다
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Check that everything needed is set (values are never printed)
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          missing=""
-          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID(secret)"
-          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID(secret)"
-          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8(secret)"
-          [ -n "$APPLE_TEAM_ID" ] || missing="$missing APPLE_TEAM_ID(secret)"
-          [ -n "$BUNDLE_ID" ] || missing="$missing IOS_BUNDLE_ID(variable)"
-          if [ -n "$missing" ]; then echo "::error::Not set:$missing. See games/ios/README.md"; exit 1; fi
-          echo "all five are set"
 
       - name: Use the newest Xcode on the runner (App Store Connect only accepts recent ones)
         run: |
@@ -230,67 +190,14 @@ jobs:
           xcodebuild -version
           echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
 
-      - name: Pack the three games and the hub
-        working-directory: games
-        run: node ios/build.mjs
-
-      - name: Make the Xcode project (XcodeGen)
-        working-directory: games/ios
-        run: |
-          command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1 brew install xcodegen
-          xcodegen generate
-
-      - name: Archive (Release, not signed yet)
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set +e
-          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Keepers.xcarchive" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            CODE_SIGNING_ALLOWED=NO archive > "$RUNNER_TEMP/archive.log" 2>&1
-          rc=$?
-          grep -E "(warning|error): " "$RUNNER_TEMP/archive.log" | sort -u | head -n 60
-          tail -n 5 "$RUNNER_TEMP/archive.log"
-          if [ "$rc" -ne 0 ]; then tail -n 150 "$RUNNER_TEMP/archive.log"; exit "$rc"; fi
-          echo "version $(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$RUNNER_TEMP/Keepers.xcarchive/Info.plist") build $BUILD_NUMBER"
-
-      - name: Sign with Apple's cloud-managed certificate and upload to TestFlight
+      - name: "Archive, sign with Apple's cloud-managed certificate and upload: ${{ env.OREH_UPLOAD }}"
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set +e
-          umask 077
-          mkdir -p "$RUNNER_TEMP/asc"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
-          cat > "$RUNNER_TEMP/export.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-            <key>uploadSymbols</key><true/>
-          </dict>
-          </plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Keepers.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            > "$RUNNER_TEMP/export.log" 2>&1
-          rc=$?
-          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export.plist"
-          grep -E "(warning|error): |error:|EXPORT|Upload|upload" "$RUNNER_TEMP/export.log" | sort -u | head -n 60
-          tail -n 20 "$RUNNER_TEMP/export.log"
-          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
-          echo "Uploaded build $BUILD_NUMBER. It appears in App Store Connect > TestFlight after Apple finishes processing (usually within an hour)."
+        run: bash games/ios/ci/testflight.sh "$OREH_UPLOAD"
 
       - name: Remove the key file
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export.plist"
+        run: rm -rf "$RUNNER_TEMP/asc"

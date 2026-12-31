@@ -1,7 +1,7 @@
 import UIKit
 import os
 
-/// 「지켜낸 사람들」 아이폰 시험 앱. 대문과 세 게임이 모두 앱 안에 들어 있어, 설치한 뒤에는 더 받는 것이 없다.
+/// 「지켜낸 사람들」 아이폰 앱. 대문과 세 게임, 또는 게임 하나(build.mjs --only)가 앱 안에 모두 들어 있어, 설치한 뒤에는 더 받는 것이 없다.
 /// 안드로이드 시험 앱(android/)과 같은 일을 한다. 하는 일은 GameViewController.swift 의 머리말에 적었다.
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {

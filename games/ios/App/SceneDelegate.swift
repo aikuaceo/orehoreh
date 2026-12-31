@@ -2,7 +2,7 @@ import UIKit
 
 /// 창 하나를 만들고, 앱이 앞에 있는지 뒤에 있는지를 화면(GameViewController)에 알려 준다.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
-  static let activity = "com.orehoreh.keepers.at"      // 아이폰이 뒤에 있던 앱을 닫았다가 다시 열 때, 어느 게임에 있었는지 적어 두는 이름표
+  static let activity = (Bundle.main.bundleIdentifier ?? "com.orehoreh.keepers") + ".at"      // 아이폰이 뒤에 있던 앱을 닫았다가 다시 열 때, 어느 게임에 있었는지 적어 두는 이름표. 앱마다 다르다(Info.plist 의 NSUserActivityTypes 와 같아야 한다)
   var window: UIWindow?
   private var game: GameViewController? { return window?.rootViewController as? GameViewController }
 
@@ -18,7 +18,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     w.makeKeyAndVisible()
   }
 
-  // 아이폰이 뒤에 있던 앱을 닫으면(메모리가 모자랄 때) 다음에 열 때 같은 게임의 첫 화면으로 간다. 손으로 밀어 닫으면 대문부터다
+  // 아이폰이 뒤에 있던 앱을 닫으면(메모리가 모자랄 때) 다음에 열 때 같은 게임의 첫 화면으로 간다. 손으로 밀어 닫으면 대문부터다(게임 하나만 담은 앱은 언제나 그 게임의 첫 화면이다)
   func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
     guard let vc = game else { return nil }
     let a = NSUserActivity(activityType: SceneDelegate.activity)

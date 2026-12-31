@@ -7,10 +7,10 @@ import WebKit
 ///   2. 뜨거워지지 않게: 뒤로 간 앱은 아이폰이 멈춰 세운다(뒤에서 도는 일을 하나도 신청하지 않는다). 10분 동안 손대지 않으면 화면이 꺼지게 두고, 전화기의 열 단계를 게임에 알려 덜 그리게 한다(Phone)
 ///   3. 꺼지지 않게: 게임을 옮길 때마다 앞 게임의 웹 화면을 통째로 버리고, 화면을 그리는 과정이 죽으면 앱은 산 채로 같은 게임을 가볍게 다시 연다
 ///   4. 돌려도 싸움이 이어지게: 화면 크기가 바뀌어도 웹 화면을 새로 만들지 않는다
+/// 게임 하나만 담은 앱(build.mjs --only)도 이 화면을 그대로 쓴다. 대문이 들어 있지 않으면(Shelf.home) 그 게임의 첫 화면이 대문 노릇을 한다.
 /// 웹 화면에 얽힌 일(파일 달라는 요청, 이동 허락, 게임이 보낸 말)은 모두 여기서 받는다.
 final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKURLSchemeHandler {
   static let root = Shelf.scheme + "://" + Shelf.host + "/"
-  static let hub = root + "hub/index.html"
   static let night = UIColor(red: 11 / 255, green: 13 / 255, blue: 15 / 255, alpha: 1)
   private static let restAfter: TimeInterval = 600                    // 10분 동안 손대지 않으면 화면이 꺼질 수 있게 한다
   private static let ear = "orehPhone"                                // 게임이 앱에 말을 보내는 길의 이름 (bridge.js)
@@ -18,36 +18,42 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   private let shelf = Shelf()
   private let phone = Phone()
   private var web: WKWebView?
-  private var at = GameViewController.hub
+  private lazy var at: String = self.home
   private var first: String?
   private var started = false, isFront = false, stay = false, reopen = false
   private var touchedAt = Date(), goneAt = Date.distantPast
-  private var gone = 0
+  private var gone = 0, row = 0                                       // 화면 과정이 죽은 횟수, 그 가운데 1분 안에 잇따라 죽은 횟수
   private var rules: WKContentRuleList?
   private var timers: [Timer] = []
-  private var toast: UIView?
+  private var toast: UIView?, note: UIControl?
   #if DEBUG
   private let alive = NSHashTable<WKWebView>.weakObjects()            // 시험: 앞 게임의 웹 화면이 정말 버려졌는지 센다
   private var tested = false
   #endif
 
   // ── 어느 게임인가
-  /// 주소에서 어느 쪽인지: hub, g1, g2, g3
-  static func part(_ url: String?) -> String {
-    guard let url = url, url.hasPrefix(root) else { return "hub" }
-    let p = url.dropFirst(root.count)
-    guard let i = p.firstIndex(of: "/") else { return "hub" }
+  /// 대문이 든 앱인가. 아니면 게임 하나만 담은 앱이다
+  private var hub: Bool { return shelf.home == "hub" }
+  /// 앱을 켜면 여는 화면: 대문, 또는 하나만 담은 그 게임의 첫 화면
+  private var home: String { return GameViewController.index(shelf.home) }
+  static func index(_ part: String) -> String { return root + part + "/index.html" }
+  /// 주소에서 어느 쪽인지: hub, g1, g2, g3. 알 수 없으면 앱을 켤 때 여는 쪽
+  private func part(_ url: String?) -> String {
+    guard let url = url, url.hasPrefix(GameViewController.root) else { return shelf.home }
+    let p = url.dropFirst(GameViewController.root.count)
+    guard let i = p.firstIndex(of: "/") else { return shelf.home }
     return String(p[..<i])
   }
-  static func index(_ part: String) -> String { return part == "hub" ? hub : root + part + "/index.html" }
   /// 아이폰이 뒤에 있던 앱을 닫았다가 다시 열 때 돌아갈 곳: 하던 게임의 첫 화면
-  var resume: String { return GameViewController.index(GameViewController.part(at)) }
-  func restore(_ url: String) { let p = GameViewController.part(url); if ["g1", "g2", "g3"].contains(p) { first = GameViewController.index(p) } }
+  var resume: String { return GameViewController.index(part(at)) }
+  func restore(_ url: String) { let p = part(url); if ["g1", "g2", "g3"].contains(p) { first = GameViewController.index(p) } }
+  /// 그 쪽의 바탕색: 대문은 전화기의 밝기를 따르고, 게임은 밤색이다
+  private var base: UIColor { return part(at) == "hub" ? UIColor.systemBackground : GameViewController.night }
 
   // ── 켜기
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = UIColor.systemBackground
+    view.backgroundColor = base
     shelf.missing = { [weak self] path in Log.say("없는 파일 " + path); self?.phone.error("없는 파일 " + path) }
     let n = NotificationCenter.default
     n.addObserver(self, selector: #selector(memoryLow), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
@@ -55,8 +61,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     n.addObserver(self, selector: #selector(changed), name: UIDevice.batteryStateDidChangeNotification, object: nil)
     timers.append(Timer.scheduledTimer(timeInterval: 30, target: self, selector: #selector(rest), userInfo: nil, repeats: true))
     timers.append(Timer.scheduledTimer(timeInterval: 10, target: self, selector: #selector(look), userInfo: nil, repeats: true))
+    if hub && traitCollection.userInterfaceIdiom == .phone { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }      // 대문으로 돌아올 때 전화기를 어떻게 들고 있는지 본다(turn)
     touched()
-    Log.say("선반: 이름 \(shelf.count)개")
+    Log.say("선반: 이름 \(shelf.count)개, 켜면 여는 쪽 \(shelf.home), 이름표 \(Bundle.main.bundleIdentifier ?? "?"), 홈 화면 이름 \(Phone.name())")
     prepare()
   }
 
@@ -90,19 +97,19 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     if env["OREH_BOX"] == "1" { Log.say("상자 " + GameViewController.box.path); timers.append(Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(errand), userInfo: nil, repeats: true)) }
     if let o = env["OREH_OPEN"], !o.isEmpty { go(GameViewController.root + o); return }
     #endif
-    go(first ?? GameViewController.hub)
+    go(first ?? home)
   }
 
   // ── 열고 버리기
   /// 웹 화면을 새로 만들어 그 주소로 간다. 앞의 웹 화면은 통째로 버린다(앞 게임의 그림과 소리가 남지 않는다)
   private func go(_ url: String) {
     drop()
-    at = url
+    let before = part(at)
+    at = hub || part(url) == shelf.home ? url : home                  // 게임 하나만 담은 앱에는 갈 곳이 그 게임뿐이다
     stay = false                                                      // 켜 두라던 부탁은 그 화면과 함께 끝난다. 새 화면이 다시 부탁한다
     touched()
-    let part = GameViewController.part(url), base = part == "hub" ? UIColor.systemBackground : GameViewController.night
     view.backgroundColor = base
-    turn()
+    turn(before)
     phone.gone = gone
     phone.read()
     let c = WKWebViewConfiguration()
@@ -138,13 +145,15 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     web = v
     view.insertSubview(v, at: 0)
     place()
-    phone.mark(front: isFront, part: part)
-    Log.say("열기 " + url)
-    guard let to = URL(string: url) else { lost(url); return }
+    phone.mark(front: isFront, part: part(at))
+    Log.say("열기 " + at)
+    guard let to = URL(string: at) else { lost(at); return }
     v.load(URLRequest(url: to))
   }
 
   private func drop() {
+    note?.removeFromSuperview()
+    note = nil
     guard let v = web else { return }
     web = nil
     v.stopLoading()
@@ -164,7 +173,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     let cap = Int(ProcessInfo.processInfo.environment["OREH_FPS"] ?? "") ?? 0
     u.addUserScript(WKUserScript(source: GameViewController.counter.replacingOccurrences(of: "__CAP__", with: String(cap)), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     #endif
-    u.addUserScript(WKUserScript(source: phone.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    u.addUserScript(WKUserScript(source: phone.script(home: shelf.home), injectionTime: .atDocumentStart, forMainFrameOnly: true))
   }
 
   /// 조금 뒤에 연다: 웹 화면이 우리를 부르고 있는 도중에 그 웹 화면을 버리지 않으려고
@@ -184,7 +193,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   /// 게임은 화면을 끝까지 쓴다(가장자리는 게임이 비운다). 대문은 그런 준비가 없으므로 안전한 안쪽에만 놓는다
   private func place() {
     guard let v = web else { return }
-    let f = GameViewController.part(at) == "hub" ? view.bounds.inset(by: view.safeAreaInsets) : view.bounds
+    let f = part(at) == "hub" ? view.bounds.inset(by: view.safeAreaInsets) : view.bounds
     if v.frame != f { v.frame = f }
   }
   override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); place() }
@@ -192,9 +201,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
   /// 대문의 가장자리는 대문의 바탕색으로 칠한다(밝은 때는 흰색, 어두운 때는 검정). 게임은 밤색이다
   private func tint() {
-    var c = GameViewController.night
-    if GameViewController.part(at) == "hub" {
-      c = UIColor.systemBackground
+    var c = base
+    if part(at) == "hub" {
       let page: UIColor? = web?.underPageBackgroundColor
       if let page = page, page.cgColor.alpha > 0.99 { c = page }
     }
@@ -204,7 +212,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   /// 전화기에서 대문은 돌리는 대로, 2안은 세로, 1안과 3안은 가로. 아이패드는 어느 방향이든 된다(세 게임 모두 넓은 화면을 그대로 채운다)
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
     if traitCollection.userInterfaceIdiom != .phone { return .all }
-    switch GameViewController.part(at) {
+    switch part(at) {
     case "hub": return .allButUpsideDown
     case "g2": return .portrait
     default: return .landscape
@@ -212,13 +220,24 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   }
   override var prefersStatusBarHidden: Bool { return true }
   /// 게임에서는 엄지로 가장자리에서 끌 때 한 번은 게임이 받는다(홈으로 나가려면 두 번 민다)
-  override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { return GameViewController.part(at) == "hub" ? [] : .all }
+  override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { return part(at) == "hub" ? [] : .all }
 
-  private func turn() {
+  /// 그 쪽의 방향으로 화면을 돌린다. before 는 바로 앞에 있던 쪽
+  private func turn(_ before: String) {
     setNeedsUpdateOfSupportedInterfaceOrientations()
     setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
     guard traitCollection.userInterfaceIdiom == .phone, let scene = view.window?.windowScene else { return }
-    scene.requestGeometryUpdate(UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: supportedInterfaceOrientations)) { error in Log.say("화면을 돌리지 못함: " + error.localizedDescription) }
+    let way = part(at) == "hub" && before != "hub" ? held() : supportedInterfaceOrientations
+    scene.requestGeometryUpdate(UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: way)) { error in Log.say("화면을 돌리지 못함: " + error.localizedDescription) }
+  }
+  /// 게임에서 대문으로 돌아올 때는 전화기를 든 대로 세운다. 그냥 두면 가로 게임에서 나온 대문이 가로로 누운 채 남는다. 눕혀 놓았으면 보던 대로, 알 수 없으면 세로
+  private func held() -> UIInterfaceOrientationMask {
+    switch UIDevice.current.orientation {
+    case .landscapeLeft: return .landscapeRight                       // 기기의 왼쪽과 화면의 왼쪽은 서로 반대로 부른다
+    case .landscapeRight: return .landscapeLeft
+    case .faceUp, .faceDown: return supportedInterfaceOrientations
+    default: return .portrait
+    }
   }
 
   // ── 웹 화면이 파일을 달라고 할 때 (WKURLSchemeHandler)
@@ -233,8 +252,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     if scheme == Shelf.scheme {
       if url.host != Shelf.host { return .cancel }
       if !whole { return .allow }
-      let to = url.absoluteString
-      if navigationAction.targetFrame == nil || GameViewController.part(to) != GameViewController.part(at) { soon(to); return .cancel }      // 다른 게임으로 갈 때는 웹 화면을 새로 연다
+      let to = url.absoluteString, other = part(to) != part(at)
+      if other && !hub { Log.say("담기지 않은 쪽으로 가는 링크: 그대로 있음 " + url.path); return .cancel }      // 게임 하나만 담은 앱
+      if other || navigationAction.targetFrame == nil { soon(to); return .cancel }      // 다른 게임으로 갈 때는 웹 화면을 새로 연다
       phone.gone = gone
       phone.read()
       plant(webView.configuration.userContentController)             // 같은 게임을 다시 읽을 때: 다리에 지금 값을 다시 심는다
@@ -279,18 +299,25 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   }
 
   /// 화면을 그리는 과정이 죽었을 때(메모리 부족이 가장 흔하다): 앱은 꺼지지 않고, 같은 게임을 그림 품질을 낮춰 다시 연다. 1분 안에 또 죽으면 대문으로 간다.
+  /// 대문이 없는 앱은 그 게임의 첫 화면을 가볍게 열고, 거기서 또 죽으면 저절로 다시 열지 않고 누르기를 기다린다: 죽고 열기를 되풀이하면 전화기만 뜨거워진다.
   /// 뒤에 가 있는 동안이면 아이폰이 자리를 비운 것이다: 앞으로 올 때 품질을 낮추지 않고 조용히 다시 연다
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     guard webView === web else { return }
     drop()
     if !isFront { reopen = true; Log.say("뒤에 있는 동안 화면 과정이 닫힘"); return }
     gone += 1
-    let now = Date(), again = now.timeIntervalSince(goneAt) < 60, part = GameViewController.part(at)
+    let now = Date(), again = now.timeIntervalSince(goneAt) < 60, game = part(at) != "hub", low = GameViewController.lighter(home)
     goneAt = now
+    row = again ? row + 1 : 1
     phone.error("화면 과정이 닫힘")
     Log.say("화면 과정이 닫힘 (\(gone)번째" + (again ? ", 1분 안에 또" : "") + ")")
-    go(again || part == "hub" ? GameViewController.hub : GameViewController.lighter(at))
-    say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : part == "hub" ? "화면을 다시 열었습니다." : "게임을 가볍게 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다.")
+    if !hub && row > 2 {
+      at = home
+      sorry("게임이 자꾸 멈춥니다.\n다른 앱을 닫거나 전화기를 잠시 식힌 뒤 화면을 눌러 주세요. 다시 엽니다.\n지난 싸움까지의 기록은 그대로입니다.") { [weak self] in self?.go(low) }
+      return
+    }
+    go(game && !again ? GameViewController.lighter(at) : hub ? home : low)
+    say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : game ? "게임을 가볍게 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다." : "화면을 다시 열었습니다.")
   }
 
   // ── 새 창은 만들지 않는다 (WKUIDelegate)
@@ -306,7 +333,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     phone.error("없는 화면 " + url)
     DispatchQueue.main.async { [weak self] in
       guard let s = self else { return }
-      if GameViewController.part(url) == "hub" { s.sorry() } else { s.go(GameViewController.hub); s.say("그 화면을 찾지 못해 처음 화면으로 왔습니다.") }
+      if s.part(url) == "hub" || url.hasPrefix(s.home) { s.sorry("앱 안의 파일을 찾지 못했습니다.\n앱을 지우고 다시 설치해 주세요.", nil) } else { s.go(s.home); s.say("그 화면을 찾지 못해 처음 화면으로 왔습니다.") }
     }
   }
 
@@ -318,7 +345,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     case "awake": awake((m["v"] as? Bool) ?? false)
     case "checking": phone.checking = (m["v"] as? Bool) ?? false; look()
     case "share": if let s = m["v"] as? String { share(s) }
-    case "home": soon(GameViewController.hub)
+    case "home": if hub { soon(home) }
     case "buzz": if let s = m["v"] as? String { phone.buzz(s) }
     case "error": if let s = m["v"] as? String { phone.error(s); Log.say("화면 오류: " + s) }
     #if DEBUG
@@ -349,7 +376,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   func front(_ on: Bool) {
     isFront = on
     phone.watch(on)
-    phone.mark(front: on, part: GameViewController.part(at))
+    phone.mark(front: on, part: part(at))
     Log.say(on ? "앞에 있음" : "앞에서 물러남")
     guard on else { return }
     touched()
@@ -370,7 +397,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   /// 점검 결과를 문자나 메신저로 보내는 창
   private func share(_ text: String) {
     if presentedViewController != nil { return }
-    let a = UIActivityViewController(activityItems: [Letter(text, "「지켜낸 사람들」 점검 결과")], applicationActivities: nil)
+    let a = UIActivityViewController(activityItems: [Letter(text, "「\(Phone.name())」 점검 결과")], applicationActivities: nil)
     if let p = a.popoverPresentationController { p.sourceView = view; p.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1); p.permittedArrowDirections = [] }
     present(a, animated: true)
   }
@@ -396,13 +423,19 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
   }
 
-  /// 앱 안의 대문조차 찾지 못했을 때
-  private func sorry() {
+  /// 게임 대신 보여 주는 글. 누르면 할 일(tap)이 있으면 화면 어디를 눌러도 된다. 다른 화면을 열면 사라진다(drop)
+  private func sorry(_ why: String, _ tap: (() -> Void)?) {
     drop()
-    let l = UILabel(frame: view.bounds.insetBy(dx: 32, dy: 32))
-    l.text = "앱 안의 파일을 찾지 못했습니다.\n앱을 지우고 다시 설치해 주세요."
-    l.textColor = UIColor.label; l.font = UIFont.systemFont(ofSize: 17); l.numberOfLines = 0; l.textAlignment = .center; l.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    view.addSubview(l)
+    view.backgroundColor = base
+    let c = UIControl(frame: view.bounds), l = UILabel()
+    c.autoresizingMask = [.flexibleWidth, .flexibleHeight]; c.isAccessibilityElement = true; c.accessibilityLabel = why; c.accessibilityTraits = tap == nil ? .staticText : .button
+    l.text = why; l.textColor = part(at) == "hub" ? UIColor.label : UIColor(red: 0.96, green: 0.94, blue: 0.89, alpha: 1); l.font = UIFont.systemFont(ofSize: 17); l.numberOfLines = 0; l.textAlignment = .center; l.translatesAutoresizingMaskIntoConstraints = false
+    c.addSubview(l)
+    if let tap = tap { c.addAction(UIAction { _ in Log.say("안내 글을 누름"); tap() }, for: .touchUpInside) }
+    view.addSubview(c)
+    NSLayoutConstraint.activate([l.centerYAnchor.constraint(equalTo: c.centerYAnchor), l.leadingAnchor.constraint(equalTo: c.safeAreaLayoutGuide.leadingAnchor, constant: 32), l.trailingAnchor.constraint(equalTo: c.safeAreaLayoutGuide.trailingAnchor, constant: -32)])
+    note = c
+    Log.say("안내 글: " + why.replacingOccurrences(of: "\n", with: " "))
   }
 
   // ── 시험할 때만 (GitHub 의 시험기에서 켜 볼 때 쓴다. 출시용으로 묶을 때는 들어가지 않는다)
@@ -476,13 +509,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
   }
 
-  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다.
+  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다. 게임 대신 안내 글이 떠 있으면 그 글을 누른 것으로 한다.
   /// 시간을 정해 두고 시키지 않는 까닭: 빌린 맥이 느릴 때는 화면을 찍기도 전에 다음 일로 넘어가 버린다
   private static let box = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("oreh-do.js")
   @objc private func errand() {
     guard let js = try? String(contentsOf: GameViewController.box, encoding: .utf8) else { return }
     try? FileManager.default.removeItem(at: GameViewController.box)
-    guard let v = web else { Log.say("시킨 일: 웹 화면 없음"); return }
+    guard let v = web else { Log.say("시킨 일: 웹 화면 없음, 안내 글 " + (note == nil ? "없음" : "있음")); note?.sendActions(for: .touchUpInside); return }
     Log.say("시킨 일: " + String(js.prefix(90)))
     v.evaluateJavaScript(js) { r, e in Log.say("시킨 일의 답: " + (r.map { String(describing: $0) } ?? "-") + (e.map { " 오류 " + String(describing: $0) } ?? "")) }
   }
@@ -499,7 +532,8 @@ final class Letter: NSObject, UIActivityItemSource {
   func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
     let m = LPLinkMetadata()
     m.title = subject
-    if let icon = UIImage(named: "AppIcon60x60") { m.iconProvider = NSItemProvider(object: icon) }
+    let icons = (Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any])?["CFBundlePrimaryIcon"] as? [String: Any]      // 아이콘의 이름은 앱마다 다르다. Xcode 가 설명서에 적어 둔 것을 읽는다
+    if let n = (icons?["CFBundleIconFiles"] as? [String])?.last, let icon = UIImage(named: n) { m.iconProvider = NSItemProvider(object: icon) }
     return m
   }
 }
