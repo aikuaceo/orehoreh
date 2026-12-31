@@ -64,7 +64,7 @@ launch() {
          xcrun simctl launch --stdout="$LOGS/$1.out" --stderr="$LOG" "$DEV" "$BID" > "$LOGS/$1.launch" 2>&1; then
       say "켬 $1 ($(tr '\n' ' ' < "$LOGS/$1.launch")) ${2:+→ $2}"; return 0
     fi
-    say "켜지 못함 $1 ($k번째): $(tail -3 "$LOGS/$1.launch" | tr '\n' ' ')"; sleep 5
+    say "켜지 못함 $1 (${k}번째): $(tail -3 "$LOGS/$1.launch" | tr '\n' ' ')"; sleep 5
   done
   return 1
 }
@@ -83,7 +83,7 @@ part_boot() {
   sudo renice -n -15 -p $(pgrep -f 'Runner\.(Listener|Worker)') > /dev/null 2>&1; pkill -f 'SWBBuildService|XCBBuildService|SourceKitService' 2> /dev/null
   rm -f "$STATE/stop" "$STATE/starved"; nohup sudo nice -n -10 bash "$HERE/guard.sh" "$OUT" < /dev/null > /dev/null 2>&1 &
   for k in 1 2; do
-    t0=$SECONDS; say "시험기 켜기 $DEV ($k번째)"
+    t0=$SECONDS; say "시험기 켜기 $DEV (${k}번째)"
     if sim $((k == 1 ? 420 : 180)) bootstatus "$DEV" -b > "$LOGS/boot.txt" 2>&1; then break; fi
     say "켜지지 않음: $(tail -3 "$LOGS/boot.txt" | tr '\n' ' ')"
     if [ "$k" = 2 ]; then note boot FAIL "시험기가 켜지지 않음: $(tail -2 "$LOGS/boot.txt" | tr '\n' ' ')"; return; fi
