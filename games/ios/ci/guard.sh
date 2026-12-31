@@ -4,10 +4,11 @@
 # 맥이 멈추면 GitHub 와 연결이 끊겨 그때까지의 로그가 하나도 남지 않는다(첫 시험은 연결이 끊긴 채 로그 없이 끝났다). 그래서
 #   ① 5초마다 맥의 부담과 앱의 세 과정(앱, 웹 화면, 그림)이 쓰는 메모리를 logs/load.txt 에 한 줄로 적고, 1분에 한 번은 무엇이 셈틀과 메모리를 많이 쓰는지 logs/procs.txt 에 적는다
 #   ② 우리 시험과 상관없는 시험기 속 과정(위젯, 건강, 뉴스 …)은 맨 뒤로 물린다: 맥이 놀 때만 돈다
-#   ③ 메모리가 30초 넘게 바닥이거나 디스크가 1GB 아래로 내려가면 게임을 끄고 state/starved 에 까닭을 적는다(시험은 '안 됨'으로 끝나고 로그는 남는다)
+#   ③ 그림을 맡는 과정이 400MB 를 넘으면 무엇이 자리를 차지하는지 세 번까지 logs/gpu.txt 에 적는다(1안은 첫 장을 그리기 직전 몇 초 동안만 커졌다가 돌아온다)
+#   ④ 메모리가 30초 넘게 바닥이거나 디스크가 1GB 아래로 내려가면 게임을 끄고 state/starved 에 까닭을 적는다(시험은 '안 됨'으로 끝나고 로그는 남는다)
 # 이 로그는 누구나 볼 수 있으므로 과정의 이름만 적고, 과정에 넘긴 값은 적지 않는다.
 set -u
-OUT="$1"; L="$OUT/logs/load.txt"; bad=0; end=$((SECONDS + 3000)); next=$((SECONDS + 30)); low=" "
+OUT="$1"; L="$OUT/logs/load.txt"; bad=0; peeks=0; end=$((SECONDS + 3000)); next=$((SECONDS + 30)); low=" "
 NOISY='Widget|Health|Fitness|News|Maps|Weather|Stocks|Tips|Podcasts|Reminders|Photos|Siri|Intelligence|intelligence|Suggest|suggest|biome|Biome|knowledge|proactive|chronod|spotlight|Spotlight|searchd|analysisd|healthd|healthappd|geod|navd|homed|gamed|nano|triald|generative|modelmanager|modelcatalog|callhistory|remindd|calaccessd|contactsd|ScreenTime|UsageTracking|FamilyControls|Snapshot|Extension'
 num() { case "$1" in '' | *[!0-9.]*) echo 0 ;; *) echo "${1%.*}" ;; esac; }
 # 많이 쓰는 것부터 열두 가지: top12 <ps 의 차례(-r 셈틀, -m 메모리)>.  시험기 속의 것에는 * 를 붙인다
@@ -22,6 +23,10 @@ while [ "$SECONDS" -lt "$end" ] && [ ! -e "$OUT/state/stop" ]; do
   ours=$(ps -Axo rss,comm 2> /dev/null | awk '{r = $1; $1 = ""; if (/RuntimeRoot/) {t += r; m++} sub(/.*\//, "")} /^ ?Keepers$/ {a += r} /WebContent/ {w += r; n++} /WebKit.*GPU|GPUExtension/ {g += r} /SimMetalHost/ {h += r} END {printf "앱%d 웹%d(%d개) 그림%d 맥의그림%d 시험기%d(%d개)", a / 1024, w / 1024, n, g / 1024, h / 1024, t / 1024, m}')
   busy=$(top12 -r | cut -d, -f1-4)
   echo "$(date +%H:%M:%S) 부담 $load 메모리단계 $level 남음 $free% 스왑 ${swap}MB 디스크 ${disk}MB | $ours | $busy" >> "$L"
+  if [ "$peeks" -lt 3 ] && [ "$(num "$(echo "$ours" | sed -n 's/.*개. 그림\([0-9]*\) .*/\1/p')")" -gt 400 ]; then
+    peeks=$((peeks + 1)); p=$(ps -Axo pid,rss,comm 2> /dev/null | awk '/WebKit.*GPU|GPUExtension/ && $2 > m {m = $2; p = $1} END {print p}')
+    { echo "== $(date +%H:%M:%S) $ours"; footprint "$p" 2>&1 | grep -v '^ *$' | cut -c1-120 | head -32; } >> "$OUT/logs/gpu.txt"
+  fi
   if [ "$SECONDS" -ge "$next" ]; then
     next=$((SECONDS + 60)); { echo "== $(date +%H:%M:%S) 과정 $(ps -Ax | wc -l | tr -d ' ')개, 부담 $load, 맨 뒤로 물린 것 $(echo "$low" | wc -w | tr -d ' ')개"; echo "셈틀: $(top12 -r)"; echo "메모리: $(top12 -m)"; } >> "$OUT/logs/procs.txt"
   fi
