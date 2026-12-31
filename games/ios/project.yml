@@ -24,6 +24,7 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes: [Info.plist]      # 설명서는 아래의 INFOPLIST_FILE 이 따로 읽는다. 빼지 않으면 앱에 넣을 파일로도 잡혀 두 번 만들어진다
       - path: build/web
         type: folder
         buildPhase: resources
