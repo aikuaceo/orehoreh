@@ -1,9 +1,10 @@
 # 「지켜낸 사람들」 아이폰 앱 (games/ios)
 #
 #   simulator   GitHub 의 맥에서 앱을 묶고, 시험기(시뮬레이터)에 깔아 켜 보고, 화면을 찍는다. 비밀 값이 하나도 필요 없다.
-#               다섯 갈래가 한꺼번에 돈다(대문과 켜고 끄기, 1안, 2안, 3안, 아이패드). 하나가 느리거나 멈춰도 다른 것의 결과는 나온다.
-#               맥 하나에는 시험기를 하나만 켠다. 빌려주는 맥은 메모리가 적다(7GB). 한 맥에서 다 하려던 첫 시험은 GitHub 와의 연결이 끊긴 채 로그 없이 끝났다.
-#   device      실제 아이폰용으로 만들어지는지만 본다(서명하지 않는다). 시험용 고리가 섞이지 않았는지도 살핀다.
+#               세 갈래가 한꺼번에 돈다(아이폰에서 대문과 켜고 끄기, 아이폰에서 세 게임, 아이패드). 하나가 느리거나 멈춰도 다른 것의 결과는 나온다.
+#               더 잘게 나누지 않는 까닭: GitHub 가 빌려주는 맥이 모자랄 때는 갈래가 많을수록 차례가 오지 않아 취소된다.
+#               맥 하나에는 시험기를 하나만 켠다. 빌려주는 맥은 셈틀 3개에 메모리 7GB 뿐이다. 한 맥에서 다 하려던 첫 시험은 GitHub 와의 연결이 끊긴 채 로그 없이 끝났다.
+#               아이패드 갈래의 끝에서 실제 아이폰용으로도 만들어 본다(서명하지 않는다). 시험용 고리가 섞이지 않았는지도 살핀다.
 #   testflight  실제 아이폰에 깔 수 있게 서명해 TestFlight 로 올린다. 저장소 변수 IOS_TESTFLIGHT 가 1 일 때만 돈다.
 #               Apple 계정의 키는 저장소 비밀(Secrets)에서만 읽는다. 아직 한 번도 돌려 보지 못했다(키가 없어서). games/ios/README.md 를 볼 것.
 #
@@ -30,17 +31,15 @@ jobs:
   simulator:
     name: Simulator (${{ matrix.leg }})
     runs-on: macos-latest
-    timeout-minutes: 38
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         # 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다
         include:
-          - { leg: 'hub and lifecycle', key: hub, device: iphone, one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore' }
-          - { leg: 'game 1', key: g1, device: iphone, one: 'title g1', two: 'battle g1' }
-          - { leg: 'game 2', key: g2, device: iphone, one: 'title g2', two: 'battle g2' }
-          - { leg: 'game 3', key: g3, device: iphone, one: 'title g3', two: 'battle g3' }
-          - { leg: 'iPad', key: ipad, device: ipad, one: 'hub', two: 'battle g3' }
+          - { leg: 'iPhone, hub and lifecycle', key: hub, device: iphone, one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore' }
+          - { leg: 'iPhone, three games', key: games, device: iphone, one: 'game g1', two: 'game g2', three: 'game g3' }
+          - { leg: 'iPad, hub and game 3', key: ipad, device: ipad, one: 'hub', two: 'game g3' }
     steps:
       - uses: actions/checkout@v4
 
@@ -75,7 +74,7 @@ jobs:
         timeout-minutes: 5
         run: |
           mkdir -p "$RUNNER_TEMP/oreh/logs"
-          made=$(python3 games/ios/ci/sim.py ${{ matrix.device }} oreh-${{ matrix.device }})
+          made=$(python3 games/ios/ci/sim.py ${{ matrix.device }} oreh-${{ matrix.device }} "$RUNNER_TEMP/oreh/logs/quiet.txt")
           echo "simulator: $made"
           echo "OREH_DEV=${made%%|*}" >> "$GITHUB_ENV"
           echo "OREH_OUT=$RUNNER_TEMP/oreh" >> "$GITHUB_ENV"
@@ -107,22 +106,22 @@ jobs:
           ls -la "$OREH_APP/bridge.js" "$OREH_APP/web/files.txt" "$OREH_APP/Assets.car"
 
       - name: Start the simulator and install the app
-        timeout-minutes: 13
+        timeout-minutes: 15
         run: bash games/ios/ci/smoke.sh boot
 
       - name: "Look: ${{ matrix.one }}"
         if: ${{ !cancelled() && matrix.one }}
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: bash games/ios/ci/smoke.sh ${{ matrix.one }}
 
       - name: "Look: ${{ matrix.two }}"
         if: ${{ !cancelled() && matrix.two }}
-        timeout-minutes: 9
+        timeout-minutes: 12
         run: bash games/ios/ci/smoke.sh ${{ matrix.two }}
 
       - name: "Look: ${{ matrix.three }}"
         if: ${{ !cancelled() && matrix.three }}
-        timeout-minutes: 5
+        timeout-minutes: 12
         run: bash games/ios/ci/smoke.sh ${{ matrix.three }}
 
       - name: "Look: ${{ matrix.four }}"
@@ -155,6 +154,29 @@ jobs:
         timeout-minutes: 5
         run: bash games/ios/ci/shots.sh "$OREH_OUT/shots"
 
+      - name: Compile for a real iPhone (Release, unsigned) and scan the binary
+        if: ${{ !cancelled() && matrix.key == 'ipad' }}
+        timeout-minutes: 10
+        run: |
+          set +e
+          LOG="$OREH_OUT/logs/xcodebuild-device.log"
+          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-device" CODE_SIGNING_ALLOWED=NO build > "$LOG" 2>&1
+          rc=$?
+          echo "--- warnings and errors"
+          grep -E "(warning|error): " "$LOG" | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 80
+          tail -n 5 "$LOG"
+          if [ "$rc" -ne 0 ]; then tail -n 150 "$LOG"; exit "$rc"; fi
+          APP="$RUNNER_TEMP/dd-device/Build/Products/Release-iphoneos/Keepers.app"; bad=0
+          echo "app size: $(du -sh "$APP" | cut -f1)   architectures: $(lipo -archs "$APP/Keepers")   iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "--- APIs that need a declared reason in the privacy manifest, referenced by the app binary (expected: none)"
+          nm -u "$APP/Keepers" > "$RUNNER_TEMP/nm.txt"; strings - "$APP/Keepers" > "$RUNNER_TEMP/strings.txt"
+          if grep -E "NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLContentModificationDateKey|NSURLCreationDateKey|_stat\$|_fstat\$|_lstat\$|_fstatat\$|_getattrlist|_statfs|_statvfs|_mach_absolute_time|NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume" "$RUNNER_TEMP/nm.txt"; then bad=1; else echo "none"; fi
+          if grep -E "systemUptime|activeInputModes|standardUserDefaults|UserDefaults" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none (selectors)"; fi
+          echo "--- test-only hooks and private names in the release binary (expected: none)"
+          if grep -E "OREH_(OPEN|PROBE|JS|NETTEST)|ProcessIdentifier|__orehN|__orehGL" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none"; fi
+          exit "$bad"
+
       - name: Upload screenshots and logs
         if: always()
         timeout-minutes: 5
@@ -168,55 +190,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  device:
-    name: Compile for a real iPhone (Release, unsigned)
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Pack the three games and the hub
-        working-directory: games
-        run: node ios/build.mjs
-
-      - name: Make the Xcode project (XcodeGen)
-        working-directory: games/ios
-        run: |
-          command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1 brew install xcodegen
-          xcodegen generate
-
-      - name: Compile
-        run: |
-          set +e
-          LOG="$RUNNER_TEMP/xcodebuild-device.log"
-          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build > "$LOG" 2>&1
-          rc=$?
-          echo "--- warnings and errors"
-          grep -E "(warning|error): " "$LOG" | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 80
-          tail -n 5 "$LOG"
-          if [ "$rc" -ne 0 ]; then tail -n 150 "$LOG"; exit "$rc"; fi
-
-      - name: Scan the binary
-        run: |
-          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Keepers.app"; bad=0
-          echo "app size: $(du -sh "$APP" | cut -f1)   architectures: $(lipo -archs "$APP/Keepers")   iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
-          echo "--- APIs that need a declared reason in the privacy manifest, referenced by the app binary (expected: none)"
-          nm -u "$APP/Keepers" > "$RUNNER_TEMP/nm.txt"; strings - "$APP/Keepers" > "$RUNNER_TEMP/strings.txt"
-          if grep -E "NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLContentModificationDateKey|NSURLCreationDateKey|_stat\$|_fstat\$|_lstat\$|_fstatat\$|_getattrlist|_statfs|_statvfs|_mach_absolute_time|NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume" "$RUNNER_TEMP/nm.txt"; then bad=1; else echo "none"; fi
-          if grep -E "systemUptime|activeInputModes|standardUserDefaults|UserDefaults" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none (selectors)"; fi
-          echo "--- test-only hooks and private names in the release binary (expected: none)"
-          if grep -E "OREH_(OPEN|PROBE|JS|NETTEST)|ProcessIdentifier|__orehN|__orehGL" "$RUNNER_TEMP/strings.txt"; then bad=1; else echo "none"; fi
-          exit "$bad"
-
   # 실제 아이폰용. 저장소 변수 IOS_TESTFLIGHT 가 1 이 아니면 돌지 않는다. 하는 법은 games/ios/README.md.
   testflight:
     name: TestFlight upload (only when IOS_TESTFLIGHT is 1)
-    needs: [simulator, device]
+    needs: simulator
     if: ${{ vars.IOS_TESTFLIGHT == '1' }}
     runs-on: macos-latest
     timeout-minutes: 60

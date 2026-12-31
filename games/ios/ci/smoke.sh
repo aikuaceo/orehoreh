@@ -7,8 +7,7 @@
 #   smoke.sh webdeath              게임을 그리던 과정이 죽으면 한 번은 가볍게 다시 열고, 곧 또 죽으면 대문으로 가는지      (background 다음에)
 #   smoke.sh bridge                다리(진동, 게임 고르기, 결과 보내기)와 바깥 링크
 #   smoke.sh restore               뒤에 있는 동안 닫힌 앱을 다시 켜면 하던 게임으로 가는지, 놀던 기록이 남는지
-#   smoke.sh title <g1|g2|g3>      그 게임의 첫 화면까지
-#   smoke.sh battle <g1|g2|g3>     게임에 들어 있는 '점검'(스스로 싸우기, shared/check.js)으로 싸움까지
+#   smoke.sh game <g1|g2|g3>       그 게임의 첫 화면까지, 그리고 게임에 들어 있는 '점검'(스스로 싸우기, shared/check.js)으로 싸움까지
 #   smoke.sh finish                결과를 모아 찍는다. 안 된 것이 하나라도 있으면 1 로 끝난다
 #
 # 받는 값(환경): OREH_OUT 결과 폴더, OREH_APP 묶은 Keepers.app, OREH_DEV 시험기의 번호(UDID)
@@ -46,10 +45,13 @@ apppid() { pgrep -f "$DEV/data/Containers/Bundle/Application/.*/Keepers\.app/Kee
 # 세 과정이 지금 쓰는 메모리
 mem() { local n p; for n in 앱:$(apppid) 웹화면:$(webpid) 그림:$(gpupid); do p=${n#*:}; if lives "$p"; then echo "${n%%:*} $(lim 15 sudo footprint "$p" 2> /dev/null | grep -m1 -o 'Footprint: [0-9.]* [KMG]B' | cut -c12-)"; fi; done | tr '\n' ' '; }
 
+# 맥이 숨을 돌릴 때까지 기다린다: calm <가장 길게, 초>
+calm() { local t0=$SECONDS k; while :; do k=$(lim 25 iostat -w 4 -c 2 2> /dev/null | awk 'END {print $(NF - 3)}'); if [ "${k:-0}" -ge 35 ] 2> /dev/null || [ $((SECONDS - t0)) -ge "$1" ]; then break; fi; sleep 2; done; say "맥이 쉬는 정도 ${k:-?}% ($((SECONDS - t0))초 기다림)"; }
+
 # 화면을 찍고, 텅 비었는지도 본다: shot <이름>.  비었으면 1
 shot() {
   local f="$SHOTS/$1.png" s
-  if sim 30 io "$DEV" screenshot --type=png "$f" > "$LOGS/screenshot.txt" 2>&1 && [ -s "$f" ]; then
+  if sim 45 io "$DEV" screenshot --type=png "$f" > "$LOGS/screenshot.txt" 2>&1 && [ -s "$f" ]; then
     s=$(lim 30 python3 "$HERE/read.py" look "$f" 2>&1); local rc=$?; say "찍음 $1 ($(echo "$s" | tail -1))"; return "$rc"
   fi
   say "찍지 못함 $1: $(tail -1 "$LOGS/screenshot.txt" | cut -c1-200)"; return 1
@@ -77,21 +79,23 @@ killweb() { local p; p=$(webpid); if lives "$p"; then kill -9 "$p" && say "웹 �
 
 # ── 하는 일
 part_boot() {
-  local k t0
-  within 660
+  local k t0 off=""
+  within 780
   # GitHub 와 말을 주고받는 과정이 밀려나지 않게 앞세우고, 묶기를 마치고 남아 있는 것들을 내보낸다
   sudo renice -n -15 -p $(pgrep -f 'Runner\.(Listener|Worker)') > /dev/null 2>&1; pkill -f 'SWBBuildService|XCBBuildService|SourceKitService' 2> /dev/null
   rm -f "$STATE/stop" "$STATE/starved"; nohup sudo nice -n -10 bash "$HERE/guard.sh" "$OUT" < /dev/null > /dev/null 2>&1 &
+  # 우리 시험과 상관없는 일꾼(위젯, 시리, 건강, 뉴스 …)은 빼고 켠다. 이름은 sim.py 가 골라 적어 두었다. 그렇게 켜지지 않으면 두 번째에는 그냥 켠다
+  for k in $(cat "$LOGS/quiet.txt" 2> /dev/null); do off="$off --disabledJob=$k"; done
   for k in 1 2; do
     t0=$SECONDS; say "시험기 켜기 $DEV (${k}번째)"
-    if sim $((k == 1 ? 420 : 180)) bootstatus "$DEV" -b > "$LOGS/boot.txt" 2>&1; then break; fi
+    if [ "$k" = 1 ] && [ -n "$off" ]; then sim 150 boot "$DEV" $off > "$LOGS/boot.txt" 2>&1 || say "일꾼을 빼고 켜지 못함: $(tail -3 "$LOGS/boot.txt" | tr '\n' ' ' | cut -c1-300)"; fi
+    if sim $((k == 1 ? 270 : 330)) bootstatus "$DEV" -b >> "$LOGS/boot.txt" 2>&1; then break; fi
     say "켜지지 않음: $(tail -3 "$LOGS/boot.txt" | tr '\n' ' ')"
     if [ "$k" = 2 ]; then note boot FAIL "시험기가 켜지지 않음: $(tail -2 "$LOGS/boot.txt" | tr '\n' ' ')"; return; fi
     sim 60 shutdown "$DEV" > /dev/null 2>&1
   done
   note boot PASS "시험기가 $((SECONDS - t0))초 만에 켜짐"
-  # 처음 켜진 시험기는 한동안 뒤에서 제 일을 한다. 맥이 숨을 돌릴 때까지(길어도 60초) 기다린다
-  t0=$SECONDS; while [ $((SECONDS - t0)) -lt 60 ]; do k=$(lim 20 top -l 2 -n 0 -s 2 | grep '^CPU usage' | tail -1 | sed 's/.* \([0-9]*\)\.[0-9]*% idle.*/\1/'); if [ "${k:-0}" -ge 45 ] 2> /dev/null; then break; fi; sleep 3; done; say "$((SECONDS - t0))초 기다림, 맥이 쉬는 정도 ${k:-?}%"
+  calm 90                                                                       # 처음 켜진 시험기는 한동안 뒤에서 제 일을 한다
   t0=$SECONDS
   if sim 240 install "$DEV" "$APP" > "$LOGS/install.txt" 2>&1; then note install PASS "앱을 $((SECONDS - t0))초 만에 깔았음"; touch "$STATE/ready"; else note install FAIL "$(tail -3 "$LOGS/install.txt" | tr '\n' ' ')"; fi
 }
@@ -163,22 +167,28 @@ part_restore() {
   else note restore FAIL "다시 켜지지 않음: $(fresh | tail -3 | cut -c1-240 | tr '\n' ' ')"; fi
 }
 
-part_title() {
-  local t0; within 240
-  if ! launch "20-$1-title" "$1/index.html"; then note "$1-title" FAIL "앱이 켜지지 않음"; return; fi; t0=$SECONDS
-  if seen '"ready":true,"screen":"title"' 180; then
-    t0=$((SECONDS - t0)); sleep 6; if shot "20-$1-title"; then note "$1-title" PASS "${t0}초 만에 첫 화면. 메모리: $(mem). $(probe 520)"; else note "$1-title" FAIL "첫 화면이라는데 화면이 비었거나 찍지 못함. $(probe 520)"; fi
-  else shot "20-$1-title"; why; note "$1-title" FAIL "첫 화면이 되지 않음. 마지막 살핌: $(probe)"; fi
-}
-
-part_battle() {
-  local g="$1" s i=0 ok=1 r; within 420; case "$g" in g1) s=battle ;; g2) s=mission ;; *) s=field ;; esac
+part_game() {
+  local g="$1" s i=0 n t0 r a pics=""; case "$g" in g1) s=battle ;; g2) s=mission ;; *) s=field ;; esac
+  # ① 첫 화면
+  sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 40; within 210
+  if ! launch "20-$g-title" "$g/index.html"; then note "$g-title" FAIL "앱이 켜지지 않음"; return; fi; t0=$SECONDS
+  if seen '"ready":true,"screen":"title"' 150; then
+    t0=$((SECONDS - t0)); sleep 6; if shot "20-$g-title"; then note "$g-title" PASS "${t0}초 만에 첫 화면. 메모리: $(mem). $(probe 520)"; else note "$g-title" FAIL "첫 화면이라는데 화면이 비었거나 찍지 못함. $(probe 520)"; fi
+  else shot "20-$g-title"; why; note "$g-title" FAIL "첫 화면이 되지 않음. 마지막 살핌: $(probe)"; fi
+  # ② 싸움: 2분 동안 스스로 싸우게 하고 10초쯤마다 찍는다. 찍기 앞과 뒤에 모두 싸움의 시계가 흐르고 있었던 그림만 '싸우는 그림'으로 친다
+  within 390
   if ! launch "30-$g-battle" "$g/index.html?check=2&first=1"; then note "$g-battle" FAIL "앱이 켜지지 않음"; return; fi
   if seen "\"ready\":true,\"screen\":\"$s\"" 180; then
-    while [ "$i" -lt 14 ] && ! fresh | grep -qF '점검 결과' && [ "$SECONDS" -lt "$END" ] && ! starved; do i=$((i + 1)); shot "31-$g-battle-$(printf %02d "$i")" && ok=0; if [ "$i" = 4 ]; then say "싸우는 동안의 메모리: $(mem)"; fi; sleep 9; done
+    while [ "$i" -lt 12 ] && ! fresh | grep -qF '점검 결과' && [ "$SECONDS" -lt "$END" ] && ! starved; do
+      i=$((i + 1)); n="31-$g-battle-$(printf %02d "$i")"
+      if a=$(python3 "$HERE/read.py" fighting "$g" "$LOG") && shot "$n"; then
+        sleep 6; if r=$(python3 "$HERE/read.py" fighting "$g" "$LOG"); then pics="$pics $n"; say "싸우는 그림 $n: 찍기 앞 $a, 찍은 뒤 $r"; fi
+        if [ "$pics" = " $n" ]; then say "싸우는 동안의 메모리: $(mem)"; fi
+      else sleep 5; fi
+    done
   fi
-  r=$(python3 "$HERE/read.py" battle "$g" "$LOG") && [ "$ok" = 0 ] && note "$g-battle" PASS "$r" || note "$g-battle" FAIL "$r"
-  seen '점검 결과' 60; sleep 3; shot "32-$g-result"
+  r=$(python3 "$HERE/read.py" battle "$g" "$LOG"); if [ $? = 0 ] && [ -n "$pics" ]; then note "$g-battle" PASS "$r. 싸우는 그림:$pics"; else shot "31-$g-battle-last"; note "$g-battle" FAIL "$r. 싸우는 그림:${pics:- 없음}"; fi
+  seen '점검 결과' 75; sleep 3; shot "32-$g-result"
   if fresh | grep -qF '점검 결과'; then note "$g-check-finished" PASS "점검이 끝까지 돌아 결과표가 뜸"; else note "$g-check-finished" FAIL "점검이 끝나지 않음. 마지막 살핌: $(probe)"; fi
 }
 
@@ -186,11 +196,13 @@ part_finish() {
   local n; within 150; touch "$STATE/stop"
   echo "===== 화면마다: 그린 장수, 오류, 경고"; python3 "$HERE/read.py" pages $(ls "$LOGS"/*.err 2> /dev/null)
   echo "===== 맥의 사정"; python3 "$HERE/read.py" load "$LOGS/load.txt"
+  echo "===== 무엇이 맥을 썼나(1분에 한 번 적은 것 가운데 몇 번)"; awk '/^== /{n++} n == 1 || n == 3 || n % 6 == 0' "$LOGS/procs.txt" 2> /dev/null | head -130
   echo "===== 스스로 죽은 기록(DiagnosticReports)"; n=$HOME/Library/Logs/DiagnosticReports; cp "$n"/*[Kk]eepers*.ips "$n"/*WebKit*.ips "$LOGS/" 2> /dev/null; python3 "$HERE/read.py" crash "$LOGS"
   if ls "$LOGS"/*[Kk]eepers*.ips "$LOGS"/*WebKit*.ips > /dev/null 2>&1; then note no-crash FAIL "앱이나 웹 화면이 스스로 죽은 기록이 있음"; else note no-crash PASS "앱도 웹 화면도 스스로 죽은 기록이 없음"; fi
   for n in "$STATE"/going-*; do if [ -e "$n" ]; then n=$(basename "$n"); note "${n#going-}" FAIL "정한 시간이 지나 도중에 잘림"; fi; done
   if ls "$STATE"/starved* > /dev/null 2>&1; then note mac-held-up FAIL "$(cat "$STATE"/starved* | tr '\n' ' ')"; fi
   if grep -qs '화면 오류: ' "$LOGS"/*.err; then note no-page-errors FAIL "화면 안에서 난 오류 $(cat "$LOGS"/*.err | grep -c '화면 오류: ')줄(위의 '화면마다'를 볼 것)"; else note no-page-errors PASS "화면 안에서 난 오류(console.error, 잡지 못한 오류)가 한 줄도 없음"; fi
+  sim 60 shutdown "$DEV" > /dev/null 2>&1                                        # 시험기를 꺼서 뒤에 남은 일(실제 아이폰용으로 만들어 보기)에 맥을 비워 준다
   echo; echo "===== 결과 ====="; cat "$RESULT"; echo "================"
   if grep -q '^FAIL ' "$RESULT"; then echo "안 된 것이 $(grep -c '^FAIL ' "$RESULT")가지 있습니다."; exit 1; fi
   if ! grep -q '^PASS ' "$RESULT"; then echo "해 본 것이 하나도 없습니다."; exit 1; fi

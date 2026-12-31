@@ -19,6 +19,10 @@ const run = (name, args) => {
 };
 run('hub', ['tools/pack_hub.mjs', path.join(stage, 'hub'), '../g1/index.html', '../g2/index.html', '../g3/index.html']);
 for (const g of ['g1', 'g2', 'g3']) run(g, ['tools/assemble.mjs', g, path.join(stage, g)]);
+// 2안의 '결 그림'은 안드로이드 앱을 묶는 곳에서는 webp 로, 그 도구가 없는 GitHub 의 맥에서는 jpg 그대로 담긴다. 미리 받을 목록(ahead.json)은 늘 webp 라는 이름으로 적혀 있으므로 실제로 담긴 이름에 맞춘다
+{ const file = path.join(stage, 'g2/assets/ui/ahead.json'), A = JSON.parse(fs.readFileSync(file, 'utf8')), has = f => fs.existsSync(path.join(stage, 'g2', f)); let n = 0;
+  A.f = A.f.map(f => { const j = f.replace(/\.webp$/, '.jpg'); if (has(f) || !has(j)) return f; n++; return j; }); if (n) fs.writeFileSync(file, JSON.stringify(A));
+  const no = A.f.filter(f => !has(f)); console.log(`g2 의 미리 받을 목록: ${A.f.length}개, 이름을 맞춘 것 ${n}개, 담기지 않은 것 ${no.length}개${no.length ? ' (' + no.slice(0, 5).join(', ') + ')' : ''}`); }
 
 // ── ②③ 한 벌만 담기, 이름 적기
 const walk = (d, pre = '') => fs.readdirSync(d, {withFileTypes: true}).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : e.isFile() && !e.name.startsWith('.') ? [pre + e.name] : []);

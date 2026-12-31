@@ -1,16 +1,27 @@
 #!/usr/bin/env python3
 """GitHub 의 맥에서 쓸 시험기(시뮬레이터)를 하나 새로 만든다.
 
-    python3 sim.py iphone|ipad <이름>
+    python3 sim.py iphone|ipad <이름> [쉬게 할 일꾼을 적을 파일]
 
 지금 고른 Xcode 가 쓸 수 있는 iOS 런타임 가운데 17.5 이상이면서 가장 새것을 고르고,
 그 런타임이 받쳐 주는 기기 가운데 가장 새 '보통 아이폰'(또는 보통 아이패드)을 골라 만든다.
 한 줄로 적는다: UDID|기기 이름|런타임 이름|런타임 빌드
+
+파일을 주면, 우리 시험과 상관없는 시험기 속 일꾼(위젯, 시리, 건강, 뉴스, 지도 …)의 이름을 한 줄에 하나씩 적는다.
+새로 만든 시험기는 처음 켜질 때 이 일꾼들이 한꺼번에 돌아 맥의 셈틀 3개에 부담이 656 까지 쌓였다. smoke.sh boot 가 이들을 빼고 켠다.
 """
+import glob
 import json
+import os
+import plistlib
 import re
 import subprocess
 import sys
+
+QUIET = re.compile(r'chronod|assistantd|assistant_service|siri|biome|suggestd|duetexpert|proactive|knowledge|intelligence|generative|triald|contextstored|parsec|searchd|spotlight|linkd|modelmanager|momentsd'
+                   r'|health|fitness|newsd|weather|tipsd|stocks|podcast|\.maps|navd|geod|routined|watchlist|videosubscription|voicememo|gamed|gamecenter|itunes|appstore|amsengagement|askpermission|asktod|financed|passd'
+                   r'|cloudphoto|photoanalysis|mediaanalysis|familycircle|findmy|homed|homeenergy|nano|screentime|usagetracking|remindd|callhistory|translationd|studentd|progressd|apsd|diagnosticd', re.I)
+KEEP = re.compile(r'springboard|backboard|runningboard|install|webkit|safari|sharing|migrat|security|simulator', re.I)
 
 
 def sh(*a):
@@ -46,6 +57,21 @@ def device(types, kind):
     return pads[-1] if pads else None
 
 
+def quiet(rt, path):
+    root, names = rt.get('runtimeRoot') or '', set()
+    for f in glob.glob(os.path.join(root, 'System/Library/Launch[DA]*/*.plist')):
+        try:
+            with open(f, 'rb') as h:
+                label = plistlib.load(h).get('Label', '')
+        except Exception:
+            continue
+        if QUIET.search(label) and not KEEP.search(label):
+            names.add(label)
+    with open(path, 'w') as h:
+        h.write('\n'.join(sorted(names)) + '\n')
+    print(f'쉬게 할 일꾼 {len(names)}개: ' + ' '.join(n.replace('com.apple.', '') for n in sorted(names)), file=sys.stderr)
+
+
 def main():
     kind, name = sys.argv[1], sys.argv[2]
     sdk = ver(sh('xcrun', '--sdk', 'iphonesimulator', '--show-sdk-version').strip())
@@ -56,6 +82,8 @@ def main():
     if not dt:
         sys.exit(f"{rt.get('name')} 에 맞는 {kind} 기기 종류가 없습니다")
     udid = sh('xcrun', 'simctl', 'create', name, dt['identifier'], rt['identifier']).strip()
+    if len(sys.argv) > 3:
+        quiet(rt, sys.argv[3])
     print('|'.join([udid, dt['name'], rt.get('name', ''), rt.get('buildversion', '')]))
 
 

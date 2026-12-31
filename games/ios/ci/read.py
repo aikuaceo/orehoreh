@@ -3,6 +3,7 @@
 
     read.py look <화면.png>            텅 빈 화면인가. "그림 …" 이면 0, "빈 화면 …" 이면 1 로 끝난다
     read.py battle <g1|g2|g3> <기록>   싸움 화면에 갔는가, 싸움이 10초 넘게 흘렀는가, 100장 넘게 그렸는가. 됐으면 0
+    read.py fighting <g1|g2|g3> <기록> 마지막 살핌 줄에서 지금 싸우고 있는가(싸움 화면이고 시계가 흐르는 중). 그러면 0
     read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 오류와 경고, 없는 파일
     read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호)
     read.py load <load.txt>            맥이 가장 힘들었던 때
@@ -86,6 +87,15 @@ def battle(game, path):
     return 1
 
 
+def fighting(game, path):
+    P = probes(path)[-3:]
+    F = [p for p in P if f'/{game}/' in p.get('href', '') and p.get('screen') == FIGHT[game] and isinstance(p.get('fight'), dict)]
+    t = [p['fight'].get('t') or 0 for p in F]
+    now = bool(F) and F[-1] is P[-1] and t[-1] > 0 and (len(t) < 2 or t[-1] > t[-2])
+    print(f"시계 {t[-1] if t else 0}초, 1초에 {F[-1].get('fps') if F else 0}장")
+    return 0 if now else 1
+
+
 # ── 화면마다 셈
 def pages(paths):
     for path in paths:
@@ -163,4 +173,4 @@ def crash(folder):
 
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
-    sys.exit({'look': look, 'battle': battle, 'last': last, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))
+    sys.exit({'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))
