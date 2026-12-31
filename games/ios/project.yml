@@ -1,0 +1,50 @@
+# 「지켜낸 사람들」 아이폰 앱의 Xcode 프로젝트를 만드는 설계서 (XcodeGen 용).
+#   node build.mjs        게임 파일을 build/web 에 묶는다 (먼저 해야 한다)
+#   xcodegen generate     이 파일로 Keepers.xcodeproj 를 만든다
+# Keepers.xcodeproj 와 build/ 는 그때그때 만드는 것이라 저장소에 넣지 않는다.
+name: Keepers
+options:
+  deploymentTarget:
+    iOS: "17.5"
+  developmentLanguage: ko
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+targets:
+  Keepers:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: build/web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.orehoreh.keepers
+        PRODUCT_NAME: Keepers
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: "NO"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        COMPRESS_PNG_FILES: "NO"
+        STRIP_PNG_TEXT: "NO"
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  Keepers:
+    build:
+      targets:
+        Keepers: all
+    run:
+      config: Debug
+    archive:
+      config: Release

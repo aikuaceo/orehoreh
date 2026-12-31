@@ -1,0 +1,258 @@
+# 「지켜낸 사람들」 아이폰 앱 (games/ios)
+#
+#   simulator   GitHub 의 맥에서 앱을 묶고, 아이폰 시험기(시뮬레이터)에 깔아 켜 보고, 화면을 찍는다. 비밀 값이 하나도 필요 없다.
+#   testflight  실제 아이폰에 깔 수 있게 서명해 TestFlight 로 올린다. 저장소 변수 IOS_TESTFLIGHT 가 1 일 때만 돈다.
+#               Apple 계정의 키는 저장소 비밀(Secrets)에서만 읽는다. 아직 한 번도 돌려 보지 못했다(키가 없어서). games/ios/README.md 를 볼 것.
+#
+# 찍은 화면은 artifact(ios-simulator-smoke)로 올리고, 작게 줄인 것을 로그에도 글로 찍는다(games/ios/ci/shots.sh).
+name: iOS app
+
+on:
+  push:
+    branches:
+      - claude/charming-goodall-dqgps3
+    paths:
+      - 'games/ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Simulator build and smoke test
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Versions (runner image, Xcode, simulator runtimes)
+        run: |
+          echo "runner image: ${ImageOS:-?} ${ImageVersion:-?}"
+          sw_vers
+          echo "machine: $(uname -m), $(sysctl -n hw.ncpu) cores, $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
+          echo "--- Xcode in use"
+          xcode-select -p
+          xcodebuild -version
+          echo "iOS simulator SDK: $(xcrun --sdk iphonesimulator --show-sdk-version)"
+          echo "--- Xcode versions on this image"
+          ls -d /Applications/Xcode*.app || true
+          echo "--- simulator runtimes"
+          xcrun simctl list runtimes
+          echo "--- tools"
+          echo "node $(node --version)"
+          python3 --version
+
+      - name: Pack the three games and the hub (same packing as the Android build)
+        working-directory: games
+        run: node ios/build.mjs
+
+      - name: Make the Xcode project (XcodeGen)
+        working-directory: games/ios
+        run: |
+          command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1 brew install xcodegen
+          echo "xcodegen $(xcodegen --version)"
+          xcodegen generate
+          xcodebuild -list -project Keepers.xcodeproj
+
+      - name: Create simulators (newest iOS runtime; a plain iPhone and a plain iPad)
+        run: |
+          mkdir -p "$RUNNER_TEMP/oreh/logs"
+          phone=$(python3 games/ios/ci/sim.py iphone oreh-phone)
+          echo "iPhone simulator: $phone"
+          echo "SIM_PHONE=${phone%%|*}" >> "$GITHUB_ENV"
+          if pad=$(python3 games/ios/ci/sim.py ipad oreh-pad); then
+            echo "iPad simulator: $pad"
+            echo "SIM_PAD=${pad%%|*}" >> "$GITHUB_ENV"
+          else
+            echo "iPad simulator: none"
+          fi
+
+      - name: Build for the iOS Simulator (Debug)
+        run: |
+          set +e
+          LOG="$RUNNER_TEMP/oreh/logs/xcodebuild-simulator.log"
+          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIM_PHONE" -derivedDataPath "$RUNNER_TEMP/dd" build > "$LOG" 2>&1
+          rc=$?
+          echo "--- warnings and errors"
+          grep -E "(warning|error): " "$LOG" | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 150
+          echo "--- end of the build log"
+          tail -n 12 "$LOG"
+          if [ "$rc" -ne 0 ]; then echo "--- more of the build log"; tail -n 150 "$LOG"; exit "$rc"; fi
+
+      - name: Look inside the built app
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Keepers.app"
+          ls -la "$APP" | head -n 40
+          echo "files in web: $(find "$APP/web" -type f | wc -l | tr -d ' ')   app size: $(du -sh "$APP" | cut -f1)"
+          echo "--- Info.plist"
+          plutil -p "$APP/Info.plist"
+          echo "--- PrivacyInfo.xcprivacy"
+          plutil -p "$APP/PrivacyInfo.xcprivacy" || echo "PrivacyInfo.xcprivacy is MISSING from the app"
+          ls -la "$APP/bridge.js" "$APP/web/files.txt" "$APP/Assets.car" || echo "a needed file is MISSING from the app"
+
+      - name: Install, launch and look (simulator smoke test)
+        run: bash games/ios/ci/smoke.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Keepers.app" "$RUNNER_TEMP/oreh" "$SIM_PHONE" "${SIM_PAD:-}"
+
+      - name: The app's own log lines
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/oreh/logs/*.err; do
+            [ -f "$f" ] || continue
+            echo "===== $(basename "$f") ($(grep -c '' "$f") lines)"
+            cut -c1-1100 "$f" | head -n 300
+          done
+          for f in "$RUNNER_TEMP"/oreh/logs/oslog-*.txt; do
+            [ -f "$f" ] || continue
+            echo "===== $(basename "$f"): the same lines as kept by the system log (os_log), $(grep -c '' "$f") lines; first and last few"
+            head -n 12 "$f" | cut -c1-300
+            tail -n 12 "$f" | cut -c1-300
+          done
+
+      - name: Screenshots (printed as text so they can be read from the log)
+        if: always()
+        run: bash games/ios/ci/shots.sh "$RUNNER_TEMP/oreh/shots"
+
+      - name: Compile for a real iPhone (Release, unsigned) and scan the binary
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          LOG="$RUNNER_TEMP/oreh/logs/xcodebuild-device.log"
+          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-device" CODE_SIGNING_ALLOWED=NO build > "$LOG" 2>&1
+          rc=$?
+          echo "--- warnings and errors"
+          grep -E "(warning|error): " "$LOG" | sed "s|$GITHUB_WORKSPACE/||g" | sort -u | head -n 80
+          tail -n 5 "$LOG"
+          if [ "$rc" -ne 0 ]; then tail -n 150 "$LOG"; exit "$rc"; fi
+          APP="$RUNNER_TEMP/dd-device/Build/Products/Release-iphoneos/Keepers.app"
+          echo "app size: $(du -sh "$APP" | cut -f1)   architectures: $(lipo -archs "$APP/Keepers")"
+          echo "--- APIs that need a declared reason in the privacy manifest, referenced by the app binary (expected: none)"
+          nm -u "$APP/Keepers" | grep -E "NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLContentModificationDateKey|NSURLCreationDateKey|_stat\$|_fstat\$|_lstat\$|_fstatat\$|_getattrlist|_statfs|_statvfs|_mach_absolute_time|NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume" || echo "none"
+          strings "$APP/Keepers" | grep -E "systemUptime|activeInputModes|standardUserDefaults|UserDefaults" || echo "none (selectors)"
+          echo "--- test-only hooks in the release binary (expected: none)"
+          strings "$APP/Keepers" | grep -E "OREH_(OPEN|PROBE|JS|NETTEST)" || echo "none"
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-smoke
+          path: ${{ runner.temp }}/oreh
+          if-no-files-found: warn
+          retention-days: 14
+
+  # 실제 아이폰용. 저장소 변수 IOS_TESTFLIGHT 가 1 이 아니면 돌지 않는다. 하는 법은 games/ios/README.md.
+  testflight:
+    name: TestFlight upload (only when IOS_TESTFLIGHT is 1)
+    needs: simulator
+    if: ${{ vars.IOS_TESTFLIGHT == '1' }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check that everything needed is set (values are never printed)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID(secret)"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID(secret)"
+          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8(secret)"
+          [ -n "$APPLE_TEAM_ID" ] || missing="$missing APPLE_TEAM_ID(secret)"
+          [ -n "$BUNDLE_ID" ] || missing="$missing IOS_BUNDLE_ID(variable)"
+          if [ -n "$missing" ]; then echo "::error::Not set:$missing. See games/ios/README.md"; exit 1; fi
+          echo "all five are set"
+
+      - name: Use the newest Xcode on the runner (App Store Connect only accepts recent ones)
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2> /dev/null | grep -v -i -E "beta|_rc|preview" | sort -V | tail -n 1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          xcodebuild -version
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Pack the three games and the hub
+        working-directory: games
+        run: node ios/build.mjs
+
+      - name: Make the Xcode project (XcodeGen)
+        working-directory: games/ios
+        run: |
+          command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_ENV_HINTS=1 brew install xcodegen
+          xcodegen generate
+
+      - name: Archive (Release, not signed yet)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set +e
+          xcodebuild -project games/ios/Keepers.xcodeproj -scheme Keepers -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Keepers.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO archive > "$RUNNER_TEMP/archive.log" 2>&1
+          rc=$?
+          grep -E "(warning|error): " "$RUNNER_TEMP/archive.log" | sort -u | head -n 60
+          tail -n 5 "$RUNNER_TEMP/archive.log"
+          if [ "$rc" -ne 0 ]; then tail -n 150 "$RUNNER_TEMP/archive.log"; exit "$rc"; fi
+          echo "version $(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$RUNNER_TEMP/Keepers.xcarchive/Info.plist") build $BUILD_NUMBER"
+
+      - name: Sign with Apple's cloud-managed certificate and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set +e
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Keepers.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            > "$RUNNER_TEMP/export.log" 2>&1
+          rc=$?
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export.plist"
+          grep -E "(warning|error): |error:|EXPORT|Upload|upload" "$RUNNER_TEMP/export.log" | sort -u | head -n 60
+          tail -n 20 "$RUNNER_TEMP/export.log"
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          echo "Uploaded build $BUILD_NUMBER. It appears in App Store Connect > TestFlight after Apple finishes processing (usually within an hour)."
+
+      - name: Remove the key file
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export.plist"
