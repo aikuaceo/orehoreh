@@ -2,20 +2,25 @@
 """시험에서 나온 것을 읽어 판단하는 도구 (smoke.sh 가 부른다).
 
     read.py look <화면.png>            텅 빈 화면인가. "그림 …" 이면 0, "빈 화면 …" 이면 1 로 끝난다
-    read.py battle <g1|g2|g3> <기록>   싸움 화면에 갔는가, 싸움이 10초 넘게 흘렀는가, 100장 넘게 그렸는가. 됐으면 0
+    read.py battle <g1|g2|g3> <기록>   싸움 화면에 갔는가, 싸움이 10초 넘게 흘렀는가, 100장 넘게 그렸는가, 메모리가 터무니없이 커지지 않았는가. 됐으면 0
     read.py fighting <g1|g2|g3> <기록> 마지막 살핌 줄에서 지금 싸우고 있는가(싸움 화면이고 시계가 흐르는 중). 그러면 0
     read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 메모리(처음→끝, 가장 많을 때), 오류와 경고, 없는 파일
     read.py swaps <기록>               그림을 맡는 과정이 도중에 바뀌었으면(죽고 새로 켜졌으면) 그 번호들
-    read.py lost <죽인 것> <기록…>     시험이 죽이지 않았는데 웹 화면이나 그림을 맡는 과정이 죽은 적이 있는가. 없으면 0, 한 번이면 1, 더 많으면 2
+    read.py lost <죽인 것> <load.txt> <기록…>   시험이 죽이지 않았는데 웹 화면이나 그림을 맡는 과정이 죽은 적이 있는가. 없으면 0, 맥이 멈춰 있던 바로 그때 한 번이면 10, 그 밖에는 11
     read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호, mem 은 '앱/웹 화면/그림' 의 MB)
     read.py foot <웹 화면/그림>        두 과정(번호)이 지금 쥔 메모리(MB)를 띄어 적는다
-    read.py peak <웹 화면/그림> <기록> <줄> <글> <초>   기록의 그 줄 뒤에 그 글이 나올 때까지 두 과정의 메모리를 재어, 가장 많을 때를 적는다. 끝내 나오지 않으면 1
+    read.py peak <웹 화면/그림> <기록> <줄> <초>        기록의 그 줄 뒤에서 ci/again.js 가 끝날 때까지 두 과정의 메모리를 쉬지 않고 재어, 가장 많을 때를 적는다. 도중에 멈췄거나 끝나지 않으면 1
+    read.py again <기록> <줄>          그 줄 뒤에서 ci/again.js 가 전투를 마치고 쉴 때마다의 메모리. 두 전투를 한 바퀴 더 돌아도 60MB 넘게 늘지 않았으면 0
+    read.py rest <기록> <줄>           그 줄 뒤의 마지막 살핌 셋에서 가장 작을 때의 메모리: 웹 화면과 그림(MB)을 띄어 적는다
+    read.py stands <g1|g2|g3> <기록>   게임이 눕지 않고 바로 서 있는가, 그 게임이 그릴 줄 아는 꼴의 자리를 받았는가. 맞으면 0
+    read.py differ <앞.png> <뒤.png>   두 그림에서 달라진 점이 몇 % 인가. 10% 가 넘으면 0
     read.py load <load.txt>            맥이 가장 힘들었던 때
     read.py crash <폴더> [맥의 폴더…]  앱이나 웹 화면이 스스로 죽은 기록에서 까닭과 자리. 맥의 폴더에서는 그 밖에 죽은 것의 이름만
-    read.py app <Keepers.app> <all|g1|g2|g3> [store]   앱 꾸러미를 열어 이름표, 홈 화면의 이름, 아이콘, 방향, 담긴 게임이 맞는지. store 는 정식 출시용(시험 단추가 없어야 한다). 맞으면 0
-    read.py apps <listapps.plist> <g1 g2 g3 …>         시험기에 깔린 앱의 목록에서: 게임 하나만 담은 앱들이 나란히 깔려 있고 저마다 맞는지. 맞으면 0
+    read.py app <Keepers.app> <all|g1|g2|g3> [store]   앱 꾸러미를 열어 이름표, 홈 화면의 이름, 아이콘, 방향, 담긴 게임이 맞는지. store 는 정식 출시용(시험 단추도, 시연뿐인 '함께하기' 화면도 없어야 한다). 맞으면 0
+    read.py apps <listapps.plist> <g1 g2 g3 …>         시험기에 깔린 앱의 목록에서: 게임 하나만 담은 앱들(그리고 함께 깔린 정식 출시용)이 나란히 깔려 있고 저마다 맞는지. 맞으면 0
 
 <기록> 은 앱이 표준 오류에 남긴 줄이다(App/AppDelegate.swift 의 Log, App/GameViewController.swift 의 살핌).
+이 글 자체가 잘못되어 멈추면 3 으로 끝난다: '아니다'(1)와 헷갈리지 않게 하려는 것이다.
 """
 import collections
 import ctypes
@@ -32,7 +37,7 @@ import time
 
 FIGHT = {'g1': 'battle', 'g2': 'mission', 'g3': 'field'}
 NAME = {'g1': '방어선', 'g2': '저격수', 'g3': '무명'}
-ID = 'com.orehoreh.keepers'
+ID = os.environ.get('OREH_ID_BASE') or 'com.orehoreh.keepers'      # 앱 이름표의 앞부분. TestFlight 로 올릴 때만 저장소의 변수로 바꿀 수 있다(testflight.sh)
 WAY = {'all': ['Portrait', 'LandscapeLeft', 'LandscapeRight'], 'g1': ['LandscapeLeft', 'LandscapeRight'], 'g2': ['Portrait'], 'g3': ['LandscapeLeft', 'LandscapeRight']}
 
 
@@ -56,7 +61,7 @@ def probes(path):
 
 
 # ── 화면이 비었는가: 작게 줄여(sips) 밝기가 얼마나 흩어져 있는지, 한 색이 얼마나 덮고 있는지 본다
-def look(png):
+def dots(png):
     with tempfile.TemporaryDirectory() as d:
         bmp = os.path.join(d, 'a.bmp')
         subprocess.run(['sips', '-Z', '120', '-s', 'format', 'bmp', png, '--out', bmp], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
@@ -64,7 +69,11 @@ def look(png):
             b = f.read()
     off, (w, h), bits = struct.unpack_from('<I', b, 10)[0], struct.unpack_from('<ii', b, 18), struct.unpack_from('<H', b, 28)[0]
     n, step, row = bits // 8, abs(h), (w * bits + 31) // 32 * 4
-    px = [(b[i + 2], b[i + 1], b[i]) for y in range(step) for i in range(off + y * row, off + y * row + w * n, n)]
+    return [(b[i + 2], b[i + 1], b[i]) for y in range(step) for i in range(off + y * row, off + y * row + w * n, n)]
+
+
+def look(png):
+    px = dots(png)
     lum = [.3 * r + .59 * g + .11 * bl for r, g, bl in px]
     mean = sum(lum) / len(lum)
     dev = (sum((x - mean) ** 2 for x in lum) / len(lum)) ** .5
@@ -72,6 +81,13 @@ def look(png):
     blank = dev < 4 or top > .97
     print(f"{'빈 화면' if blank else '그림'}: 밝기 {mean:.0f}, 흩어짐 {dev:.0f}, 한 색이 {top * 100:.0f}%")
     return 1 if blank else 0
+
+
+def differ(before, after):
+    a, b = dots(before), dots(after)
+    far = 100 if len(a) != len(b) else sum(max(abs(x - y) for x, y in zip(p, q)) > 24 for p, q in zip(a, b)) * 100 // len(a)
+    print(f'{far}%')
+    return 0 if far > 10 else 1
 
 
 # ── 싸움
@@ -95,13 +111,27 @@ def battle(game, path):
     s = F[-1].get('stats') or {}
     calls = max([(p.get('stats') or {}).get('drawCalls') or (p.get('stats') or {}).get('calls') or 0 for p in F if isinstance(p.get('stats'), dict)] or [0])
     tris = max([(p.get('stats') or {}).get('tris') or 0 for p in F if isinstance(p.get('stats'), dict)] or [0])
-    ends = [f"{k} {F[0]['fight'].get(k)}→{F[-1]['fight'].get(k)}" for k in ('kills', 'enemy', 'ours', 'alive', 'targets', 'wave') if k in (F[-1].get('fight') or {})]
+    ends = [f"{k} {F[0]['fight'].get(k)}→{F[-1]['fight'].get(k)}" for k in ('enemy', 'ours', 'alive', 'targets', 'wave') if k in (F[-1].get('fight') or {})]
+    hit = [p['fight']['kills'] for p in F if isinstance(p['fight'].get('kills'), (int, float))]
+    if hit:
+        ends.insert(0, f'쓰러뜨린 적 {sum(max(0, b - a) for a, b in zip(hit, hit[1:]))}')      # 판이 바뀌면 0 부터 다시 센다
     print(f"싸우는 것을 {len(F)}번 봄({(len(F) - 1) * 5}초쯤), 싸움 시계로 {ran:.0f}초 흐름, "
           f"그 사이 그린 장수 {frames}, 1초 장수 가장 적을 때 {min(fps)} 가운데 {sorted(fps)[len(fps) // 2]} 많을 때 {max(fps)}, 한 장에 그린 덩어리 {calls} 세모 {tris}, 품질 {s.get('quality', '?')}, 도화지 {F[-1].get('canvas')}, {' · '.join(ends)}, 장치 {F[-1].get('gl')}")
+    M = [x for x in map(weight, P) if x]
+    web, gfx, mid = max([m[1] for m in M] or [0]), max([m[2] for m in M] or [0]), sorted(m[2] for m in map(weight, F) if m)
+    if web > 1000 or gfx > 1000 or mid and mid[len(mid) // 2] > 400:
+        print(f'메모리가 너무 커짐: 웹 화면 {web}MB, 그림 {gfx}MB 까지, 싸우는 동안 그림은 보통 {mid[len(mid) // 2] if mid else 0}MB (잣대 1000, 1000, 400)')
+        return 1
     if ran >= 10 and frames >= 100 and calls > 0:
         return 0
     print('싸움 화면에는 갔으나 싸움이 제대로 흐르지 않음(시계 10초, 100장이 되지 않음): 됐다고 치지 않음')
     return 1
+
+
+# 살핌 한 줄의 메모리 [앱, 웹 화면, 그림] (MB). 그림을 맡는 과정이 새로 켜지는 중이면 그 자리에 ? 가 온다
+def weight(p):
+    m = str(p.get('mem') or '')
+    return [int(v) for v in m.split('/')] if re.fullmatch(r'\d+/\d+/\d+', m) else None
 
 
 def fighting(game, path):
@@ -139,7 +169,7 @@ def pages(paths):
             seen = collections.Counter(str(p.get('screen')) for p in r['probe'])
             print(f"{os.path.basename(path)[:-4]} · {r['url']}: 살핌 {len(r['probe'])}번, 그린 장수 {max([x.get('drawn', 0) for x in n] or [0])}(부른 횟수 {max([x.get('raf', 0) for x in n] or [0])}), "
                   f"오류 {len(r['err'])}, 경고 {len(r['warn'])}, 없는 파일 {len(r['miss'])}, 화면 {' '.join(f'{k}×{v}' for k, v in seen.items()) or '-'}")
-            m = [[int(v) for v in p['mem'].split('/')] for p in r['probe'] if re.fullmatch(r'\d+(/\d+)+', str(p.get('mem') or ''))]
+            m = [x for x in map(weight, r['probe']) if x]
             if m:
                 print('    메모리(MB): ' + ', '.join(f"{name} {m[0][i]}→{m[-1][i]}(가장 많을 때 {max(x[i] for x in m)})" for i, name in enumerate(('앱', '웹 화면', '그림')) if i < len(m[0])) + f", {(len(m) - 1) * 5}초쯤 동안")
             if swapped(r['probe']):
@@ -162,29 +192,49 @@ def swaps(path):
     return 0
 
 
-# 앱은 '과정이 닫힘' 이라고 적고 같은 게임을 다시 연다. <죽인 것> 은 시험이 일부러 죽일 때마다 그때의 기록 이름을 한 줄씩 적어 둔 것이다.
+# 앱은 '과정이 닫힘 … 시:분:초' 라고 적고 같은 게임을 다시 연다. <죽인 것> 에는 시험이 일부러 죽일 때마다 '시:분:초 기록 이름' 을 한 줄씩 적어 둔다: 죽인 뒤 2분 안에 같은 기록에 나온 것은 그 일로 친다.
+# 그 밖에 죽은 것은 앱이 알아차려 다시 열었더라도 놀던 사람이 하던 싸움을 잃는 일이므로 '안 됨'이다. 다만 파수꾼(guard.sh, 11초쯤마다 적는다)마저 30초 넘게 적지 못한 바로 그때라면, 맥이 멈춰 그림을 맡는 과정이 대답하지 못한 것이다.
 # 그림 과정이 죽으면 게임은 앱이 알아차릴 때까지 빈 그림을 읽으려다 오류를 남긴다. 그 오류는 게임의 탓이 아니므로 이름을 바꾸어 적는다(까닭이 된 일은 여기서 따로 센다)
-def lost(killed, *paths):
+def seconds(t):
+    h, m, x = t.split(':')
+    return int(h) * 3600 + int(m) * 60 + int(x)
+
+
+def later(a, b):
+    return (b - a) % 3600      # a 부터 b 까지 몇 초. 시험기와 맥의 시간대가 달라도, 자정을 넘겨도 맞게 분과 초만 본다(한 갈래는 45분을 넘지 않는다)
+
+
+def lost(killed, load, *paths):
     with open(killed, encoding='utf-8') as f:
-        asked, out = collections.Counter(f.read().split('\n')), []
+        K = [[seconds(x.split(' ', 1)[0]), x.split(' ', 1)[1], False] for x in f.read().split('\n') if x]
+    with open(load, encoding='utf-8') as f:
+        T = [seconds(x[:8]) for x in f if ' 메모리단계 ' in x]
+    stalls, out = [(a, later(a, b)) for a, b in zip(T, T[1:]) if later(a, b) > 30], []
     for path in filter(os.path.exists, paths):      # 아무것도 켜 보지 못했으면 기록도 없다
         with open(path, encoding='utf-8', errors='replace') as f:
             old = f.read().split('\n')
-        new, start, n = list(old), 0, 0
+        new, start = list(old), 0
         for i, x in enumerate(old):
             if x.startswith('[oreh] 열기 '):
                 start = i
-            elif re.match(r'\[oreh\] (뒤에 있는 동안 )?(그림|화면) 과정이 닫힘', x):
-                n += 1
-                for j in range(start, i) if '그림 과정' in x else ():
-                    if re.search('InvalidStateError|그림 장치를 잃음', old[j]):
-                        new[j] = old[j].replace('[oreh] 화면 오류: ', '[oreh] 화면 오류(그림 과정을 잃은 뒤): ', 1)
+                continue
+            m = re.match(r'\[oreh\] (?:뒤에 있는 동안 )?(그림|화면) 과정이 닫힘.*?(\d\d:\d\d:\d\d)?$', x)
+            if not m:
+                continue
+            when = seconds(m.group(2)) if m.group(2) else None
+            mine = next((k for k in K if not k[2] and k[1] == path and when is not None and later(k[0] - 5, when) <= 125), None)      # 죽인 때는 죽이고 나서 적으므로 앱의 줄보다 조금 늦을 수 있다
+            if mine:
+                mine[2] = True
+            else:
+                out.append((f"{os.path.basename(path)[:-4]} {x[7:]}", when is not None and any(later(a, when) <= n + 10 for a, n in stalls)))
+            for j in range(start, i) if m.group(1) == '그림' else ():
+                if re.search('InvalidStateError|그림 장치를 잃음', old[j]):
+                    new[j] = old[j].replace('[oreh] 화면 오류: ', '[oreh] 화면 오류(그림 과정을 잃은 뒤): ', 1)
         if new != old:
             with open(path, 'w', encoding='utf-8') as f:
                 f.write('\n'.join(new))
-        out += [os.path.basename(path)[:-4]] * (n - asked[path])
-    print(' '.join(out))
-    return min(len(out), 2)
+    print(' / '.join(t + (' (맥이 멈춰 있던 때)' if held else '') for t, held in out))
+    return 0 if not out else 10 if len(out) == 1 and out[0][1] else 11
 
 
 def last(name, path):
@@ -211,17 +261,58 @@ def foot(pids):
     return 0
 
 
-def peak(pids, path, mark, text, secs):
+def peak(pids, path, mark, secs):
     P, top, line, k, end = pids.split('/')[:2], [0, 0], '', 0, time.time() + float(secs)
     while not line and time.time() < end:
         top = [max(t, held(p)) for t, p in zip(top, P)]
         if k % 10 == 0:
             with open(path, encoding='utf-8', errors='replace') as f:
-                line = next((x for x in f.read().split('\n')[int(mark):] if text in x), '')
+                line = next((x for x in f.read().split('\n')[int(mark):] if re.search('화면 경고: 되풀이 (끝|멈춤)', x)), '')
         k += 1
         time.sleep(.03)
-    print(f"{text.strip()}: 가장 많을 때 웹 화면 {top[0]}MB, 그림 {top[1]}MB ({line.split(text, 1)[1].strip() if line else '끝나지 않음'})")
-    return 0 if line else 1
+    print(f"가장 많을 때 웹 화면 {top[0]}MB, 그림 {top[1]}MB ({line.split('경고: ', 1)[1] if line else '끝나지 않음'})")
+    return 0 if '되풀이 끝' in line else 1
+
+
+def after(path, mark):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        return f.read().split('\n')[int(mark):]
+
+
+def again(path, mark):
+    near, R = [], []
+    for x in after(path, mark):
+        if x.startswith('[oreh] 살핌 {'):
+            try:
+                near.append(weight(json.loads(x[10:])))
+            except ValueError:
+                pass
+        elif x.startswith('[oreh] 화면 경고: 되풀이 ') and '번째 쉼 끝 ' in x:
+            m = [n for n in near[-2:] if n]      # 쉬는 동안의 마지막 두 줄에서 작은 쪽
+            R.append((x.split(':')[-1], min(n[1] for n in m), min(n[2] for n in m)) if m else (x.split(':')[-1], 0, 0))
+    print(' → '.join(f'{b} {w}/{g}MB' for b, w, g in R) + ' (전투를 마치고 쉴 때의 웹 화면/그림)')
+    if len(R) < 4 or not all(w and g for _, w, g in R):
+        print('다 재지 못함')
+        return 1
+    more = [R[-1][i] - R[-3][i] for i in (1, 2)]      # 같은 전투끼리, 두 전투를 한 바퀴 더 돌기 앞(둘째)과 뒤(넷째). 이 둘은 smoke.sh 가 버린 것을 치우게 한 뒤의 값이다. 첫째는 한 번 읽어 두고 계속 쓰는 것이 아직 덜 찼으므로 견주지 않는다
+    print(f'한 바퀴 더 돌아 늘어난 것: 웹 화면 {more[0]:+d}MB, 그림 {more[1]:+d}MB')
+    return 1 if max(more) > 60 else 0
+
+
+def rest(path, mark):
+    M = [weight(json.loads(x[10:])) for x in after(path, mark) if x.startswith('[oreh] 살핌 {')]
+    M = [m for m in M if m][-3:]
+    print(min(m[1] for m in M), min(m[2] for m in M))
+    return 0
+
+
+# 게임은 받은 자리가 제 방향과 다르게 길쭉하면 90도 누워 그린다(shared/orient.js). 앱이 방향을 돌리거나 자리를 알맞게 주었으면 눕지 않는다
+def stands(game, path):
+    p = (probes(path) or [{}])[-1]
+    w, h = (int(v) for v in str(p.get('size') or '0x0').split('x'))
+    ok = p.get('rot') in ('0', None) and w > 0 and (w <= h * 1.41 if game == 'g2' else h <= w * 1.26)
+    print(f"자리 {w}x{h}, {'바로 섬' if ok else '누웠거나 자리가 맞지 않음(rot ' + str(p.get('rot')) + ')'}")
+    return 0 if ok else 1
 
 
 def load(path):
@@ -289,10 +380,16 @@ def inside(path, which, store):
     with open(os.path.join(path, 'Info.plist'), 'rb') as f:
         p = plistlib.load(f)
     with open(os.path.join(path, 'web/files.txt'), encoding='utf-8') as f:
-        names = [x.split('\t')[0] for x in f.read().split('\n') if x]
+        real = dict((x.split('\t') * 2)[:2] for x in f.read().split('\n') if x)      # 이름 → 실제로 담긴 이름(똑같은 파일은 한 벌만 담는다)
+    names = list(real)
+
+    def text(name):
+        with open(os.path.join(path, 'web', real[name]), encoding='utf-8') as f:
+            return f.read()
     one, test = which != 'all', which != 'all' and not store
     parts, trial = sorted({n.split('/')[0] for n in names}), [n for n in names if n.endswith('/trial.js')]
     way = [x.replace('UIInterfaceOrientation', '') for x in p.get('UISupportedInterfaceOrientations', [])]
+    give = [f'{g} {w}' for g in parts if g != 'hub' for n, w in (('record.js', "pick('give')"), ('record.js', 'quiet: false'), ('record_pages.js', '시연판')) if w in text(f'{g}/shared/{n}')]      # 시연뿐인 '함께하기' 화면으로 가는 길(build.mjs 가 --release 에서 뺀다)
     icon = ((p.get('CFBundleIcons') or {}).get('CFBundlePrimaryIcon') or {}).get('CFBundleIconName')
     want = {'이름표': (p.get('CFBundleIdentifier'), ID + (f'.{which}' if one else '') + ('.test' if test else '')),
             '이름': (p.get('CFBundleDisplayName'), (NAME[which] + (' 시험' if test else '')) if one else '지켜낸 사람들'),
@@ -301,14 +398,14 @@ def inside(path, which, store):
             '켜질 때의 바탕': ((p.get('UILaunchScreen') or {}).get('UIColorName'), 'Night' if one else 'Launch'),
             '돌아올 자리의 이름표': (p.get('NSUserActivityTypes'), [f"{p.get('CFBundleIdentifier')}.at"]),
             '담긴 것': (parts, [which] if one else ['g1', 'g2', 'g3', 'hub']),
-            '발열 점검': (trial, [f'{which}/trial.js'] if test else [])}
+            '발열 점검': (trial, [f'{which}/trial.js'] if test else []),
+            "시연뿐인 '함께하기'": (bool(give), not store)}
     bad = [f'{k} {a}(바라던 것 {b})' for k, (a, b) in want.items() if a != b]
     if one:
-        with open(os.path.join(path, f'web/{which}/index.html'), encoding='utf-8') as f:
-            if ('trial.js' in f.read()) != test:
-                bad.append('index.html 의 발열 점검 한 줄')
+        if ('trial.js' in text(f'{which}/index.html')) != test:
+            bad.append('index.html 의 발열 점검 한 줄')
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, L in os.walk(path) for f in L) / 1e6
-    return f"{p.get('CFBundleIdentifier')} 「{p.get('CFBundleDisplayName')}」 아이콘 {icon}, 방향 {'+'.join(way)}, 담긴 것 {'+'.join(parts)} {len(names)}개, 발열 점검 {'있음' if trial else '없음'}, {size:.0f}MB", bad
+    return f"{p.get('CFBundleIdentifier')} 「{p.get('CFBundleDisplayName')}」 아이콘 {icon}, 방향 {'+'.join(way)}, 담긴 것 {'+'.join(parts)} {len(names)}개, 발열 점검 {'있음' if trial else '없음'}, 시연뿐인 '함께하기' {'있음' if give else '없음'}, 버전 {p.get('CFBundleShortVersionString')}({p.get('CFBundleVersion')}), {size:.0f}MB", bad
 
 
 def app(path, which, store=''):
@@ -333,6 +430,12 @@ def apps(listing, *want):
             bad.append(f'시험기가 아는 이름 {shown}')
         out.append(line + (' / 틀린 것: ' + '; '.join(bad) if bad else ''))
         wrong = wrong or bool(bad)
+    for g in NAME:      # 정식 출시용은 이름표가 달라(.test 가 없다) 시험용과 나란히 깔린다
+        a = ours.pop(f'{ID}.{g}', None)
+        if a:
+            line, bad = inside(a['Path'], g, True)
+            out.append('나란히 깔린 정식 출시용: ' + line + (' / 틀린 것: ' + '; '.join(bad) if bad else ''))
+            wrong = wrong or bool(bad)
     if ours:
         out.append('함께 깔린 다른 것: ' + ' '.join(ours))
         wrong = 1
@@ -342,4 +445,9 @@ def apps(listing, *want):
 
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
-    sys.exit({'app': app, 'apps': apps, 'look': look, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))
+    try:
+        rc = {'app': app, 'apps': apps, 'look': look, 'differ': differ, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'again': again, 'rest': rest, 'stands': stands, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a)
+    except Exception as e:
+        print(f'read.py {what} 가 멈춤: {type(e).__name__} {e}', file=sys.stderr)
+        rc = 3
+    sys.exit(rc)

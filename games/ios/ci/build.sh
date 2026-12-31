@@ -2,11 +2,12 @@
 # 게임을 묶고(build.mjs) Xcode 로 앱을 만든다. GitHub 의 맥에서 쓴다(.github/workflows/ios.yml).
 #   build.sh sim <all|g1|g2|g3 …>      시험기용(Debug). 나온 앱은 $OREH_APPS/<이름>/Keepers.app 에 놓는다. g1-store 처럼 적으면 정식 출시용(--release, Release)을 시험기에 깔 수 있게 만든다
 #   build.sh phone <all|g1|g2|g3 …>    실제 아이폰용(Release, 서명하지 않음)으로 만들어 보고, 들어 있으면 안 되는 것이 섞이지 않았는지 살핀다. 게임 하나만 담은 것은 정식 출시용(--release)으로 묶는다
+#   build.sh scan <all|g1|g2|g3> <Keepers.app>    이미 만든 실제 아이폰용 앱 하나를 그렇게 살피기만 한다. testflight.sh 가 올리기 앞서 쓴다
 # all 은 대문과 세 게임을 모두 담은 앱, g1 g2 g3 은 그 게임 하나만 담은 앱이다. 하나가 잘못돼도 나머지는 마저 해 보고, 잘못된 것이 있으면 1 로 끝난다.
-# 받는 값(환경): OREH_OUT 결과 폴더, OREH_DEV 시험기의 번호와 OREH_APPS 앱을 놓을 폴더(sim 만)
+# 받는 값(환경): OREH_OUT 결과 폴더(없으면 임시 폴더), OREH_DEV 시험기의 번호와 OREH_APPS 앱을 놓을 폴더(sim 만)
 set -uo pipefail
 export LC_ALL=en_US.UTF-8
-HERE=$(cd "$(dirname "$0")" && pwd); IOS=$(dirname "$HERE"); TMP="${RUNNER_TEMP:-/tmp}"; LOGS="$OREH_OUT/logs"; kind="$1"; shift; bad=""; mkdir -p "$LOGS"
+HERE=$(cd "$(dirname "$0")" && pwd); IOS=$(dirname "$HERE"); TMP="${RUNNER_TEMP:-/tmp}"; LOGS="${OREH_OUT:-$TMP/oreh}/logs"; kind="$1"; shift; bad=""; mkdir -p "$LOGS"
 
 pack() { (cd "$IOS/.." && node ios/build.mjs $1 | tail -n 6); }
 project() {      # 프로젝트는 한 번만 만든다. 어느 앱인지는 묶을 때마다 새로 적히는 build/app.xcconfig 가 정한다
@@ -29,8 +30,9 @@ none() {         # none <설명> <찾는 글> <파일>: 하나라도 나오면 �
 scan() {         # scan <이름> <Keepers.app>
   local app="$2" ok=0 store=""; if [ "$1" != all ]; then store=store; fi
   python3 "$HERE/read.py" app "$app" "$1" $store || ok=1
-  echo "아키텍처 $(lipo -archs "$app/Keepers"), iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+  echo "아키텍처 $(lipo -archs "$app/Keepers"), 묶은 SDK $(plutil -extract DTSDKName raw "$app/Info.plist"), 가장 낮은 iOS $(plutil -extract MinimumOSVersion raw "$app/Info.plist")"
   nm -u "$app/Keepers" > "$TMP/nm.txt"; strings - "$app/Keepers" > "$TMP/strings.txt"
+  if [ ! -s "$TMP/nm.txt" ] || [ ! -s "$TMP/strings.txt" ]; then echo "앱 속의 이름을 읽지 못해 살피지 못함"; ok=1; fi      # 읽지 못한 것을 '없음'으로 여기지 않게
   none '쓰는 까닭을 적어 내야 하는 API' 'NSUserDefaults|NSFileCreationDate|NSFileModificationDate|NSURLContentModificationDateKey|NSURLCreationDateKey|_stat$|_fstat$|_lstat$|_fstatat$|_getattrlist|_statfs|_statvfs|_mach_absolute_time|NSFileSystemFreeSize|NSFileSystemSize|NSURLVolume' "$TMP/nm.txt" || ok=1
   none '쓰는 까닭을 적어 내야 하는 API, 이름으로 부르는 것' 'systemUptime|activeInputModes|standardUserDefaults|UserDefaults' "$TMP/strings.txt" || ok=1
   none '시험용 고리와 Apple 이 공개하지 않은 이름' 'OREH_(OPEN|PROBE|BOX|FPS|NETTEST)|oreh-do|proc_pid_rusage|ProcessIdentifier|__orehN|__orehGL' "$TMP/strings.txt" || ok=1
@@ -41,6 +43,7 @@ scan() {         # scan <이름> <Keepers.app>
   return "$ok"
 }
 
+if [ "$kind" = scan ]; then scan "$1" "$2"; exit; fi
 for a in "$@"; do
   echo; echo "===== $a ($kind)"
   g="${a%-store}"; how=""; conf=Debug; store=""; if [ "$g" != all ]; then how="--only $g"; fi

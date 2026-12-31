@@ -1,15 +1,16 @@
 # 「지켜낸 사람들」 아이폰 앱 (games/ios)
 #
 #   simulator   GitHub 의 맥에서 앱을 묶고, 시험기(시뮬레이터)에 깔아 켜 보고, 화면을 찍는다. 비밀 값이 하나도 필요 없다.
-#               세 갈래가 하나씩 차례로 돈다. 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
-#                 hub    아이폰: 대문과 세 게임을 모두 담은 앱. 대문, 켜고 끄기, 다리. 그다음 1안의 그림 메모리가 쌓이지 않는지, 끝으로 정식 출시용으로 묶은 앱 하나(2안)의 첫 화면
-#                 ipad   아이패드: 모두 담은 앱, 그다음 게임 하나만 담은 앱 셋의 첫 화면, 그림을 맡는 과정만 죽었을 때. 끝에서 실제 아이폰용으로도 만들어 보고(서명하지 않는다), 시험용 고리나 시험 단추가 섞이지 않았는지 살핀다
-#                 games  아이폰: 게임 하나만 담은 앱 셋(방어선, 저격수, 무명)을 나란히 깔고, 저마다 첫 화면과 싸움. 그다음 화면이나 앱이 죽었을 때
-#               한꺼번에 돌리지 않는 까닭: GitHub 가 빌려주는 맥이 모자랄 때는 새로 줄을 선 것 하나만 바로 빌려주고, 함께 줄을 선 나머지는 15분을 기다리다 취소되곤 했다. 갈래를 더 잘게 나누지 않는 까닭도 같다.
+#               세 갈래가 따로 돈다. 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
+#                 hub    아이폰, iOS 26: 모두 담은 앱(대문, 켜고 끄기, 과정이 죽었을 때, 다리, 다시 켜기). 그다음 방어선 앱(첫 화면, 싸움, 메모리가 쌓이지 않는지, 잇따라 죽었을 때, 점검 도중에 꺼졌을 때). 끝으로 정식 출시용 저격수
+#                 games  아이폰, iOS 27: 게임 하나만 담은 앱 셋을 나란히 깔고 저격수 앱과 무명 앱(첫 화면, 싸움, 메모리가 쌓이지 않는지, 창만 닫혔다 열릴 때). 끝으로 정식 출시용 무명, 그리고 아래 testflight 의 연습(서명하지도 올리지도 않는다)
+#                 ipad   아이패드, iOS 26: 게임 하나만 담은 앱 셋의 첫 화면(세워 들었을 때와 눕혀 들었을 때), 모두 담은 앱, 그림을 맡는 과정만 죽었을 때. 끝으로 정식 출시용 방어선, 그리고 모두 담은 앱을 실제 아이폰용으로도 만들어 보기
+#               맥의 종류(mac): macos-latest 는 iOS 26 의 도구가, xcode-27 은 iOS 27 의 도구가 든 맥이다. 2027년 4월부터 앱스토어는 iOS 27 의 도구로 묶은 앱만 받으므로, 올리는 일(testflight)과 그 연습은 xcode-27 에서 한다.
+#               둘까지만 한꺼번에 돌린다. GitHub 가 빌려주는 맥이 모자랄 때는 같은 종류로 함께 줄을 선 것들이 15분을 기다리다 취소되곤 했다. 갈래를 더 잘게 나누지 않는 까닭도 같다.
 #               맥 하나에는 시험기를 하나만 켠다. 빌려주는 맥은 셈틀 3개에 메모리 7GB 뿐이다. 한 맥에서 다 하려던 첫 시험은 GitHub 와의 연결이 끊긴 채 로그 없이 끝났다.
 #   testflight  게임 하나만 담은 앱을 실제 아이폰에 깔 수 있게 서명해 TestFlight 로 올린다. 저장소 변수 IOS_TESTFLIGHT 가 1 일 때만 돈다.
 #               어느 앱을 올릴지는 변수 IOS_TESTFLIGHT_APP(all, g1, g2, g3)이나 손으로 돌릴 때의 고르기로 정한다. 정하지 않으면 셋 다.
-#               Apple 계정의 키는 저장소 비밀(Secrets)에서만 읽는다. 아직 한 번도 돌려 보지 못했다(키가 없어서). games/ios/README.md 를 볼 것.
+#               Apple 계정의 키는 저장소 비밀(Secrets)에서만 읽는다. 서명하고 올리는 일은 아직 한 번도 돌려 보지 못했다(키가 없어서). games/ios/README.md 를 볼 것.
 #
 # 이 가지에 games/ios 나 이 파일이 새로 올라올 때만 돈다. 설명 글(README.md)만 고친 것이면 맥을 빌리지 않는다.
 # 찍은 화면은 artifact(ios-simulator-<갈래>)로 올리고, 작게 줄인 것을 로그에도 글로 찍는다(games/ios/ci/shots.sh).
@@ -34,24 +35,26 @@ on:
 permissions:
   contents: read
 
+# 새로 올라오면 돌던 것은 그만둔다. TestFlight 로 올리는 중이면 도중에 끊지 않고 차례를 기다린다
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ vars.IOS_TESTFLIGHT != '1' }}
 
 jobs:
   simulator:
     name: Simulator (${{ matrix.leg }})
-    runs-on: macos-latest
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 2
       matrix:
-        # apps 는 games/ios/ci/build.sh 의 이름(all 은 모두 담은 앱), 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다
+        # apps 는 games/ios/ci/build.sh 의 이름(all 은 모두 담은 앱, -store 는 정식 출시용), 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다. phone 은 build.sh phone 에, dry 는 testflight.sh 에 넘길 것
+        # 정식 출시용(store)은 그리는 장수를 줄이는 고리가 없어 맥에 가장 무겁다. 그래서 한 갈래에 하나씩, 맨 끝에 둔다
         include:
-          - { leg: 'iPhone, hub and lifecycle', key: hub, device: iphone, apps: 'all g2-store', one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore', six: 'sheets game copy', seven: 'store g2' }
-          - { leg: 'iPad, hub and game 3', key: ipad, device: ipad, apps: 'all g1 g2 g3', one: 'hub', two: 'game g3', three: 'titles g1 g2 g3', four: 'gpudeath g1' }
-          - { leg: 'iPhone, three separate apps', key: games, device: iphone, apps: 'g1 g2 g3', one: 'apps', two: 'solo g1', three: 'solo g2', four: 'solo g3', five: 'deaths g1', six: 'cut g1' }
+          - { leg: 'iPhone, hub, lifecycle, game 1', key: hub, mac: macos-latest, device: iphone, apps: 'all g1 g2-store', one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore', six: 'solo g1', seven: 'deaths g1', eight: 'cut g1', nine: 'store g2' }
+          - { leg: 'iPhone with iOS 27, games 2 and 3', key: games, mac: xcode-27, device: iphone, apps: 'g1 g2 g3 g3-store', one: 'apps', two: 'window g2', three: 'solo g2', four: 'solo g3', five: 'store g3', dry: 'all' }
+          - { leg: 'iPad', key: ipad, mac: macos-latest, device: ipad, apps: 'all g1 g2 g3 g1-store', one: 'titles g2 g3 g1', two: 'hub', three: 'game g3', four: 'gpudeath g1', five: 'wide g1 g2', six: 'store g1', phone: 'all' }
     steps:
       - uses: actions/checkout@v4
 
@@ -69,6 +72,7 @@ jobs:
           echo "iOS simulator SDK: $(xcrun --sdk iphonesimulator --show-sdk-version)"
           ls -d /Applications/Xcode*.app || true
           xcrun simctl list runtimes
+          xcrun simctl help 2>&1 | grep -iE 'orient|rotat' || echo "simctl has no command to turn the device"
           echo "node $(node --version), $(python3 --version)"
 
       - name: Create one simulator (newest iOS runtime; a plain ${{ matrix.device }})
@@ -102,38 +106,48 @@ jobs:
 
       - name: "Look: ${{ matrix.one }}"
         if: ${{ !cancelled() && matrix.one }}
-        timeout-minutes: 14
+        timeout-minutes: 16
         run: bash games/ios/ci/smoke.sh ${{ matrix.one }}
 
       - name: "Look: ${{ matrix.two }}"
         if: ${{ !cancelled() && matrix.two }}
-        timeout-minutes: 14
+        timeout-minutes: 16
         run: bash games/ios/ci/smoke.sh ${{ matrix.two }}
 
       - name: "Look: ${{ matrix.three }}"
         if: ${{ !cancelled() && matrix.three }}
-        timeout-minutes: 14
+        timeout-minutes: 16
         run: bash games/ios/ci/smoke.sh ${{ matrix.three }}
 
       - name: "Look: ${{ matrix.four }}"
         if: ${{ !cancelled() && matrix.four }}
-        timeout-minutes: 14
+        timeout-minutes: 16
         run: bash games/ios/ci/smoke.sh ${{ matrix.four }}
 
       - name: "Look: ${{ matrix.five }}"
         if: ${{ !cancelled() && matrix.five }}
-        timeout-minutes: 7
+        timeout-minutes: 10
         run: bash games/ios/ci/smoke.sh ${{ matrix.five }}
 
       - name: "Look: ${{ matrix.six }}"
         if: ${{ !cancelled() && matrix.six }}
-        timeout-minutes: 10
+        timeout-minutes: 16
         run: bash games/ios/ci/smoke.sh ${{ matrix.six }}
 
       - name: "Look: ${{ matrix.seven }}"
         if: ${{ !cancelled() && matrix.seven }}
         timeout-minutes: 10
         run: bash games/ios/ci/smoke.sh ${{ matrix.seven }}
+
+      - name: "Look: ${{ matrix.eight }}"
+        if: ${{ !cancelled() && matrix.eight }}
+        timeout-minutes: 10
+        run: bash games/ios/ci/smoke.sh ${{ matrix.eight }}
+
+      - name: "Look: ${{ matrix.nine }}"
+        if: ${{ !cancelled() && matrix.nine }}
+        timeout-minutes: 10
+        run: bash games/ios/ci/smoke.sh ${{ matrix.nine }}
 
       - name: Results (red if anything did not work)
         if: always()
@@ -155,10 +169,22 @@ jobs:
         timeout-minutes: 5
         run: bash games/ios/ci/shots.sh "$OREH_OUT/shots"
 
-      - name: Compile for a real iPhone (Release, unsigned) and look for things that must not be inside
-        if: ${{ !cancelled() && matrix.key == 'ipad' }}
+      - name: "Compile for a real iPhone (Release, unsigned) and look for things that must not be inside: ${{ matrix.phone }}"
+        if: ${{ !cancelled() && matrix.phone }}
+        timeout-minutes: 10
+        run: bash games/ios/ci/build.sh phone ${{ matrix.phone }}
+
+      # 아래 testflight 와 같은 글을 같은 종류의 맥에서 돌린다. 열쇠가 필요한 일(서명, 올리기)만 뺀다
+      - name: "Rehearse the TestFlight job (archive and look inside, no signing, no upload): ${{ matrix.dry }}"
+        if: ${{ !cancelled() && matrix.dry }}
         timeout-minutes: 15
-        run: bash games/ios/ci/build.sh phone all g1 g2 g3
+        env:
+          OREH_DRY: 1
+          OREH_STORE: 1
+          OREH_VERSION: ${{ vars.IOS_VERSION }}
+          OREH_ID_BASE: ${{ vars.IOS_BUNDLE_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: bash games/ios/ci/testflight.sh ${{ matrix.dry }}
 
       - name: Upload screenshots and logs
         if: always()
@@ -178,7 +204,7 @@ jobs:
     name: TestFlight upload (only when IOS_TESTFLIGHT is 1)
     needs: simulator
     if: ${{ vars.IOS_TESTFLIGHT == '1' }}
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       # 올릴 앱: 손으로 돌릴 때 고른 것, 아니면 저장소 변수, 그것도 없으면 셋 다
@@ -187,6 +213,8 @@ jobs:
       OREH_STORE: ${{ vars.IOS_TESTFLIGHT_STORE }}
       # 앱 이름표의 앞부분. 비워 두면 com.orehoreh.keepers 이고, 뒤에 .g1 .g2 .g3 이 붙는다
       OREH_ID_BASE: ${{ vars.IOS_BUNDLE_ID }}
+      # 앱의 버전(1.0.0 처럼). 비워 두면 games/ios/project.yml 의 것
+      OREH_VERSION: ${{ vars.IOS_VERSION }}
       # 같은 실행을 다시 돌려도 앞에서 올린 것과 번호가 겹치지 않게 몇 번째로 돌리는지를 붙인다
       BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
@@ -195,13 +223,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Use the newest Xcode on the runner (App Store Connect only accepts recent ones)
-        run: |
-          newest=$(ls -d /Applications/Xcode_*.app 2> /dev/null | grep -v -i -E "beta|_rc|preview" | sort -V | tail -n 1)
-          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
-          xcodebuild -version
-          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
 
       - name: "Archive, sign with Apple's cloud-managed certificate and upload: ${{ env.OREH_UPLOAD }}"
         env:

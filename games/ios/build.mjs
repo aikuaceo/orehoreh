@@ -1,22 +1,35 @@
 // 아이폰 앱에 넣을 파일 묶기. 안드로이드 앱에 넣는 것과 같은 방법으로 묶어 한 폴더(web)에 담고, 그 앱의 이름표와 아이콘을 적은 쪽지를 옆에 놓는다.
 //   node ios/build.mjs [나올 폴더]                                대문과 세 게임을 모두 담은 앱
 //   node ios/build.mjs [나올 폴더] --only g1|g2|g3 [--release]    게임 하나만 담은 앱: 대문 없이 켜자마자 그 게임이 열린다. 이름표(id), 홈 화면의 이름, 아이콘이 게임마다 따로여서 모두 함께 깔아 둘 수 있다
-//     그냥 만들면 시험 앱이다: 이름 끝에 '시험'이 붙고 제목 화면에 '발열 점검' 단추(android/trial.js)가 있다. --release 를 주면 둘 다 빠지고 이름표 끝의 .test 도 빠진다(안드로이드의 build.mjs 와 같다)
-//   나올 폴더를 주지 않으면 ios/build/web. 폴더의 이름은 web 이어야 한다. Xcode 는 ios/build 만 보므로, 다른 곳에 묶는 것은 살펴볼 때뿐이다
+//     그냥 만들면 시험 앱이다: 이름 끝에 '시험'이 붙고 제목 화면에 '발열 점검' 단추(android/trial.js)가 있다. --release 를 주면 둘 다 빠지고 이름표 끝의 .test 도 빠진다(안드로이드의 build.mjs 와 같다).
+//     --release 는 아직 시연뿐인 '함께하기'(후원 영상, 마음 보태기) 화면도 뺀다. 안드로이드의 --release 는 아직 빼지 않는다
+//   나올 폴더를 주지 않으면 ios/build/web. 폴더의 이름은 web 이어야 한다. Xcode 는 ios/build 만 보므로, 다른 곳에 묶는 것은 살펴볼 때뿐이다. 먼저 묶어 둔 것은 지우고 새로 묶지만, 이 도구가 만들지 않은 것이 그 자리에 있으면 지우지 않고 멈춘다
 //   ① tools/pack_hub.mjs 로 대문을, tools/assemble.mjs 로 게임을 묶는다
 //   ② 여러 게임에 똑같이 든 파일은 한 벌만 담는다(안드로이드의 assets/same.txt 와 같은 일)
 //   ③ web/files.txt 에 담긴 이름을 한 줄에 하나씩 적는다. 한 벌만 담은 파일은 "이름<탭>실제로 담긴 이름".
 //      앱(App/Shelf.swift)은 여기에 적힌 이름만, 글자의 크고 작음까지 똑같을 때만 꺼내 준다(맥의 시험기와 실제 아이폰이 똑같이 굴게). 대문이 들었는지, 어느 게임이 들었는지도 여기를 보고 안다
 //   ④ web 옆에 app.xcconfig 를 적는다: 앱 이름표(id), 아이콘, 설명서(Info.plist)의 자리. project.yml 이 읽는다. 게임 하나만 담은 앱의 설명서는 App/Info.plist 에서 이름, 방향, 켜질 때의 바탕색만 바꿔 web 옆에 새로 적는다
 import {spawnSync} from 'node:child_process'; import {createHash} from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
-const die = t => { console.error('실패: ' + t); process.exit(1); };
+let stage = null;
+const die = t => { if (stage) fs.rmSync(stage, {recursive: true, force: true}); console.error('실패: ' + t); process.exit(1); };
 const ONE = {g1: {name: '방어선', way: ['LandscapeLeft', 'LandscapeRight']}, g2: {name: '저격수', way: ['Portrait']}, g3: {name: '무명', way: ['LandscapeLeft', 'LandscapeRight']}};      // way: 아이폰에서 켜질 때의 방향. 아이패드는 어느 방향이든 된다
 let only = null, release = false, to = null;
-for (let i = 2, av = process.argv; i < av.length; i++) { if (av[i] === '--release') release = true; else if (av[i] === '--only') { only = av[++i]; if (!Object.hasOwn(ONE, only ?? '')) die(`--only 에는 g1, g2, g3 가운데 하나를 적습니다: ${only}`); } else if (av[i].startsWith('--') || to) die('모르는 말: ' + av[i]); else to = av[i]; }
+for (let i = 2, av = process.argv; i < av.length; i++) {
+  if (av[i] === '--release') { release = true; continue; }
+  if (av[i] !== '--only') { if (av[i].startsWith('-') || to !== null || !av[i]) die('모르는 말: ' + (av[i] || '(빈 말)')); to = av[i]; continue; }
+  if (only) die('--only 는 한 번만 적습니다. 앱 하나에는 게임 하나만 담깁니다.');
+  only = av[++i]; if (!Object.hasOwn(ONE, only ?? '')) die('--only 뒤에는 g1, g2, g3 가운데 하나를 적습니다' + (only ? ': ' + only : '.'));
+}
 if (release && !only) die('--release 는 --only 와 함께 씁니다. 모두 담은 앱은 시험용뿐입니다.');
-const here = path.dirname(fileURLToPath(import.meta.url)), G = path.resolve(here, '..'), out = path.resolve(to || path.join(here, 'build', 'web')), side = path.dirname(out), stage = path.join(side, 'stage'), trial = only && !release, parts = only ? [only] : ['hub', 'g1', 'g2', 'g3'];
+const here = path.dirname(fileURLToPath(import.meta.url)), G = path.resolve(here, '..'), out = path.resolve(to || path.join(here, 'build', 'web')), side = path.dirname(out), trial = only && !release, parts = only ? [only] : ['hub', 'g1', 'g2', 'g3'];
 if (path.basename(out) !== 'web') die('나올 폴더의 이름은 web 이어야 합니다: ' + out);
-for (const d of [out, stage, path.join(side, 'app.xcconfig'), path.join(side, 'Info.plist')]) fs.rmSync(d, {recursive: true, force: true}); fs.mkdirSync(stage, {recursive: true});
+// 지난번에 묶은 것을 지운다. 이 도구가 만든 것이라는 표가 있을 때만 지운다: web 에는 files.txt, app.xcconfig 에는 첫 줄, Info.plist 는 그 app.xcconfig 가 가리키는 것. 나올 폴더를 잘못 적어 남의 것을 지우는 일이 없게
+const MARK = '// ios/build.mjs 가 적은 것.', note = path.join(side, 'app.xcconfig'), sheetOut = path.join(side, 'Info.plist'), old = fs.existsSync(note) ? fs.readFileSync(note, 'utf8') : '', stop = f => die(`이 도구가 만들지 않은 것이 있어 멈춥니다. 다른 폴더를 주거나, 필요 없는 것이면 손으로 지워 주세요: ${f}`);
+if (fs.existsSync(out) && (!fs.statSync(out).isDirectory() || fs.readdirSync(out).length && !fs.existsSync(path.join(out, 'files.txt')))) stop(out);
+if (fs.existsSync(note) && !old.startsWith(MARK)) stop(note);
+if (fs.existsSync(sheetOut) && path.resolve(here, /^OREH_PLIST = (.+)$/m.exec(old)?.[1] ?? '.') !== sheetOut) stop(sheetOut);
+for (const d of [out, note, sheetOut]) fs.rmSync(d, {recursive: true, force: true});
+fs.mkdirSync(out, {recursive: true}); fs.writeFileSync(path.join(out, 'files.txt'), ''); stage = fs.mkdtempSync(path.join(side, 'stage-'));      // stage: 게임을 하나씩 묶어 두는 곳. 끝나면 지운다
 /** 글에서 꼭 한 번 나오는 것을 바꾼다. 없거나 여럿이면 잘못 바꾸느니 멈춘다 */
 const swap = (s, from, to, what) => { const p = s.split(from); if (p.length !== 2) die(`${what}: 바꿀 자리가 ${p.length - 1}곳입니다(꼭 한 곳이어야 합니다)`); return p.join(to); };
 
@@ -24,7 +37,7 @@ const swap = (s, from, to, what) => { const p = s.split(from); if (p.length !== 
 const run = (name, args) => {
   const t = Date.now(), r = spawnSync(process.execPath, args, {cwd: G, encoding: 'utf8', maxBuffer: 64 << 20}), log = (r.stdout || '') + (r.stderr || ''); fs.writeFileSync(path.join(stage, name + '.log'), log);
   const tail = log.trim().split('\n').slice(-3).map(l => '    ' + (l.length > 300 ? l.slice(0, 300) + ' …' : l)).join('\n');
-  if (r.status !== 0) { console.error(log); die(`${name} 묶기 (끝난 값 ${r.status})`); }
+  if (r.status !== 0) { console.error(log); die(`${name} 묶기 (끝난 값 ${r.status}${r.error ? ', ' + r.error.message : ''})`); }
   console.log(`${name}: ${((Date.now() - t) / 1000).toFixed(1)}초\n${tail}`);
 };
 for (const g of parts) run(g, g === 'hub' ? ['tools/pack_hub.mjs', path.join(stage, 'hub'), '../g1/index.html', '../g2/index.html', '../g3/index.html'] : ['tools/assemble.mjs', g, path.join(stage, g)]);
@@ -36,9 +49,16 @@ if (parts.includes('g2')) { const file = path.join(stage, 'g2/assets/ui/ahead.js
 if (trial) { const page = path.join(stage, only, 'index.html'), js = path.join(stage, only, 'trial.js'), main = '<script type="module" src="./js/main.js"></script>'; if (fs.existsSync(js)) die('게임 안에 trial.js 가 이미 있습니다.');
   let s = fs.readFileSync(path.join(G, 'android/trial.js'), 'utf8');
   s = swap(s, '그동안 온도, 배터리, 메모리와 1초에 그린 장수를', '그동안 열 단계(아이폰은 온도 대신 0부터 3까지의 단계로 알려 줍니다), 배터리, 앱이 더 쓸 수 있는 메모리와 1초에 그린 장수를', 'trial.js 의 안내 글');      // 아이폰은 몇 도인지, 게임이 메모리를 얼마나 쓰는지 알려 주지 않는다(App/Phone.swift)
-  const corner = 'calc(8px + min(12px,env(safe-area-inset-top,0px) + env(safe-area-inset-right,0px)))';      // 화면이 끝까지 이어진 아이폰에서는 12칸 더 안으로: 둥근 귀퉁이에 잘리지 않고, 카메라 자리의 옆이라 제목 글씨도 가리지 않는다. 안드로이드에서는 앱이 귀퉁이를 미리 비워 준다
+  const corner = 'calc(8px + min(12px,env(safe-area-inset-top,0px) + env(safe-area-inset-right,0px)))';      // 화면이 끝까지 이어진 아이폰에서는 12칸 더 안으로: 둥근 귀퉁이에 잘리지 않는다(3안에서는 제목 글씨 '무명'의 마지막 획 끝에 살짝 닿는다. 시험 앱에만 있는 단추라 그대로 둔다). 안드로이드에서는 앱이 귀퉁이를 미리 비워 준다
   s = swap(s, 'position:fixed;right:8px;top:8px;', 'position:fixed;right:' + corner + ';top:' + corner + ';', 'trial.js 의 단추 자리');
   fs.writeFileSync(js, s); fs.writeFileSync(page, swap(fs.readFileSync(page, 'utf8'), main, main + '\n<script type="module" src="./trial.js"></script>', only + ' 의 index.html')); }
+
+// 정식 출시용: 아직 시연뿐인 '함께하기' 화면(후원 영상 자리, 결제하지 않는 마음 보태기)을 뺀다. 앱스토어는 시연이라고 적힌 화면이나 움직이지 않는 결제 화면이 든 앱을 돌려보내고(심사 지침 2.1), 놀이하는 사람에게도 헛된 부탁이 된다.
+// 게임 속 기록 화면(shared/record.js)은 '조용히'로 시작하면 이긴 뒤에 권하지 않는다. 기록관의 단추 하나와, 시연판이라고 적은 글 하나도 바꾼다. 바꿀 자리를 찾지 못하면 멈추므로, 게임 쪽이 바뀌면 여기서 바로 드러난다
+if (release) { const file = n => path.join(stage, only, 'shared', n), edit = (n, list) => fs.writeFileSync(file(n), list.reduce((t, [from, to, what]) => swap(t, from, to, `${only}/shared/${n} 의 ${what}`), fs.readFileSync(file(n), 'utf8')));
+  edit('record.js', [['const session = {shown: 0, quiet: false, last: null};', 'const session = {shown: 0, quiet: true, last: null};', "'함께하기' 권하기"], ["o.door ? tap('quiet', '함께하기', () => pick('give')) : null", 'null', "기록관의 '함께하기' 단추"]]);
+  edit('record_pages.js', [['시연판이라 알려 주실 곳이 아직 없고, 정식판에서 여기에 적습니다.', '앱스토어의 이 앱 소개에 있는 ‘앱 지원’에서 알려 주실 수 있습니다.', '바로잡기 안내 글']]);
+  console.log("정식 출시용: 시연뿐인 '함께하기' 화면을 뺌"); }
 
 // ── ②③ 한 벌만 담기, 이름 적기
 const walk = (d, pre = '') => fs.readdirSync(d, {withFileTypes: true}).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : e.isFile() && !e.name.startsWith('.') ? [pre + e.name] : []);
@@ -56,7 +76,7 @@ for (const g of parts) {
   }
 }
 fs.writeFileSync(path.join(out, 'files.txt'), lines.join('\n') + '\n');
-fs.rmSync(stage, {recursive: true, force: true});
+fs.rmSync(stage, {recursive: true, force: true}); stage = null;
 
 // ── ④ 앱의 이름표, 아이콘, 설명서
 const id = 'com.orehoreh.keepers' + (only ? '.' + only : '') + (trial ? '.test' : ''), label = only && ONE[only].name + (trial ? ' 시험' : ''); let sheet = 'App/Info.plist';
@@ -65,9 +85,9 @@ if (only) {
   s = swap(s, key('CFBundleDisplayName') + '<string>지켜낸 사람들</string>', key('CFBundleDisplayName') + `<string>${label}</string>`, 'Info.plist 의 이름');
   s = swap(s, key('UISupportedInterfaceOrientations') + list(['Portrait', 'LandscapeLeft', 'LandscapeRight']), key('UISupportedInterfaceOrientations') + list(ONE[only].way), 'Info.plist 의 방향');
   s = swap(s, '<string>Launch</string>', '<string>Night</string>', 'Info.plist 의 바탕색');      // 대문은 밝지만 게임은 어둡다. 켜질 때 흰 화면이 번쩍이지 않게
-  sheet = path.join(side, 'Info.plist'); fs.writeFileSync(sheet, s); const near = path.relative(here, sheet); if (!near.startsWith('..')) sheet = near.split(path.sep).join('/');
+  sheet = sheetOut; fs.writeFileSync(sheet, s); const near = path.relative(here, sheet); if (!near.startsWith('..')) sheet = near.split(path.sep).join('/');
 }
-fs.writeFileSync(path.join(side, 'app.xcconfig'), `// ios/build.mjs 가 적은 것. 손으로 고치지 않는다: 묶을 때마다 새로 적힌다\nOREH_ID = ${id}\nOREH_ICON = AppIcon${only ? '-' + only : ''}\nOREH_PLIST = ${sheet}\n`);
+fs.writeFileSync(note, `${MARK} 손으로 고치지 않는다: 묶을 때마다 새로 적힌다\nOREH_ID = ${id}\nOREH_ICON = AppIcon${only ? '-' + only : ''}\nOREH_PLIST = ${sheet}\n`);
 
 const mb = x => (x / 1048576).toFixed(1) + 'MB';
 console.log(`담은 것: 이름 ${files}개 → 파일 ${kept}개 ${mb(bytes)} (똑같은 파일 ${files - kept}개 ${mb(saved)} 는 한 벌만)`);

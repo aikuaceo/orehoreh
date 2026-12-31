@@ -10,11 +10,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     return true
   }
 
-  func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-    let c = UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
-    c.delegateClass = SceneDelegate.self
-    return c
-  }
+  // 창을 어떻게 만들지는 설명서(Info.plist 의 UIApplicationSceneManifest)에만 적는다. 거기에는 전화기나 아이패드 화면의 창만 있다.
+  // 텔레비전이나 모니터를 이었을 때 아이폰이 그 화면의 창도 만들겠느냐고 묻는데, 여기서 답하면 게임이 두 벌 돈다. 답하지 않으면 아이폰이 앱의 화면을 그대로 비춰 준다
 }
 
 /// 앱이 스스로 남기는 기록. 전화기 안의 기록(os_log)과 표준 오류에 적는다. 밖으로 보내는 것은 없다.
@@ -24,5 +21,12 @@ enum Log {
   static func say(_ line: String) {
     os_log("%{public}@", log: log, type: .default, line)
     fputs("[oreh] " + line + "\n", stderr)
+  }
+  /// 지금 몇 시 몇 분 몇 초인지. 과정이 죽은 때를 적어 두면, 시험할 때 맥이 멈춰 있던 탓인지 견줄 수 있다(ios/ci/read.py 의 lost)
+  static func clock() -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "HH:mm:ss"
+    return f.string(from: Date())
   }
 }

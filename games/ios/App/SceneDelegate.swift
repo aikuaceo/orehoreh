@@ -7,16 +7,43 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   private var game: GameViewController? { return window?.rootViewController as? GameViewController }
 
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-    guard let s = scene as? UIWindowScene else { return }
+    guard session.role == .windowApplication, let s = scene as? UIWindowScene else { return }      // 이어 놓은 텔레비전의 창에는 게임을 하나 더 만들지 않는다
+    show(s, at: session.stateRestorationActivity?.userInfo?["at"] as? String)
+  }
+
+  private func show(_ scene: UIWindowScene, at: String?) {
     let vc = GameViewController()
-    if let at = session.stateRestorationActivity?.userInfo?["at"] as? String { vc.restore(at) }
-    let w = TouchWindow(windowScene: s)
+    if let at = at { vc.restore(at) }
+    let w = TouchWindow(windowScene: scene)
     w.backgroundColor = GameViewController.night
     w.onTouch = { [weak vc] in vc?.touched() }
     w.rootViewController = vc
     window = w
     w.makeKeyAndVisible()
   }
+
+  // 창이 닫히면(앱 전환기에서 밀어 없앴거나, 뒤에 오래 있어 아이폰이 거두어 갔을 때) 그 창의 게임도 그 자리에서 버린다. 앱 과정은 남아 있을 수 있어서, 그냥 두면 다음에 창이 열릴 때 게임이 두 벌이 된다
+  func sceneDidDisconnect(_ scene: UIScene) {
+    guard let vc = game else { return }
+    Log.say("창이 닫힘: 게임을 버림")
+    vc.close()
+    window?.isHidden = true
+    window?.rootViewController = nil
+    window = nil
+  }
+
+  #if DEBUG
+  /// 시험: 창이 닫혔다가 다시 열린 것과 똑같이 한다. 시험기에서는 창만 닫을 길이 없다
+  func reconnect() {
+    guard let s = window?.windowScene else { return }
+    sceneWillResignActive(s)
+    sceneDidDisconnect(s)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+      self?.show(s, at: nil)
+      if s.activationState == .foregroundActive { self?.sceneDidBecomeActive(s) }
+    }
+  }
+  #endif
 
   // 아이폰이 뒤에 있던 앱을 닫으면(메모리가 모자랄 때) 다음에 열 때 같은 게임의 첫 화면으로 간다. 손으로 밀어 닫으면 대문부터다(게임 하나만 담은 앱은 언제나 그 게임의 첫 화면이다)
   func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {

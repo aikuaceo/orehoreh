@@ -20,15 +20,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   private var web: WKWebView?
   private lazy var at: String = self.home
   private var first: String?
-  private var started = false, isFront = false, stay = false, reopen = false
+  private var started = false, isFront = false, stay = false, reopen = false, closed = false, turning = false
   private var touchedAt = Date(), goneAt = Date.distantPast
   private var gone = 0, row = 0                                       // 화면이나 그림을 맡는 과정이 죽은 횟수, 그 가운데 1분 안에 잇따라 죽은 횟수
   private var rules: WKContentRuleList?
   private var timers: [Timer] = []
   private var toast: UIView?, note: UIControl?
   #if DEBUG
-  private let alive = NSHashTable<WKWebView>.weakObjects()            // 시험: 앞 게임의 웹 화면이 정말 버려졌는지 센다
-  private var tested = false
+  private static let alive = NSHashTable<WKWebView>.weakObjects()     // 시험: 앞 게임의 웹 화면이 정말 버려졌는지 센다
+  private static let rooms = NSHashTable<GameViewController>.weakObjects()      // 시험: 창이 닫힌 뒤 이 화면도 버려졌는지 센다
+  private var tested = false, heard = 0
   #endif
 
   // ── 어느 게임인가
@@ -61,11 +62,31 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     n.addObserver(self, selector: #selector(changed), name: UIDevice.batteryStateDidChangeNotification, object: nil)
     timers.append(Timer.scheduledTimer(timeInterval: 30, target: self, selector: #selector(rest), userInfo: nil, repeats: true))
     timers.append(Timer.scheduledTimer(timeInterval: 10, target: self, selector: #selector(look), userInfo: nil, repeats: true))
-    if hub && traitCollection.userInterfaceIdiom == .phone { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }      // 대문으로 돌아올 때 전화기를 어떻게 들고 있는지 본다(turn)
+    if hub && traitCollection.userInterfaceIdiom == .phone { turning = true; UIDevice.current.beginGeneratingDeviceOrientationNotifications() }      // 대문으로 돌아올 때 전화기를 어떻게 들고 있는지 본다(turn)
     touched()
     Log.say("선반: 이름 \(shelf.count)개, 켜면 여는 쪽 \(shelf.home), 이름표 \(Bundle.main.bundleIdentifier ?? "?"), 홈 화면 이름 \(Phone.name())")
+    #if DEBUG
+    GameViewController.rooms.add(self)
+    #endif
     prepare()
   }
+
+  /// 창이 닫힐 때(SceneDelegate) 이 화면이 쥔 것을 모두 놓는다. 되풀이하는 시계가 이 화면을 붙잡고 있어서, 시계를 멈추지 않으면 창이 닫힌 뒤에도 게임이 메모리를 쥔 채 남는다
+  func close() {
+    if closed { return }
+    closed = true
+    for t in timers { t.invalidate() }
+    timers = []
+    NotificationCenter.default.removeObserver(self)
+    if turning { turning = false; UIDevice.current.endGeneratingDeviceOrientationNotifications() }
+    phone.watch(false)
+    phone.mark(front: false, part: part(at))
+    UIApplication.shared.isIdleTimerDisabled = false
+    drop()
+  }
+  #if DEBUG
+  deinit { Log.say("게임 화면이 사라짐") }
+  #endif
 
   /// 바깥 주소(http, https, ws, wss)를 모두 막는 규칙을 먼저 갖추고 나서 첫 화면을 연다. 게임 속 어떤 코드도 인터넷으로 나가지 못한다
   private func prepare() {
@@ -87,7 +108,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     begin(nil)
   }
   private func begin(_ why: String?) {
-    if started { return }
+    if started || closed { return }
     started = true
     if let why = why { Log.say(why) }
     Log.say("바깥 주소 막기 " + (rules == nil ? "꺼짐" : "켜짐"))
@@ -103,6 +124,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   // ── 열고 버리기
   /// 웹 화면을 새로 만들어 그 주소로 간다. 앞의 웹 화면은 통째로 버린다(앞 게임의 그림과 소리가 남지 않는다)
   private func go(_ url: String) {
+    if closed { return }
     drop()
     let before = part(at)
     at = hub || part(url) == shelf.home ? url : home                  // 게임 하나만 담은 앱에는 갈 곳이 그 게임뿐이다
@@ -126,6 +148,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     u.add(self, name: GameViewController.ear)
     if let r = rules { u.add(r) }
     let v = WKWebView(frame: view.bounds, configuration: c)
+    v.customUserAgent = GameViewController.agent(pad: traitCollection.userInterfaceIdiom != .phone)
     v.navigationDelegate = self
     v.uiDelegate = self
     v.isOpaque = false                                                // 첫 그림이 나오기 전에 흰 화면이 번쩍이지 않게
@@ -139,8 +162,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     v.allowsBackForwardNavigationGestures = false
     #if DEBUG
     v.isInspectable = true                                            // 맥의 사파리로 들여다볼 수 있게 (시험용으로 묶은 것만)
-    alive.add(v)
-    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in if let s = self { Log.say("살아 있는 웹 화면 \(s.alive.allObjects.count)개") } }
+    GameViewController.alive.add(v)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { Log.say("살아 있는 웹 화면 \(GameViewController.alive.allObjects.count)개, 게임 화면 \(GameViewController.rooms.allObjects.count)개") }
     #endif
     web = v
     view.insertSubview(v, at: 0)
@@ -176,6 +199,12 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     u.addUserScript(WKUserScript(source: phone.script(home: shelf.home), injectionTime: .atDocumentStart, forMainFrameOnly: true))
   }
 
+  /// 웹 화면이 스스로를 소개하는 이름표. 아이폰은 iOS 26 부터 여기에 늘 18_7 이라고 적어서, 그대로 두면 점검표에 엉뚱한 iOS 판이 찍힌다. 실제 판을 적어 준다
+  private static func agent(pad: Bool) -> String {
+    let v = UIDevice.current.systemVersion.replacingOccurrences(of: ".", with: "_")
+    return "Mozilla/5.0 (" + (pad ? "iPad; CPU OS " : "iPhone; CPU iPhone OS ") + v + " like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+  }
+
   /// 조금 뒤에 연다: 웹 화면이 우리를 부르고 있는 도중에 그 웹 화면을 버리지 않으려고
   private func soon(_ url: String) { DispatchQueue.main.async { [weak self] in self?.go(url) } }
 
@@ -193,8 +222,19 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   /// 게임은 화면을 끝까지 쓴다(가장자리는 게임이 비운다). 대문은 그런 준비가 없으므로 안전한 안쪽에만 놓는다
   private func place() {
     guard let v = web else { return }
-    let f = part(at) == "hub" ? view.bounds.inset(by: view.safeAreaInsets) : view.bounds
+    let f = part(at) == "hub" ? view.bounds.inset(by: view.safeAreaInsets) : room(view.bounds.size)
     if v.frame != f { v.frame = f }
+  }
+  /// 게임이 놓일 자리. 전화기에서는 화면 전부다. 아이패드(와 펴는 아이폰)는 들고 있는 대로 따라 도는 큰 화면이라, 게임이 그릴 줄 아는 꼴까지만 준다:
+  ///   1안과 3안(가로 게임)은 높이를 너비의 1.25배까지. 더 길쭉하면 게임이 '세워 든 전화기'로 알고 90도 눕혀 그리는데(shared/orient.js), 화면이 따라 도는 아이패드에서는 어떻게 들어도 옆으로 누운 게임이 된다
+  ///   2안(세로 게임)은 너비를 높이의 1.4배까지. 더 넓으면 게임이 가운데 절반만 쓴다
+  /// 남는 가장자리(세워 든 아이패드의 위아래, 눕혀 든 아이패드의 양옆)는 밤색으로 비운다
+  private func room(_ all: CGSize) -> CGRect {
+    var s = all
+    if traitCollection.userInterfaceIdiom != .phone || min(all.width, all.height) >= 600 {
+      if part(at) == "g2" { s.width = min(all.width, (all.height * 1.4).rounded(.down)) } else { s.height = min(all.height, (all.width * 1.25).rounded(.down)) }
+    }
+    return CGRect(x: ((all.width - s.width) / 2).rounded(), y: ((all.height - s.height) / 2).rounded(), width: s.width, height: s.height)
   }
   override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); place() }
   override func viewSafeAreaInsetsDidChange() { super.viewSafeAreaInsetsDidChange(); place() }
@@ -209,7 +249,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     if view.backgroundColor != c { view.backgroundColor = c }
   }
 
-  /// 전화기에서 대문은 돌리는 대로, 2안은 세로, 1안과 3안은 가로. 아이패드는 어느 방향이든 된다(세 게임 모두 넓은 화면을 그대로 채운다)
+  /// 전화기에서 대문은 돌리는 대로, 2안은 세로, 1안과 3안은 가로. 아이패드는 어느 방향이든 바로 선다. 게임이 놓일 자리는 room 이 정한다
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
     if traitCollection.userInterfaceIdiom != .phone { return .all }
     switch part(at) {
@@ -315,7 +355,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   private func died(_ what: String, behind: Bool) {
     drop()
     if behind {
-      Log.say("뒤에 있는 동안 " + what)
+      Log.say("뒤에 있는 동안 " + what + " " + Log.clock())
       if isFront { Log.say("조용히 다시 엶"); go(resume) } else { reopen = true }
       return
     }
@@ -324,13 +364,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     goneAt = now
     row = again ? row + 1 : 1
     phone.error(what)
-    Log.say(what + " (\(gone)번째" + (again ? ", 1분 안에 또" : "") + ")")
+    Log.say(what + " (\(gone)번째" + (again ? ", 1분 안에 또" : "") + ") " + Log.clock())
     if !hub && row > 2 {
       at = home
       sorry("게임이 자꾸 멈춥니다.\n다른 앱을 닫거나 전화기를 잠시 식힌 뒤 화면을 눌러 주세요. 다시 엽니다.\n지난 싸움까지의 기록은 그대로입니다.") { [weak self] in self?.go(low) }
       return
     }
-    go(game && !again ? GameViewController.lighter(at) : hub ? home : low)
+    go(game && !again ? GameViewController.lighter(resume) : hub ? home : low)      // 그 게임의 첫 화면(resume)을 연다. 주소에 붙어 있던 '점검 시작'까지 다시 열면, 하던 점검은 제 표를 띄우지만(shared/check.js) 막 끝난 점검은 30분짜리를 저절로 새로 시작한다
     say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : game ? "게임이 멈춰서 그림을 조금 가볍게 하고 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다." : "화면을 다시 열었습니다.")
   }
 
@@ -356,11 +396,11 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     guard message.name == GameViewController.ear, message.webView === web, message.frameInfo.isMainFrame, message.frameInfo.request.url?.scheme == Shelf.scheme,
           let m = message.body as? [String: Any], let t = m["t"] as? String else { return }
     switch t {
-    case "awake": awake((m["v"] as? Bool) ?? false)
+    case "awake": let on = (m["v"] as? Bool) ?? false; awake(on); hear("화면 켜 두기 " + (on ? "켬" : "끔"))
     case "checking": phone.checking = (m["v"] as? Bool) ?? false; phone.mark(front: isFront, part: part(at)); look()      // 점검을 시작한 때도 적어 둔다: 점검표는 '쓰는 중에 꺼짐'을 점검이 시작된 뒤의 일일 때만 싣는다(shared/check.js)
     case "share": if let s = m["v"] as? String { share(s) }
     case "home": if hub { soon(home) }
-    case "buzz": if let s = m["v"] as? String { phone.buzz(s) }
+    case "buzz": if let s = m["v"] as? String { phone.buzz(s); hear("진동 " + s) }
     case "error": if let s = m["v"] as? String { phone.error(s); Log.say("화면 오류: " + s) }
     case "blank": if let v = message.webView { let back = (m["v"] as? Bool) ?? false; DispatchQueue.main.async { [weak self] in self?.blank(v, back) } }      // 부르고 있는 웹 화면을 그 자리에서 버리지 않으려고 조금 뒤에
     #if DEBUG
@@ -368,6 +408,14 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     #endif
     default: break
     }
+  }
+
+  /// 시험: 게임의 부탁이 앱까지 왔는지 적는다. 시험기에는 진동 장치가 없어 울림은 볼 수 없지만, 어떤 무늬가 왔는지는 볼 수 있다
+  private func hear(_ what: String) {
+    #if DEBUG
+    heard += 1
+    if heard <= 60 { Log.say("앱이 받음: " + String(what.prefix(120))) }
+    #endif
   }
 
   /// 전화기의 지금 사정을 게임에 밀어 넣는다. 게임은 window.OrehPhone.status() 로 바로 읽는다
@@ -524,12 +572,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
   }
 
-  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다. 게임 대신 안내 글이 떠 있으면 그 글을 누른 것으로 한다.
+  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다. 게임 대신 안내 글이 떠 있으면 그 글을 누른 것으로 한다. '#window' 라고만 적혀 있으면 창이 닫혔다가 다시 열린 것으로 한다.
   /// 시간을 정해 두고 시키지 않는 까닭: 빌린 맥이 느릴 때는 화면을 찍기도 전에 다음 일로 넘어가 버린다
   private static let box = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("oreh-do.js")
   @objc private func errand() {
     guard let js = try? String(contentsOf: GameViewController.box, encoding: .utf8) else { return }
     try? FileManager.default.removeItem(at: GameViewController.box)
+    if js == "#window" { Log.say("시킨 일: 창을 닫았다가 다시 열기"); (view.window?.windowScene?.delegate as? SceneDelegate)?.reconnect(); return }
     guard let v = web else { Log.say("시킨 일: 웹 화면 없음, 안내 글 " + (note == nil ? "없음" : "있음")); note?.sendActions(for: .touchUpInside); return }
     Log.say("시킨 일: " + String(js.prefix(90)))
     v.evaluateJavaScript(js) { r, e in Log.say("시킨 일의 답: " + (r.map { String(describing: $0) } ?? "-") + (e.map { " 오류 " + String(describing: $0) } ?? "")) }

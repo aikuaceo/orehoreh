@@ -4,22 +4,24 @@
 #   smoke.sh boot                  시험기를 켜고 앱을 깐다. 파수꾼(guard.sh)도 이때 세운다
 #   smoke.sh hub                   대문이 뜨는지, 바깥 주소가 막히는지, 대문에서 게임을 고르면 앞의 웹 화면이 버려지는지
 #   smoke.sh background            뒤로 보내면 멈추고 앞으로 오면 이어지는지       (hub 다음에)
-#   smoke.sh webdeath              게임을 그리던 과정이 죽으면 한 번은 가볍게 다시 열고, 곧 또 죽으면 대문으로 가는지      (background 다음에)
-#   smoke.sh bridge                다리(진동, 게임 고르기, 결과 보내기)와 바깥 링크
+#   smoke.sh webdeath              게임을 그리던 과정이 죽으면 한 번은 가볍게 다시 열어 그리고, 곧 또 죽으면 대문으로 가는지      (background 다음에)
+#   smoke.sh bridge                다리(진동과 화면 켜 두기가 앱까지 오는지, 게임 고르기, 결과 보내기)와 바깥 링크
 #   smoke.sh restore               뒤에 있는 동안 닫힌 앱을 다시 켜면 하던 게임으로 가는지, 놀던 기록이 남는지
-#   smoke.sh store <g1 g2 g3 …>    정식 출시용으로 묶은 앱들을 차례로 켜서: 첫 화면이 뜨는지, 시험용 값을 주어도 듣지 않는지
+#   smoke.sh store <g1 g2 g3 …>    정식 출시용으로 묶은 앱을 켜서: 첫 화면이 뜨는지, 시험용 값을 주어도 듣지 않는지. 한 갈래에서 하나씩만, 맨 끝에 한다
 #   smoke.sh gpudeath <g1|g2|g3>   그림을 맡는 과정만 죽여(싸우는 도중에, 그리고 뒤에 있는 동안에), 앱이 알아차리고 같은 게임을 다시 여는지
-#   smoke.sh sheets <game …>       1안의 병사 그림을 적은 만큼 새로 담고 버려(전투를 그만큼 옮긴 것과 같다) 메모리가 어디까지 커졌다가 제자리로 돌아오는지
 #   smoke.sh game <g1|g2|g3>       그 게임의 첫 화면까지, 그리고 게임에 들어 있는 '점검'(스스로 싸우기, shared/check.js)으로 싸움까지
 #   smoke.sh apps                  게임 하나만 담은 앱 셋이 나란히 깔렸는지: 이름표, 홈 화면의 이름, 아이콘, 방향, 대문이 들어 있지 않은지
-#   smoke.sh solo <g1|g2|g3>       그 게임만 담은 앱에서: 켜자마자 그 게임인지, '게임 고르기'가 없는지, '발열 점검'이 여닫히는지, 다른 쪽으로 가는 링크에 끌려가지 않는지. 그다음은 game 과 같다
-#   smoke.sh titles <g1 g2 g3 …>   게임 하나만 담은 앱들을 차례로 켜서 첫 화면이 그려지는지만(아이패드에서 쓴다)
+#   smoke.sh solo <g1|g2|g3>       그 게임만 담은 앱에서: 켜자마자 그 게임인지, '게임 고르기'가 없는지, '발열 점검'이 여닫히는지, 다른 쪽으로 가는 링크에 끌려가지 않는지. 그다음은 game 과 같고,
+#                                  끝으로 두 전투를 번갈아 네 번 열어 메모리가 쌓이지 않는지(again)
+#   smoke.sh titles <g1 g2 g3 …>   게임 하나만 담은 앱들을 차례로 켜서 첫 화면이 그려지는지, 눕지 않고 바로 서 있는지만
+#   smoke.sh wide <g1 g2 g3 …>     눕혀 든 아이패드에서도 그런지
+#   smoke.sh window <g1|g2|g3>     창만 닫혔다가 다시 열리면(아이폰이 뒤에 있던 창을 거두어 갔을 때) 앞의 게임이 통째로 버려지고 새것 하나만 남는지
 #   smoke.sh deaths <g1|g2|g3>     그 게임만 담은 앱에서: 화면 과정이 세 번 잇따라 죽으면 저절로 다시 열지 않고 안내 글을 띄우는지, 누르면 다시 열리는지
 #   smoke.sh cut <g1|g2|g3>        그 게임만 담은 앱에서: 점검하던 도중에 앱이 통째로 꺼지면, 다시 켰을 때 그때까지 적은 것과 '쓰는 중에 꺼짐'이 점검표에 나오는지
 #   smoke.sh finish                결과를 모아 찍는다. 안 된 것이 하나라도 있으면 1 로 끝난다
 #
 # 받는 값(환경): OREH_OUT 결과 폴더, OREH_APPS 묶은 앱들의 폴더(<이름>/Keepers.app, build.sh 가 놓은 것. 모두 깐다), OREH_DEV 시험기의 번호(UDID)
-# 화면은 shots/, 앱이 남긴 줄은 logs/, 된 것과 안 된 것은 result.txt 에 한 줄씩 남는다.
+# 화면은 shots/, 앱이 남긴 줄은 logs/, 된 것과 안 된 것은 result.txt 에 한 줄씩 남는다. state/killed 에는 시험이 일부러 죽인 때와 그때의 기록을 적는다(read.py 의 lost 가 저절로 죽은 것을 가려낼 때 쓴다).
 # 손으로 누르는 일은 여기서 할 수 없다. 대신 시험용으로 묶은 앱이 받는 것을 쓴다(App/GameViewController.swift 의 끝):
 #   OREH_OPEN 처음 열 곳   OREH_PROBE=1 5초마다 화면의 사정 적기   OREH_BOX=1 화면에 시킬 일을 파일로 받기(아래의 ask)   OREH_NETTEST=1 바깥 주소가 막히는지
 #   OREH_FPS 1초에 그 장수까지만 그리기. 셈틀 3개짜리 맥에서 3D 게임이 마음껏 그리면 다른 일(찍기, GitHub 와 말하기)이 모두 멈춘다. 그래서 여기서 잰 장수는 게임의 빠르기가 아니다
@@ -50,6 +52,7 @@ seen() { till "$2" has "$1"; }                                                  
 painted() { fresh | grep -F '살핌 {' | tail -1 | grep -qE '"n":[{]"raf":[0-9]+,"drawn":[1-9]'; }
 fights() { fresh > "$STATE/fresh.txt"; python3 "$HERE/read.py" fighting "$1" "$STATE/fresh.txt" > /dev/null; }      # 새로 나온 줄만 보아, 싸움의 시계가 가고 있는가
 drawn() { till "$1" painted; }                                                   # drawn <초>: 지금 화면을 게임이 실제로 그리기 시작할 때까지. '첫 화면'이라고 말한 뒤에도 첫 장이 그려지기까지는 몇 초 걸리고, 그동안은 가림막만 보인다
+titled() { seen "\"href\":\"oreh://app/$1\",\"ready\":true,\"screen\":\"title\"" 150 && drawn 60; }      # 그 주소의 첫 화면이 그려질 때까지
 tell() { fresh | grep -F "$@" | cut -c1-240 | tail -6 | tr '\n' ' '; }           # 그 글이 든 줄 몇 개를 한 줄로
 probe() { fresh | grep -F '살핌 {' | tail -1 | cut -c1-"${1:-700}"; }
 webpid() { python3 "$HERE/read.py" last pid "$LOG" | cut -d/ -f1; }              # 지금 웹 화면을 그리는 과정의 번호
@@ -67,7 +70,8 @@ apppid() { pgrep -f "$DEV/data/Containers/Bundle/Application/.*/Keepers\.app/Kee
 mem() { local m; m=$(python3 "$HERE/read.py" last mem "$LOG"); echo "앱/웹 화면/그림 ${m:-?}MB"; }      # 세 과정이 지금 쥔 메모리
 
 # 맥이 숨을 돌릴 때까지 기다린다: calm <가장 길게, 초>.  셈틀 3개면 모두 300%. 맨 뒤로 물린 일꾼(차례 10 아래)은 우리를 막지 않으므로 세지 않는다
-calm() { local t0=$SECONDS k; while :; do k=$(ps -Axo pri,pcpu 2> /dev/null | awk '$1 > 10 {s += $2} END {printf "%d", s}'); if [ "${k:-999}" -le 170 ] || [ $((SECONDS - t0)) -ge "$1" ]; then break; fi; sleep 5; done; say "맥이 쓰는 셈틀 ${k:-?}% ($((SECONDS - t0))초 기다림)"; }
+# 부담(지난 1분 동안 차례를 기다린 것의 수)도 본다. 갓 켠 시험기에서 부담이 100 을 넘을 때 1안을 열었더니, 그림을 맡는 과정이 제때 대답하지 못해 웹킷이 그것을 끈 적이 있다(아이패드 갈래에서 한 번)
+calm() { local t0=$SECONDS k l; while :; do k=$(ps -Axo pri,pcpu 2> /dev/null | awk '$1 > 10 {s += $2} END {printf "%d", s}'); l=$(sysctl -n vm.loadavg 2> /dev/null | awk '{printf "%d", $2}'); if { [ "${k:-999}" -le 170 ] && [ "${l:-0}" -le 70 ]; } || [ $((SECONDS - t0)) -ge "$1" ]; then break; fi; sleep 5; done; say "맥이 쓰는 셈틀 ${k:-?}%, 부담 ${l:-?} ($((SECONDS - t0))초 기다림)"; }
 
 # 그림을 맡는 과정이 도중에 죽고 새로 켜졌으면, 까닭을 시험기의 기록에서 찾아 적는다
 swapped() {
@@ -107,7 +111,12 @@ why() { if [ -s "$LOG" ]; then return; fi; say "앱이 남긴 줄이 없음. 시
 away() { sim 60 launch "$DEV" com.apple.Preferences > /dev/null 2>&1 || say "설정 앱을 열지 못함"; }         # 뒤로 보내기: 설정 앱을 앞에 연다
 back() { sim 60 launch "$DEV" "$BID" > /dev/null 2>&1 || say "앱을 앞으로 부르지 못함"; }
 # 웹 화면을 그리는 과정만 골라 죽인다: 메모리가 모자라 아이폰이 죽였을 때와 같은 일이 앱에 일어난다
-killweb() { local p; p=$(webpid); if lives "$p"; then kill -9 "$p" && echo "$LOG" >> "$STATE/killed" && say "웹 화면 과정 $p 를 죽임"; else say "죽일 웹 화면 과정을 찾지 못함(${p:-없음})"; fi; }
+killed() { echo "$(date +%H:%M:%S) $LOG" >> "$STATE/killed"; }
+killweb() { local p; p=$(webpid); if lives "$p"; then kill -9 "$p" && killed && say "웹 화면 과정 $p 를 죽임"; else say "죽일 웹 화면 과정을 찾지 못함(${p:-없음})"; fi; }
+# 웹 화면에게 버린 것을 지금 치우라고 한다(웹킷이 시험을 위해 들어 주는 말이다). 치우는 때는 웹킷이 알아서 정하므로 그냥 재면 이미 버린 것까지 쥐고 있는 것으로 보일 때가 있다
+tidy() { local p a; p="$(webpid)/$(gpupid)"; a=$(python3 "$HERE/read.py" foot "$p"); sim 30 spawn "$DEV" notifyutil -p com.apple.WebKit.fullGC > "$LOGS/tidy.txt" 2>&1 || say "치우라는 말이 닿지 않음: $(tail -1 "$LOGS/tidy.txt" | cut -c1-160)"; sleep 4; say "버린 것을 치우라고 함: 웹 화면과 그림 ${a}MB → $(python3 "$HERE/read.py" foot "$p")MB"; }
+rested() { sleep 8; tidy >&2; here; sleep 11; python3 "$HERE/read.py" rest "$LOG" "$MARK"; }      # 지금 화면이 가만히 있을 때의 메모리: 웹 화면과 그림(MB)
+gone() { local k=0; while lives "$1" && [ "$k" -lt 20 ]; do k=$((k + 1)); sleep 1; done; ! lives "$1"; }      # 그 과정이 20초 안에 사라지는가
 
 # 시험과 상관없는 시험기 속 일꾼(위젯, 시리, 건강, 뉴스 …)을 내보낸다: hush <가장 길게, 초>.  이름은 sim.py 가 골라, 맥을 많이 쓰는 것부터 적어 두었다.
 # 갓 만든 시험기는 처음 켜질 때 이들이 한꺼번에 돌아 맥의 셈틀과 메모리를 다 써 버린다(위젯 하나에 250MB, 수십 개). 두 번 부르면 앞에서 못 내보낸 것만 다시 해 본다
@@ -148,7 +157,7 @@ part_boot() {
 }
 
 part_hub() {
-  local p q k; calm 90; within 420
+  local p q; quit; BID="$ID"; calm 90; within 420
   if NETTEST=1 launch 01-hub 'hub/index.html'; then note launch PASS "앱이 켜짐"; else note launch FAIL "$(tail -2 "$LOGS/01-hub.launch" | tr '\n' ' ')"; return; fi
   if seen "다 열림 $ROOT/hub/index.html" 150 && seen '"href":"oreh://app/hub/index.html"' 20; then
     sleep 3; if shot 01-hub; then note hub PASS "대문이 뜸. $(probe 420)"; else note hub FAIL "대문은 열렸다는데 화면이 비었거나 찍지 못함. $(probe 420)"; fi
@@ -160,8 +169,8 @@ part_hub() {
   p=$(webpid)
   if ask 'document.querySelector("a.game.g1").click();"clicked"' 30 && seen "열기 $ROOT/g1/index.html" 30; then note hub-to-game PASS "대문의 1안 그림을 누르니 새 웹 화면으로 1안이 열림"; else note hub-to-game FAIL "$(tell '시킨 일')"; return; fi
   if seen '"href":"oreh://app/g1/index.html","ready":true,"screen":"title"' 150 && drawn 60; then sleep 3; shot 03-g1-from-hub; fi
-  q=$(webpid); seen '살아 있는 웹 화면 ' 15; k=0; while lives "$p" && [ "$k" -lt 20 ]; do k=$((k + 1)); sleep 1; done
-  if fresh | grep -F '살아 있는 웹 화면' | tail -1 | grep -qF '웹 화면 1개' && ! lives "$p" && [ "$p" != "$q" ]; then note old-game-dropped PASS "대문의 과정 $p 는 사라지고 1안의 과정 $q 만 남음. 메모리: $(mem)"; else note old-game-dropped FAIL "앞의 과정 $p $(lives "$p" && echo '살아 있음' || echo '사라짐'), 지금 $q, $(tell '살아 있는 웹 화면')"; fi; swapped
+  q=$(webpid); seen '살아 있는 웹 화면 ' 15
+  if gone "$p" && fresh | grep -F '살아 있는 웹 화면' | tail -1 | grep -qF '웹 화면 1개' && [ "$p" != "$q" ]; then note old-game-dropped PASS "대문의 과정 $p 는 사라지고 1안의 과정 $q 만 남음. 메모리: $(mem)"; else note old-game-dropped FAIL "앞의 과정 $p $(lives "$p" && echo '살아 있음' || echo '사라짐'), 지금 $q, $(tell '살아 있는 웹 화면')"; fi; swapped
 }
 
 part_background() {
@@ -183,13 +192,14 @@ upright() {
 }
 
 part_webdeath() {
-  local a k; within 220; a=$(apppid); here; killweb
+  local a k s; within 400; a=$(apppid); here; killweb
   if seen '화면 과정이 닫힘 (1번째' 30 && seen "열기 $ROOT/g1/index.html?q=low" 10; then
-    sleep 1; shot 06-reopened-toast; note reopen-lighter PASS "$(tell -e '닫힘' -e '열기')"
+    s=$(tell -e '닫힘' -e '열기'); sleep 1; shot 06-reopened-toast
+    if titled 'g1/index.html?q=low' && sleep 1 && shot 07-g1-lighter; then note reopen-lighter PASS "가볍게 다시 연 1안의 첫 화면이 그려짐(07-g1-lighter). $s"; else shot 07-g1-lighter 1; note reopen-lighter FAIL "다시 열었으나 그려지지 않음. $s $(probe 520)"; fi
   else
     note reopen-lighter FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; return
   fi
-  seen '"href":"oreh://app/g1/index.html?q=low","ready":true' 40; shot 07-g1-lighter; here; killweb
+  here; killweb
   if seen '화면 과정이 닫힘' 25 && ! fresh | grep -qF '1분 안에 또'; then say "다시 여는 데 1분이 넘어 앱이 처음으로 셈. 바로 한 번 더"; here; seen '살핌 {"href":"oreh://app/g1/' 40; here; killweb; fi
   if seen '1분 안에 또' 25 && seen "다 열림 $ROOT/hub/index.html" 40; then note twice-to-hub PASS "$(tell -e '닫힘' -e '열기')"; upright; shot 08-hub-after-two; else shot 08-hub-after-two; note twice-to-hub FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; fi
   k=$(apppid); if [ -n "$a" ] && [ "$a" = "$k" ]; then note app-survives PASS "그동안 앱(과정 $a)은 한 번도 꺼지지 않음"; else note app-survives FAIL "앱 과정이 ${a:-없음} 에서 ${k:-없음} 으로 바뀜"; fi
@@ -199,13 +209,16 @@ part_bridge() {
   local n; within 380
   if ! { launch 11-bridge 'g2/index.html' && seen '"ready":true,"screen":"title"' 150; }; then note bridge-calls FAIL "2안이 열리지 않음: $(fresh | tail -3 | cut -c1-240 | tr '\n' ' ')"; return; fi
   if ask 'var P=window.OrehPhone;[navigator.vibrate(30),navigator.vibrate([20,40,20]),navigator.vibrate(0),P.buzz(JSON.stringify([[60,128],[40,0],[120,255]])),P.awake(true),typeof P.status,typeof P.share,typeof P.checking,Object.keys(JSON.parse(P.status())).join("+")].join(" ")' 30 \
-     && fresh | grep -qF '시킨 일의 답: true true true' && [ -n "$(apppid)" ]; then note bridge-calls PASS "$(tell '시킨 일의 답: true') (시험기에는 진동 장치가 없어 울림은 확인 못 함)"; else note bridge-calls FAIL "$(tell '시킨 일')"; fi
+     && has '시킨 일의 답: true true true' && [ -n "$(apppid)" ]; then note bridge-calls PASS "$(tell '시킨 일의 답: true')"; else note bridge-calls FAIL "$(tell '시킨 일')"; fi
+  # 답은 화면 안의 일이다. 앱까지 왔는지는 앱이 받아서 적은 줄로 본다. 차례대로 오므로 마지막 것(화면 켜 두기)을 기다린다
+  if seen '앱이 받음: 화면 켜 두기 켬' 15 && has '앱이 받음: 진동 [[30,230]]' && has '앱이 받음: 진동 [[20,190],[40,0],[20,190]]' && has '앱이 받음: 진동 []' && has '앱이 받음: 진동 [[60,128],[40,0],[120,255]]'; then note bridge-arrives PASS "진동 무늬 넷과 화면 켜 두기가 앱까지 그대로 옴: $(fresh | grep -F '앱이 받음: ' | cut -c8-90 | tail -5 | tr '\n' ' ') (시험기에는 진동 장치가 없어 울림은 확인 못 함)"
+  else note bridge-arrives FAIL "$(fresh | grep -F '앱이 받음: ' | cut -c8-120 | tail -6 | tr '\n' ' ')"; fi
   if ask 'window.OrehPhone.home();"home"' 30 && seen "다 열림 $ROOT/hub/index.html" 90; then
     seen '살아 있는 웹 화면' 15; sleep 2; shot 11-home-hub; n=$(fresh | grep -F '살아 있는 웹 화면' | tail -1)
     case "$n" in *"웹 화면 1개"*) note bridge-home PASS "2안에서 home() 을 부르니 대문으로 옴. $n" ;; *) note bridge-home FAIL "대문으로는 왔으나 ${n:-웹 화면 수를 적은 줄이 없음}" ;; esac
   else shot 11-home-hub 1; note bridge-home FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; return; fi
   if ask 'window.OrehPhone.share("「지켜낸 사람들」 점검 결과 (시험으로 띄운 글입니다)");"shared"' 30; then
-    sleep 8; if shot 12-share-sheet; then note share-sheet PASS "share() 를 부른 뒤의 화면을 찍음(12-share-sheet 를 눈으로 볼 것)"; else note share-sheet FAIL "보내기 창을 찍지 못함"; fi
+    sleep 8; if shot 12-share-sheet && n=$(lim 40 python3 "$HERE/read.py" differ "$SHOTS/11-home-hub.png" "$SHOTS/12-share-sheet.png"); then note share-sheet PASS "share() 를 부르니 화면의 ${n} 가 달라짐: 보내기 창이 뜸(12-share-sheet)"; else note share-sheet FAIL "보내기 창이 뜨지 않았거나 찍지 못함(앞의 그림과 다른 점 ${n:-?})"; fi
   else note share-sheet FAIL "$(tell '시킨 일')"; fi
   if ask 'location.href="https://example.com/";"link"' 30 && seen '바깥 링크를 사파리로 넘김 example.com' 30 && seen '앞에서 물러남' 40; then
     sleep 8; shot 13-safari; note link-to-safari PASS "$(tell -e '사파리' -e '물러남') (13-safari 를 눈으로 볼 것)"
@@ -234,7 +247,7 @@ play() {
   if ! NETTEST=1 launch "20-$g-title" "$first"; then note "$g-title" FAIL "앱이 켜지지 않음"; return; fi; t0=$SECONDS
   if seen '"ready":true,"screen":"title"' 150 && drawn 60; then
     t0=$((SECONDS - t0)); sleep 3; if shot "20-$g-title"; then note "$g-title" PASS "${t0}초 안에 첫 화면이 그려짐. 메모리: $(mem). $(probe 520)"; else note "$g-title" FAIL "첫 화면이라는데 화면이 비었거나 찍지 못함. $(probe 520)"; fi
-    if [ -z "$first" ]; then alone "$g"; fi
+    if [ -z "$first" ]; then upright_game "$g-stands" "$g" "아이폰에서 게임이 제 방향으로 섬"; alone "$g"; fi
   else shot "20-$g-title" 1; why; note "$g-title" FAIL "첫 화면이 되지 않았거나 그려지지 않음. 마지막 살핌: $(probe)"; fi
   swapped; sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 60
   # ② 싸움: 2분 동안 스스로 싸우게 하고 10초쯤마다 찍는다. 찍기 앞과 뒤에 모두 싸움의 시계가 흐르고 있었던 그림만 '싸우는 그림'으로 친다
@@ -255,8 +268,28 @@ play() {
   if fresh | grep -qF '점검 결과'; then note "$g-check-finished" PASS "점검이 끝까지 돌아 결과표가 뜸"; else note "$g-check-finished" FAIL "점검이 끝나지 않음. 마지막 살핌: $(probe)"; return; fi
   # ③ 그 게임만 담은 앱에서 결과를 닫으면 대문이 아니라 그 게임의 첫 화면으로 돌아온다
   if [ -n "$first" ]; then return; fi
-  if ask 'var b=document.querySelectorAll("#oc .sheet .r button");b[b.length-1].click();"closed"' 30 && seen "\"href\":\"oreh://app/$g/index.html\",\"ready\":true,\"screen\":\"title\"" 90 && drawn 60 && sleep 2 && shot "33-$g-back"; then note "$g-back-to-title" PASS "결과를 닫으니 그 게임의 첫 화면으로 돌아옴(33-$g-back)"; else note "$g-back-to-title" FAIL "$(tell '시킨 일') 마지막 살핌: $(probe)"; fi
+  if ask 'var b=document.querySelectorAll("#oc .sheet .r button");b[b.length-1].click();"closed"' 30 && titled "$g/index.html" && sleep 2 && shot "33-$g-back"; then note "$g-back-to-title" PASS "결과를 닫으니 그 게임의 첫 화면으로 돌아옴(33-$g-back)"; else note "$g-back-to-title" FAIL "$(tell '시킨 일') 마지막 살핌: $(probe)"; return; fi
+  again "$g"
 }
+
+# ④ 오래 놀아도 메모리가 쌓이지 않는가. 점검을 마치고 돌아온 첫 화면에서 재고, 두 전투를 번갈아 네 번 열고(ci/again.js), 첫 화면을 다시 열어 또 잰다. 이 모두가 웹 화면의 같은 과정에서 일어난다.
+#   쌓인다고 보는 때: 같은 전투를 마치고 쉴 때의 메모리가 한 바퀴 더 돈 뒤에 60MB 넘게 늘었거나, 첫 화면의 메모리가 60MB 넘게 늘고 1분이 지나도 돌아오지 않을 때
+# 전투를 여는 동안 어디까지 커지는지도 쉬지 않고 잰다(맥이 세어 주는 값이고, 아이폰이 앱을 끌 때 보는 것과 같은 값이다). 그림이 600MB 를 넘으면 메모리가 작은 아이폰에서 위험하므로 사람이 보게 한다(LOOK)
+again() {
+  local g="$1" p m k n r f w0 x0 w1=0 x1=0 top bad=""; within 480; f=$(python3 "$HERE/read.py" last mem "$LOGS/20-$g-title.err" | cut -d/ -f2-); read -r w0 x0 <<< "$(rested)"; p="$(webpid)/$(gpupid)"
+  if ! give "$(cat "$HERE/again.js")(4,16)"; then note "$g-memory" FAIL "시키지 못함"; return; fi; m="$MARK"
+  lim 400 python3 "$HERE/read.py" peak "$p" "$LOG" "$m" 380 > "$STATE/peak.txt" 2>&1 & k=$!
+  for n in 2 4; do if till 220 turned "$n"; then sleep 2; tidy; fi; done      # 한 바퀴에 한 번만 치우게 한다. 버린 것이 남은 채로 다음 전투를 열 때 어디까지 커지는지도 보아야 하므로
+  wait "$k" || bad=1; top=$(tail -1 "$STATE/peak.txt"); r=$(python3 "$HERE/read.py" again "$LOG" "$m") || bad=1; r=$(echo "$r" | tr '\n' ' '); shot "34-$g-after-again" 1
+  if ask 'location.replace(location.pathname);"reload"' 30 && titled "$g/index.html"; then
+    for n in 1 2 3; do read -r w1 x1 <<< "$(rested)"; if [ "${w1:-9999}" -le $((${w0:-0} + 60)) ] && [ "${x1:-9999}" -le $((${x0:-0} + 60)) ]; then break; fi; if [ "$n" = 3 ]; then bad=1; fi; done
+  else bad=1; fi
+  if [ "${w1:-0}" -eq 0 ] || [ "$(webpid)/$(gpupid)" != "$p" ]; then bad=1; fi
+  r="전투 넷을 이어 열었다 닫음: ${r}첫 화면의 웹 화면/그림은 처음 켰을 때 ${f:-?}MB, 점검 뒤 ${w0:-?}/${x0:-?}MB, 전투 넷 뒤 ${w1:-?}/${x1:-?}MB (과정 $p → $(webpid)/$(gpupid)). $(tail -n +"$((m + 1))" "$LOG" | grep -F '되풀이 멈춤' | cut -c8-200)"
+  if [ -z "$bad" ]; then note "$g-memory" PASS "$r"; else note "$g-memory" FAIL "$r"; fi
+  r=$(echo "$top" | sed -n 's/.*그림 \([0-9]*\)MB (.*/\1/p'); if [ "${r:-9999}" -gt 600 ]; then note "$g-peak" LOOK "전투를 여는 동안 메모리가 크게 부풂: ${top:-재지 못함}"; else note "$g-peak" PASS "전투를 여는 동안에도 메모리가 크게 부풀지 않음: $top"; fi; swapped
+}
+turned() { fresh | grep -qE "화면 경고: 되풀이 (${1}번째 전투를 마침|끝|멈춤)"; }
 
 # 게임 하나만 담은 앱의 첫 화면에서 볼 것. 지금 화면은 처음 켠 그대로여야 한다
 alone() {
@@ -283,22 +316,55 @@ part_apps() {
   BID="$ID.g3.test"; launch 09-home '' && seen '다 열림' 60; sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; sleep 5; shot 09-home-screen 1; return 0
 }
 
-# 게임 하나만 담은 앱들을 차례로 켜서 첫 화면만 본다(아이패드): titles <g1 g2 g3 …>
+# 게임 하나만 담은 앱들을 차례로 켜서 첫 화면만 본다: titles <g1 g2 g3 …>.  세워 든 아이패드에서도 가로 게임이 옆으로 눕지 않고 바로 서야 한다(App/GameViewController.swift 의 room)
 part_titles() {
-  local g; within 540
+  local g; quit; calm 90; within 540
   for g in "$@"; do
     quit; BID="$ID.$g.test"
-    if launch "50-$g-title" '' && seen "\"href\":\"oreh://app/$g/index.html\",\"ready\":true,\"screen\":\"title\"" 120 && drawn 60 && sleep 3 && shot "50-$g-title"; then note "$g-own-title" PASS "그 게임만 담은 앱을 켜니 첫 화면이 그려짐(50-$g-title). 화면 $(python3 "$HERE/read.py" last size "$LOG"), 메모리: $(mem)"
+    if launch "50-$g-title" '' && titled "$g/index.html" && sleep 3 && shot "50-$g-title"; then upright_game "$g-own-title" "$g" "그 게임만 담은 앱을 켜니 첫 화면이 그려짐(50-$g-title)"
     else shot "50-$g-title" 1; why; note "$g-own-title" FAIL "첫 화면이 되지 않았거나 그려지지 않음. 마지막 살핌: $(probe)"; fi
   done
 }
+upright_game() { local z; if z=$(python3 "$HERE/read.py" stands "$2" "$LOG"); then note "$1" PASS "$3. $z, 메모리: $(mem)"; else note "$1" FAIL "$3. $z"; fi; }      # upright_game <이름> <g> <설명>
 
-# 정식 출시용으로 묶은 앱들: store <g1 g2 g3 …>.  시험용 고리가 빠져 있어, 앱이 스스로 남기는 몇 줄과 찍은 화면으로만 본다
-# 장수를 줄이는 고리(OREH_FPS)도 없다. 그냥 두면 그리는 일이 맥을 통째로 차지해 GitHub 와도 말이 끊긴다(셋을 모두 켜 보려다 9분 안에 끝나야 할 일이 20분이 넘도록 끝나지 않았다). 그래서 첫 화면이 가장 가벼운 2안만 켜고, 밖에서 그리는 과정들을 잠깐씩 세워 셋에 하나쯤만 돌게 한다
+# 눕혀 든 아이패드: wide <g1 g2 g3 …>.  시험기를 손으로 돌릴 길이 없다. 그래서 묶은 앱의 설명서(Info.plist)에 가로만 적은 것을 하나 더 만들어 깐다. 가로만 되는 앱을 켜면 시험기가 화면을 눕힌다. 속의 프로그램은 똑같다
+# 시험기가 눕지 않으면 게임의 잘못이 아니므로 LOOK 으로 적는다: 그때는 눕혀 든 아이패드를 확인하지 못한 것이다
+part_wide() {
+  local g a z; quit; calm 30; within 420
+  for g in "$@"; do
+    quit; BID="$ID.$g.test"; a="$OUT/wide/Keepers.app"; rm -rf "$OUT/wide"; mkdir -p "$OUT/wide"; cp -R "$APPS/$g/Keepers.app" "$OUT/wide/"
+    if ! { plutil -replace 'UISupportedInterfaceOrientations~ipad' -json '["UIInterfaceOrientationLandscapeLeft","UIInterfaceOrientationLandscapeRight"]' "$a/Info.plist" && plutil -replace UIRequiresFullScreen -bool YES "$a/Info.plist" \
+         && codesign -f -s - "$a" && sim 120 install "$DEV" "$a"; } > "$LOGS/wide.txt" 2>&1; then note "$g-wide" LOOK "가로만 되는 앱을 깔지 못해 해 보지 못함: $(tail -2 "$LOGS/wide.txt" | tr '\n' ' ')"; continue; fi
+    if launch "52-$g-wide" '' && titled "$g/index.html" && sleep 3 && shot "52-$g-wide"; then
+      z=$(python3 "$HERE/read.py" last size "$LOG")
+      if [ "${z%x*}" -gt "${z#*x}" ] 2> /dev/null; then upright_game "$g-wide" "$g" "눕혀 든 아이패드에서 첫 화면이 그려짐(52-$g-wide)"; else note "$g-wide" LOOK "시험기가 눕지 않아 눕혀 든 아이패드를 보지 못함(자리 ${z:-?})"; fi
+    else shot "52-$g-wide" 1; note "$g-wide" FAIL "첫 화면이 되지 않았거나 그려지지 않음. 마지막 살핌: $(probe)"; fi
+  done
+  quit; rm -rf "$OUT/wide"
+}
+
+# 창만 닫혔다가 다시 열린다: window <g>.  앱은 켜진 채로 아이폰이 뒤에 있던 창을 거두어 갔다가, 앱을 다시 부르면 새 창을 줄 때와 같은 일이다(시험용으로 묶은 앱이 스스로 그렇게 해 본다: App/SceneDelegate.swift 의 reconnect)
+part_window() {
+  local g="$1" p a m s; quit; BID="$ID.$g.test"; calm 30; within 300
+  if ! { launch "49-$g-window" '' && titled "$g/index.html"; }; then note "$g-window" FAIL "첫 화면이 되지 않음: $(probe)"; return; fi
+  p=$(webpid); a=$(apppid); give '#window'; m="$MARK"
+  if seen '창이 닫힘: 게임을 버림' 20 && seen "열기 $ROOT/$g/index.html" 30; then
+    here; if titled "$g/index.html" && seen '살아 있는 웹 화면 ' 15 && sleep 2 && shot "49-$g-window"; then
+      s=$(tail -n +"$((m + 1))" "$LOG" | grep -F -e '창이 닫힘' -e '사라짐' -e '열기 ' -e '살아 있는' | cut -c8-90 | tr '\n' '/')
+      case "$s" in *'게임 화면이 사라짐'*'웹 화면 1개, 게임 화면 1개'*) if gone "$p" && [ "$(apppid)" = "$a" ]; then note "$g-window" PASS "창이 닫히니 앞의 게임(과정 $p)이 통째로 버려지고, 다시 열린 창에서 게임이 하나만 돎(49-$g-window). $s"; return; fi ;; esac
+      note "$g-window" FAIL "앞의 게임이 남음(과정 $p $(lives "$p" && echo '살아 있음' || echo '사라짐')): $s"; return
+    fi
+  fi
+  shot "49-$g-window" 1; note "$g-window" FAIL "창이 닫혔다가 다시 열리지 않음: $(tail -n +"$((m + 1))" "$LOG" | grep -vF '살핌 {' | tail -5 | cut -c1-200 | tr '\n' ' ') $(probe)"
+}
+
+# 정식 출시용으로 묶은 앱: store <g1 g2 g3 …>.  시험용 고리가 빠져 있어, 앱이 스스로 남기는 몇 줄과 찍은 화면으로만 본다
+# 장수를 줄이는 고리(OREH_FPS)도 없다. 그냥 두면 그리는 일이 맥을 통째로 차지해 GitHub 와도 말이 끊긴다(셋을 한 맥에서 내리 켜 보려다 35분 동안 끝나지 않고 기록 없이 잘린 적이 있다). 그래서
+# 한 갈래에서 하나씩만, 다른 것을 다 본 뒤에 켜고, 밖에서 그리는 과정들을 잠깐씩 세워 셋에 하나쯤만 돌게 한다
 WEBKIT='com\.apple\.WebKit\.(WebContent|GPU)'
 leash() { local p k; while [ -e "$STATE/leash" ]; do p=$(pgrep -f "$WEBKIT" | tr '\n' ' '); for k in 1 2 3 4 5; do kill -STOP $p; sleep 0.14; kill -CONT $p; sleep 0.07; done; if [ -z "$p" ]; then sleep 0.5; fi; done > /dev/null 2>&1; }
 part_store() {
-  local g a k l; within 500
+  local g a k l; within 400
   for g in "$@"; do
     quit; calm 30; BID="$ID.$g"; k=0; touch "$STATE/leash"
     # launch 는 시험용 값을 모두 주고 켠다. 정식 출시용은 '점검 싸움부터 열라'는 말(OREH_OPEN)을 듣지 않고 첫 화면을 열어야 하고, 살핌과 상자의 줄도 남기지 않아야 한다
@@ -311,18 +377,17 @@ part_store() {
       fi
       a=$(apppid); rm -f "$STATE/leash"; wait "$l"
     fi
-    if [ -z "$(grep -F '다 열림 ' "$LOG")" ]; then why; note "$g-store" LOOK "정식 출시용이 제시간에 열리지 않음: $(tail -4 "$LOG" | cut -c1-240 | tr '\n' ' ')"; continue; fi
+    if [ -z "$(grep -F '다 열림 ' "$LOG")" ]; then why; shot "60-$g-store" 1; note "$g-store" FAIL "정식 출시용이 제시간에 열리지 않음: $(tail -4 "$LOG" | cut -c1-240 | tr '\n' ' ')"; continue; fi
     if [ "$(grep -F '열기 ' "$LOG" | head -1)" != "[oreh] 열기 $ROOT/$g/index.html" ] || grep -qE '살핌 |상자 |살아 있는 웹 화면|화면 경고|바깥 주소 시험' "$LOG" || [ -z "$a" ]; then note "$g-store" FAIL "시험용 값을 들었거나 앱이 꺼짐(앱 과정 ${a:-없음}): $(head -8 "$LOG" | cut -c1-200 | tr '\n' ' ')"
     elif [ "$k" -gt 0 ]; then note "$g-store" PASS "정식 출시용이 첫 화면을 띄움(60-$g-store). 시험용 값은 듣지 않음: $(cut -c8-160 "$LOG" | tr '\n' '/' | cut -c1-420)"
-    else note "$g-store" LOOK "정식 출시용이 열렸고 시험용 값도 듣지 않으나, 첫 화면을 찍지 못함(맥이 느리거나 화면이 비었음. 60-$g-store 를 눈으로 볼 것)"; fi
+    else note "$g-store" FAIL "정식 출시용이 열렸고 시험용 값도 듣지 않으나, 첫 화면이 그려진 것을 보지 못함(60-$g-store)"; fi
   done
   quit
 }
 
 # 그림을 맡는 과정만 죽여 본다: gpudeath <g>.  메모리가 모자라 아이폰이 그것만 죽이면, 웹 화면은 살아 있어도 게임이 담아 둔 그림이 모두 빈다. 앱이 알아차려(App/bridge.js 의 ⑤) 같은 게임을 다시 열어야 한다
 fight() { ask "window.__game.goto(\"$2\");\"went\"" 30 && till 200 fights "$1"; }       # 첫 화면에서 바로 싸움으로: fight <g> <게임이 아는 이름>
-titled() { seen "\"href\":\"oreh://app/$1\",\"ready\":true,\"screen\":\"title\"" 150 && drawn 60; }      # 그 주소의 첫 화면이 그려질 때까지
-killgpu() { local p; p=$(gpupid); if lives "$p"; then kill -9 "$p" && echo "$LOG" >> "$STATE/killed" && say "그림을 맡는 과정 $p 를 죽임"; else say "죽일 그림 과정을 찾지 못함(${p:-없음})"; return 1; fi; }
+killgpu() { local p; p=$(gpupid); if lives "$p"; then kill -9 "$p" && killed && say "그림을 맡는 과정 $p 를 죽임"; else say "죽일 그림 과정을 찾지 못함(${p:-없음})"; return 1; fi; }
 part_gpudeath() {
   local g="$1" to a s m w="앱이 알아차려"; case "$g" in g1) to=battle:chuncheon ;; g2) to=mission:chuncheon ;; *) to=field:chuncheon ;; esac
   quit; BID="$ID"; calm 60; within 660
@@ -343,21 +408,6 @@ part_gpudeath() {
   else shot "45-$g-gpu-after" 1; note "$g-gpudeath" FAIL "앱이 알아차리지 못함: $(fresh | grep -vF '살핌 {' | tail -5 | cut -c1-200 | tr '\n' ' ') $(probe)"; fi
   quit      # 일부러 죽인 뒤 다시 열 때까지 게임이 남긴 오류는 탓하지 않는다: 이름을 바꾸어 적는다
   awk -v m="$m" 'NR == m + 1 || index($0, "앞에서 물러남") { bad = 1 } index($0, "열기 ") { bad = 0 } NR > m && bad { sub(/화면 오류: /, "화면 오류(일부러 죽인 뒤): ") } { print }' "$LOG" > "$LOG.new" && mv "$LOG.new" "$LOG"
-}
-
-# 1안의 그림 담기를 되풀이하며 메모리를 잰다: sheets <game|copy|plain …>.  방법의 뜻은 ci/sheets.js 에. 게임에 들어 있는 것은 game 이고, 나머지는 더 나은 길이 있는지 견주어 보는 것이다
-part_sheets() {
-  local p how k r w g w0 g0 n=0 bad=""; quit; BID="$ID"; within 540
-  if ! { launch 70-sheets 'g1/index.html' && seen '"ready":true,"screen":"title"' 150 && drawn 60; }; then note sheets FAIL "1안이 열리지 않음: $(probe)"; return; fi
-  sleep 6; p="$(webpid)/$(gpupid)"; read -r w0 g0 <<< "$(python3 "$HERE/read.py" foot "$p")"; say "담기 전: 웹 화면 ${w0}MB, 그림 ${g0}MB"; : > "$LOGS/sheets.txt"
-  for how in "$@"; do
-    if [ "$SECONDS" -ge "$END" ]; then break; fi; give "$(cat "$HERE/sheets.js")(\"$how\")"
-    for k in 담기 올리기; do r=$(lim 90 python3 "$HERE/read.py" peak "$p" "$LOG" "$MARK" "그림 $k $how " 70) || bad=1; say "$r"; echo "$r" >> "$LOGS/sheets.txt"; if [ -n "$bad" ]; then break 2; fi; done
-    till 30 has "그림 버리기 $how"; sleep 6; n=$((n + 1))
-  done
-  for k in 1 2 3 4 5 6; do read -r w g <<< "$(python3 "$HERE/read.py" foot "$p")"; if [ "${g:-0}" -gt 0 ] && [ "$g" -lt $((g0 + 150)) ] && [ "$w" -lt $((w0 + 250)) ]; then break; fi; sleep 5; done      # 놓아 준 것이 돌아올 시간
-  shot 70-g1-after-sheets || bad=1; r="${n}번 담고 버리기 전과 뒤: 웹 화면 ${w0}→${w}MB, 그림 ${g0}→${g}MB. $(tr '\n' '/' < "$LOGS/sheets.txt")"
-  if [ "$n" = "$#" ] && [ -z "$bad" ] && [ "$(webpid)/$(gpupid)" = "$p" ] && [ "${g:-0}" -gt 0 ] && [ "$g" -lt $((g0 + 150)) ] && [ "$w" -lt $((w0 + 250)) ]; then note sheets PASS "$r"; elif [ -n "$(apppid)" ]; then note sheets LOOK "${n}번 마침, 과정 $p → $(webpid)/$(gpupid). $r"; else note sheets FAIL "앱이 꺼짐. ${n}번 마침. $r"; fi; swapped
 }
 
 part_deaths() {
@@ -389,10 +439,10 @@ part_cut() {
 }
 
 part_finish() {
-  local n; within 150; touch "$STATE/stop"
-  # 시험이 죽이지 않았는데 죽은 과정: 앱이 알아차려 다시 열었더라도 놀던 사람은 하던 싸움을 잃는다. 맥이 몇십 초씩 멈추는 날에 한 번은 있을 수 있으므로 눈으로 보게 하고(LOOK), 두 번이면 빨간색으로 끝낸다
-  n=$(python3 "$HERE/read.py" lost "$STATE/killed" "$LOGS"/*.err)
-  case $? in 0) note nothing-lost PASS "시험이 일부러 죽인 것 말고는 웹 화면이나 그림을 맡는 과정이 죽은 적이 없음" ;; 1) note nothing-lost LOOK "시험이 시키지 않았는데 과정이 한 번 죽었고, 앱이 알아차려 같은 게임을 다시 엶: $n" ;; *) note nothing-lost FAIL "시험이 시키지 않았는데 과정이 여러 번 죽음: $n" ;; esac
+  local n k did; within 150; touch "$STATE/stop"; did=$(grep '^PASS ' "$RESULT" | grep -cvE '^PASS (boot|install) ')      # 여기서 스스로 적는 것을 빼고, 정말 해 본 것이 몇 가지인가
+  # 시험이 죽이지 않았는데 죽은 과정: 앱이 알아차려 다시 열었더라도 놀던 사람은 하던 싸움을 잃는다. 그래서 한 번이라도 '안 됨'이다. 맥이 멈춰 있던 바로 그때 한 번뿐이면 눈으로 보게 한다(LOOK)
+  n=$(python3 "$HERE/read.py" lost "$STATE/killed" "$LOGS/load.txt" "$LOGS"/*.err 2>&1); k=$?
+  case "$k" in 0) note nothing-lost PASS "시험이 일부러 죽인 것($(grep -c '' "$STATE/killed")번) 말고는 웹 화면이나 그림을 맡는 과정이 죽은 적이 없음" ;; 10) note nothing-lost LOOK "맥이 30초 넘게 멈춘 바로 그때 과정이 한 번 죽었고, 앱이 알아차려 같은 게임을 다시 엶: $n" ;; 11) note nothing-lost FAIL "시험이 시키지 않았는데 과정이 죽음: $n" ;; *) note nothing-lost FAIL "세어 보지 못함($k): $n" ;; esac
   echo "===== 화면마다: 그린 장수, 오류, 경고"; python3 "$HERE/read.py" pages $(ls "$LOGS"/*.err 2> /dev/null)
   echo "===== 맥의 사정"; python3 "$HERE/read.py" load "$LOGS/load.txt"
   echo "===== 무엇이 맥을 썼나(1분에 한 번. * 는 시험기 속의 것)"; head -90 "$LOGS/procs.txt" 2> /dev/null
@@ -403,11 +453,12 @@ part_finish() {
   for n in "$STATE"/going-*; do if [ -e "$n" ]; then n=$(basename "$n"); note "${n#going-}" FAIL "정한 시간이 지나 도중에 잘림"; fi; done
   if ls "$STATE"/starved* > /dev/null 2>&1; then note mac-held-up FAIL "$(cat "$STATE"/starved* | tr '\n' ' ')"; fi
   if grep -qs '화면 오류: ' "$LOGS"/*.err; then note no-page-errors FAIL "화면 안에서 난 오류 $(cat "$LOGS"/*.err | grep -c '화면 오류: ')줄(위의 '화면마다'를 볼 것)"; else note no-page-errors PASS "화면 안에서 난 오류(console.error, 잡지 못한 오류)가 한 줄도 없음"; fi
+  n=$(cat "$LOGS"/*.err 2> /dev/null | grep -E '^\[oreh\] (없는 파일|열지 못함|없는 화면)' | cut -c8-160 | sort | uniq -c | head -12 | tr '\n' '/'); if [ -n "$n" ]; then note no-missing-files FAIL "앱 안에서 찾지 못한 것이 있음: $n"; else note no-missing-files PASS "앱 안에서 찾지 못한 파일이 하나도 없음"; fi
   sim 60 shutdown "$DEV" > /dev/null 2>&1                                        # 시험기를 꺼서 뒤에 남은 일(실제 아이폰용으로 만들어 보기)에 맥을 비워 준다
   echo; echo "===== 결과 ====="; cat "$RESULT"; echo "================"
   if grep -q '^FAIL ' "$RESULT"; then echo "안 된 것이 $(grep -c '^FAIL ' "$RESULT")가지 있습니다."; exit 1; fi
   if grep -q '^LOOK ' "$RESULT"; then echo "사람이 볼 것(LOOK)이 $(grep -c '^LOOK ' "$RESULT")가지 있습니다."; fi
-  if ! grep -q '^PASS ' "$RESULT"; then echo "해 본 것이 하나도 없습니다."; exit 1; fi
+  if [ "$did" = 0 ]; then echo "해 본 것이 하나도 없습니다."; exit 1; fi
 }
 
 job="$1"; shift
