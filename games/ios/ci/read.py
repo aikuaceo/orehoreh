@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""시험에서 나온 것을 읽어 판단하는 도구 (smoke.sh 가 부른다).
+
+    read.py look <화면.png>            텅 빈 화면인가. "그림 …" 이면 0, "빈 화면 …" 이면 1 로 끝난다
+    read.py battle <g1|g2|g3> <기록>   싸움 화면에 갔는가, 싸움이 10초 넘게 흘렀는가, 100장 넘게 그렸는가. 됐으면 0
+    read.py pages <기록…>              화면마다: 본 시간, 그린 장수, 오류와 경고, 없는 파일
+    read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호)
+    read.py load <load.txt>            맥이 가장 힘들었던 때
+    read.py crash <폴더>               앱이나 웹 화면이 스스로 죽은 기록에서 까닭과 자리
+
+<기록> 은 앱이 표준 오류에 남긴 줄이다(App/AppDelegate.swift 의 Log, App/GameViewController.swift 의 살핌).
+"""
+import collections
+import glob
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+
+FIGHT = {'g1': 'battle', 'g2': 'mission', 'g3': 'field'}
+
+
+def lines(path):
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return [x[7:] for x in f.read().split('\n') if x.startswith('[oreh] ')]
+    except OSError:
+        return []
+
+
+def probes(path):
+    out = []
+    for x in lines(path):
+        if x.startswith('살핌 {'):
+            try:
+                out.append(json.loads(x[3:]))
+            except ValueError:
+                pass
+    return out
+
+
+# ── 화면이 비었는가: 작게 줄여(sips) 밝기가 얼마나 흩어져 있는지, 한 색이 얼마나 덮고 있는지 본다
+def look(png):
+    with tempfile.TemporaryDirectory() as d:
+        bmp = os.path.join(d, 'a.bmp')
+        subprocess.run(['sips', '-Z', '120', '-s', 'format', 'bmp', png, '--out', bmp], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        with open(bmp, 'rb') as f:
+            b = f.read()
+    off, (w, h), bits = struct.unpack_from('<I', b, 10)[0], struct.unpack_from('<ii', b, 18), struct.unpack_from('<H', b, 28)[0]
+    n, step, row = bits // 8, abs(h), (w * bits + 31) // 32 * 4
+    px = [(b[i + 2], b[i + 1], b[i]) for y in range(step) for i in range(off + y * row, off + y * row + w * n, n)]
+    lum = [.3 * r + .59 * g + .11 * bl for r, g, bl in px]
+    mean = sum(lum) / len(lum)
+    dev = (sum((x - mean) ** 2 for x in lum) / len(lum)) ** .5
+    top = collections.Counter((r >> 4, g >> 4, bl >> 4) for r, g, bl in px).most_common(1)[0][1] / len(px)
+    blank = dev < 4 or top > .97
+    print(f"{'빈 화면' if blank else '그림'}: 밝기 {mean:.0f}, 흩어짐 {dev:.0f}, 한 색이 {top * 100:.0f}%")
+    return 1 if blank else 0
+
+
+# ── 싸움
+def battle(game, path):
+    P = [p for p in probes(path) if f'/{game}/' in p.get('href', '')]
+    F = [p for p in P if p.get('ready') and p.get('screen') == FIGHT[game]]
+    if not F:
+        last = P[-1] if P else {}
+        print(f"싸움 화면({FIGHT[game]})을 본 적이 없음. 마지막: 화면 {last.get('screen')}, 글 {str(last.get('text'))[:80]!r}")
+        return 1
+    clock = [p['fight'].get('t') for p in F if isinstance(p.get('fight'), dict) and isinstance(p['fight'].get('t'), (int, float))]
+    ran = sum(b - a for a, b in zip(clock, clock[1:]) if b > a)      # 싸움의 시계가 흐른 만큼(싸움이 여러 판이면 더한다)
+    fps = [p.get('fps') or 0 for p in F]
+    n = [(p.get('n') or {}).get('drawn', 0) for p in F]
+    frames = sum(max(0, b - a) for a, b in zip(n, n[1:]))
+    s = F[-1].get('stats') or {}
+    calls = max([(p.get('stats') or {}).get('drawCalls') or (p.get('stats') or {}).get('calls') or 0 for p in F if isinstance(p.get('stats'), dict)] or [0])
+    tris = max([(p.get('stats') or {}).get('tris') or 0 for p in F if isinstance(p.get('stats'), dict)] or [0])
+    ends = [f"{k} {F[0]['fight'].get(k)}→{F[-1]['fight'].get(k)}" for k in ('kills', 'enemy', 'ours', 'alive', 'targets', 'wave') if k in (F[-1].get('fight') or {})]
+    print(f"싸움 화면을 {len(F)}번 봄({(len(F) - 1) * 5}초쯤), 싸움 시계로 {ran:.0f}초 흐름, "
+          f"그 사이 그린 장수 {frames}, 1초 장수 가장 적을 때 {min(fps)} 가운데 {sorted(fps)[len(fps) // 2]} 많을 때 {max(fps)}, 한 장에 그린 덩어리 {calls} 세모 {tris}, 품질 {s.get('quality', '?')}, 도화지 {F[-1].get('canvas')}, {' · '.join(ends)}, 장치 {F[-1].get('gl')}")
+    if ran >= 10 and frames >= 100 and calls > 0:
+        return 0
+    print('싸움 화면에는 갔으나 싸움이 제대로 흐르지 않음(시계 10초, 100장이 되지 않음): 됐다고 치지 않음')
+    return 1
+
+
+# ── 화면마다 셈
+def pages(paths):
+    for path in paths:
+        rows, cur = [], None
+        for x in lines(path):
+            if x.startswith('열기 '):
+                cur = {'url': x[3:].split('/', 3)[-1], 'probe': [], 'err': [], 'warn': [], 'miss': []}
+                rows.append(cur)
+            elif cur is None:
+                continue
+            elif x.startswith('살핌 {'):
+                try:
+                    cur['probe'].append(json.loads(x[3:]))
+                except ValueError:
+                    pass
+            elif x.startswith('화면 오류: '):
+                cur['err'].append(x[7:])
+            elif x.startswith('화면 경고: '):
+                cur['warn'].append(x[7:])
+            elif x.startswith('없는 파일 ') or x.startswith('열지 못함'):
+                cur['miss'].append(x)
+        for r in rows:
+            n = [(p.get('n') or {}) for p in r['probe']]
+            seen = collections.Counter(str(p.get('screen')) for p in r['probe'])
+            print(f"{os.path.basename(path)[:-4]} · {r['url']}: 살핌 {len(r['probe'])}번, 그린 장수 {max([x.get('drawn', 0) for x in n] or [0])}(부른 횟수 {max([x.get('raf', 0) for x in n] or [0])}), "
+                  f"오류 {len(r['err'])}, 경고 {len(r['warn'])}, 없는 파일 {len(r['miss'])}, 화면 {' '.join(f'{k}×{v}' for k, v in seen.items()) or '-'}")
+            for kind, L in (('오류', r['err']), ('경고', r['warn']), ('빠짐', r['miss'])):
+                for t, k in collections.Counter(L).most_common(6):
+                    print(f"    {kind}{f' ×{k}' if k > 1 else ''}: {t[:260]}")
+    return 0
+
+
+def last(name, path):
+    P = probes(path)
+    v = P[-1].get(name) if P else None
+    print('' if v is None else v)
+    return 0
+
+
+def load(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            L = [x for x in f.read().split('\n') if ' 메모리단계 ' in x]
+    except OSError:
+        L = []
+    if not L:
+        print('적은 것이 없음')
+        return 0
+    num = lambda r, x: float((re.search(r, x) or [0, 0])[1])
+    print(f"{L[0][:8]}부터 {L[-1][:8]}까지 {len(L)}번 적음. 메모리단계 가장 높을 때 {max(num(r'메모리단계 (\d+)', x) for x in L):.0f}(1 보통, 2 모자람, 4 바닥), 남은 메모리 가장 적을 때 {min(num(r'남음 (\d+)%', x) for x in L):.0f}%, "
+          f"스왑 가장 많을 때 {max(num(r'스왑 (\d+)MB', x) for x in L):.0f}MB, 디스크 가장 적을 때 {min(num(r'디스크 (\d+)MB', x) for x in L):.0f}MB, 부담 가장 클 때 {max(num(r'부담 ([\d.]+)', x) for x in L):.0f}")
+    print(f"메모리(RSS) 가장 많을 때: 앱 {max(num(r'앱(\d+)', x) for x in L):.0f}MB, 웹 화면 {max(num(r'웹(\d+)', x) for x in L):.0f}MB(과정 {max(num(r'웹\d+\((\d+)개', x) for x in L):.0f}개까지), 그림 {max(num(r'그림(\d+)', x) for x in L):.0f}MB")
+    step = max(1, len(L) // 40)
+    for x in L[::step] + ([L[-1]] if (len(L) - 1) % step else []):
+        print('  ' + x[:330])
+    return 0
+
+
+def crash(folder):
+    hit = [f for f in sorted(glob.glob(os.path.join(folder, '*.ips'))) if re.search(r'keepers|webkit', os.path.basename(f), re.I)]
+    for f in hit:
+        try:
+            with open(f, encoding='utf-8', errors='replace') as h:
+                head, body = h.readline(), h.read()
+            j = json.loads(body)
+            t = j.get('threads', [])[j.get('faultingThread', 0)] if j.get('threads') else {}
+            img = j.get('usedImages', [])
+            fr = [f"{x.get('symbol') or hex(x.get('imageOffset', 0))} ({(img[x['imageIndex']].get('name') if x.get('imageIndex', -1) < len(img) else '?')})" for x in t.get('frames', [])[:14]]
+            print(f"{os.path.basename(f)}: {j.get('procName')} {json.dumps(j.get('exception'), ensure_ascii=False)} {json.dumps(j.get('termination'), ensure_ascii=False)[:300]} {json.dumps(j.get('asi'), ensure_ascii=False)[:400]}")
+            print('    ' + ' < '.join(fr))
+        except Exception as e:
+            print(f'{os.path.basename(f)}: 읽지 못함 {e}')
+    return len(hit)
+
+
+if __name__ == '__main__':
+    what, a = sys.argv[1], sys.argv[2:]
+    sys.exit({'look': look, 'battle': battle, 'last': last, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a))

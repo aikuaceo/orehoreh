@@ -2,7 +2,7 @@
 //   ① window.OrehPhone: 안드로이드 앱(Phone.java)이 주는 것과 같은 이름, 같은 꼴이다. status() 는 묻는 자리에서 바로 답해야 하므로, 앱이 미리 밀어 넣어 둔 글(JSON)을 그대로 돌려준다
 //   ② navigator.vibrate: 아이폰의 웹 화면에는 없다. 같은 꼴로 만들어 앱의 진동으로 잇는다(게임 쪽은 고치지 않는다)
 //   ③ 화면 안에서 난 오류(console.error, 잡지 못한 오류, 받아 주지 않은 약속)를 앱에 알린다. 앱은 적어 두었다가 점검표에 싣는다
-//   ④ 글씨가 저절로 커지거나, 길게 눌러 그림 저장 창이 뜨거나, 두 손가락으로 대문이 커지지 않게 한다(안드로이드 앱의 setTextZoom(100), 길게 누르기 막기, 확대 막기와 같은 일)
+//   ④ 글씨가 저절로 커지거나, 길게 눌러 그림 저장 창이나 글 고르는 손잡이가 뜨거나, 두 손가락으로 대문이 커지지 않게 한다(안드로이드 앱의 setTextZoom(100), 길게 누르기 막기, 확대 막기와 같은 일)
 (function () {
   'use strict';
   var H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.orehPhone;
@@ -55,7 +55,7 @@
   var late = function () {
     try {
       var m = document.querySelector('meta[name="viewport"]'); if (m && !/user-scalable/.test(m.content)) m.content += ',user-scalable=no';
-      var s = document.createElement('style'); s.textContent = 'html{-webkit-text-size-adjust:100%;-webkit-touch-callout:none}'; (document.head || document.documentElement).appendChild(s);
+      var s = document.createElement('style'); s.textContent = 'html{-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none}input,textarea{-webkit-user-select:text}'; (document.head || document.documentElement).appendChild(s);
     } catch (e) {}
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', late, {once: true}); else late();

@@ -113,7 +113,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     c.defaultWebpagePreferences.preferredContentMode = .mobile
     c.preferences.javaScriptCanOpenWindowsAutomatically = false
     let u = c.userContentController
-    u.addUserScript(WKUserScript(source: phone.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    plant(u)
     u.add(self, name: GameViewController.ear)
     if let r = rules { u.add(r) }
     let v = WKWebView(frame: view.bounds, configuration: c)
@@ -153,6 +153,15 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     u.removeAllUserScripts()
     u.removeAllContentRuleLists()
     v.removeFromSuperview()
+  }
+
+  /// 게임의 어떤 스크립트보다 먼저 돌 글(bridge.js)을 지금 값과 함께 심는다
+  private func plant(_ u: WKUserContentController) {
+    u.removeAllUserScripts()
+    #if DEBUG
+    u.addUserScript(WKUserScript(source: GameViewController.counter, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    #endif
+    u.addUserScript(WKUserScript(source: phone.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
   }
 
   /// 조금 뒤에 연다: 웹 화면이 우리를 부르고 있는 도중에 그 웹 화면을 버리지 않으려고
@@ -225,9 +234,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
       if navigationAction.targetFrame == nil || GameViewController.part(to) != GameViewController.part(at) { soon(to); return .cancel }      // 다른 게임으로 갈 때는 웹 화면을 새로 연다
       phone.gone = gone
       phone.read()
-      let u = webView.configuration.userContentController             // 같은 게임을 다시 읽을 때: 다리에 지금 값을 다시 심는다
-      u.removeAllUserScripts()
-      u.addUserScript(WKUserScript(source: phone.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+      plant(webView.configuration.userContentController)             // 같은 게임을 다시 읽을 때: 다리에 지금 값을 다시 심는다
       return .allow
     }
     if !whole { return scheme == "about" || scheme == "blob" || scheme == "data" ? .allow : .cancel }
@@ -311,6 +318,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     case "home": soon(GameViewController.hub)
     case "buzz": if let s = m["v"] as? String { phone.buzz(s) }
     case "error": if let s = m["v"] as? String { phone.error(s); Log.say("화면 오류: " + s) }
+    #if DEBUG
+    case "warn": if let s = m["v"] as? String { Log.say("화면 경고: " + s) }
+    #endif
     default: break
     }
   }
@@ -394,17 +404,37 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
   // ── 시험할 때만 (GitHub 의 시험기에서 켜 볼 때 쓴다. 출시용으로 묶을 때는 들어가지 않는다)
   #if DEBUG
-  /// 5초마다 게임 화면의 사정을 한 줄로 적는다: 어느 주소인지, 다 열렸는지, 어느 화면인지, 1초에 몇 장인지, 다리가 주는 값
+  /// 그린 장수(raf 는 아이폰이 '지금 그려라' 하고 부른 횟수, drawn 은 게임이 실제로 그린 장수)와 경고를 세는 글. 게임의 스크립트보다 먼저 돈다
+  private static let counter = #"""
+  (function(){
+    var N=window.__orehN={raf:0,drawn:0,warn:0},r=window.requestAnimationFrame.bind(window),w=console.warn,H=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.orehPhone;
+    window.requestAnimationFrame=function(f){return r(function(t){N.raf++;return f(t)})};
+    setInterval(function(){var p=window.__pace;if(p&&!document.hidden)N.drawn+=p.fps||0},1000);
+    var words=function(a){try{if(a instanceof Error)return a.name+': '+a.message;if(typeof a==='object'&&a)return JSON.stringify(a)}catch(e){}return String(a)};
+    console.warn=function(){try{if(N.warn++<40&&H)H.postMessage({t:'warn',v:Array.prototype.map.call(arguments,words).join(' ').slice(0,300)})}catch(e){}return w.apply(console,arguments)};
+  })()
+  """#
+
+  /// 이 웹 화면을 그리는 과정의 번호. 시험에서 바로 그 과정만 죽여 보고, 게임을 옮긴 뒤 앞의 것이 정말 사라졌는지 보려고 읽는다(출시용에는 없다)
+  private static func processes(_ v: WKWebView) -> String {
+    func id(_ name: String) -> Int { return v.responds(to: NSSelectorFromString(name)) ? (v.value(forKey: name) as? Int ?? 0) : 0 }
+    return "\(id("_webProcessIdentifier"))/\(id("_gpuProcessIdentifier"))"
+  }
+
+  /// 5초마다 게임 화면의 사정을 한 줄로 적는다: 어느 주소인지, 다 열렸는지, 어느 화면인지, 몇 장을 그렸는지, 싸움이 어디까지 갔는지, 다리가 주는 값
   @objc private func probe() {
     guard let v = web else { Log.say("살핌: 웹 화면 없음"); return }
-    let js = #"""
+    let js = "var __pid='" + GameViewController.processes(v) + "';" + #"""
     (function(){try{
-      var g=window.__game,p=window.__pace,c=document.querySelector('canvas'),oc=document.querySelector('#oc h2')||document.querySelector('#oc .pill span'),st;
+      var g=window.__game,p=window.__pace,c=document.querySelector('canvas'),oc=document.querySelector('#oc h2')||document.querySelector('#oc .pill span'),S=g&&g.state||{},st,q=null;
+      var obj=function(o){return !!o&&typeof o==='object'},pick=function(o,k){var r={};if(!obj(o))return r;k.forEach(function(x){var y=o[x];if(typeof y==='number')r[x]=Math.round(y*100)/100;else if(typeof y==='string'||typeof y==='boolean'||Array.isArray(y)&&y.length<4&&!obj(y[0]))r[x]=y});return r};
       try{st=JSON.parse(window.OrehPhone.status())}catch(e){st='status '+e}
+      try{q=pick(g&&g.stats?g.stats():null,['fps','drawCalls','calls','tris','sprites','alive','drawn','quality','dpr','scale','res','cpuMs','simMs','drawMs'])}catch(e){q='stats '+e}
+      var f=pick(obj(S.battle)?S.battle:obj(S.field)?S.field:S,['t','timeLeft','phase','wave','enemy','ours','kills','alive','health','targets','ended','paused']);
       var d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)';
       document.documentElement.appendChild(d);var cs=getComputedStyle(d),safe=[cs.top,cs.right,cs.bottom,cs.left].join(' ');d.remove();
-      if(!window.__orehGL){try{var k=document.createElement('canvas'),gl=k.getContext('webgl2'),x=gl&&gl.getExtension('WEBGL_debug_renderer_info');window.__orehGL=gl?(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'webgl2'):'none'}catch(e){window.__orehGL='error '+e}}
-      return JSON.stringify({href:location.href,ready:!!(g&&g.ready),screen:g&&g.state&&g.state.screen||null,fps:p?p.fps:null,heat:p?p.heat:null,vis:document.visibilityState,size:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,canvas:c?c.width+'x'+c.height:null,
+      if(!window.__orehGL){try{var k=document.createElement('canvas'),gl=k.getContext('webgl2'),x=gl&&gl.getExtension('WEBGL_debug_renderer_info'),z=gl&&gl.getExtension('WEBGL_lose_context');window.__orehGL=gl?(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):'webgl2')+' max'+gl.getParameter(gl.MAX_TEXTURE_SIZE):'none';if(z)z.loseContext()}catch(e){window.__orehGL='error '+e}}
+      return JSON.stringify({href:location.href,ready:!!(g&&g.ready),screen:S.screen||null,fps:p?p.fps:null,n:window.__orehN||null,fight:f,stats:q,heat:p?p.heat:null,vis:document.visibilityState,size:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,canvas:c?c.width+'x'+c.height:null,pid:__pid,
         rot:(document.getElementById('stage')||{dataset:{}}).dataset.rot||null,safe:safe,gl:window.__orehGL,secure:window.isSecureContext,vibrate:typeof navigator.vibrate,keys:Object.keys(localStorage).length,oc:oc?oc.textContent:null,
         text:(document.body&&document.body.innerText||'').replace(/\s+/g,' ').slice(0,100),phone:st});
     }catch(e){return 'probe '+e}})()

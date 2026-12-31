@@ -14,7 +14,7 @@ import sys
 
 
 def sh(*a):
-    return subprocess.run(a, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(a, check=True, capture_output=True, text=True, timeout=90).stdout
 
 
 def ver(s):
