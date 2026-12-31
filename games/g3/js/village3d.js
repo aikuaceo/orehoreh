@@ -2,7 +2,7 @@
 //   const v = await createVillage({canvas,THREE,levels:{tents:1,well:0,…},onTap:id=>…,viewport:()=>({w,h}),toLocal:(cx,cy)=>({x,y})});
 //   매 프레임 v.update(dt) · v.setLevel('mill',2) · v.focus('mill') / v.focus(null) · v.screenOf('mill') → {x,y,vis,top:{x,y},r} · v.setPeople(24) · v.setTime('night',6) · v.setSeason('winter') · v.setPaused(true) · v.destroy()
 // 그리는 부분(createVillage)과 짓는 부분(buildVillage)이 나뉘어 있어, 그림 없이도 마을을 지어 살필 수 있다.
-import { createKit, clamp, lerp, smooth, smoothPath } from './world/kit.js';
+import { createKit, loadPack, dropStale, warmKit, clamp, lerp, smooth, smoothPath } from './world/kit.js';
 import { palette, SEASONS } from './world/looks.js';
 import { rng, noise2, rgb, mixc, mulc, Mesher } from './world/mesh.js';
 import { createFolk, createNet } from './world/folk.js';
@@ -48,8 +48,13 @@ const WORK={ smith:[['smith','hammer',.35,1.55,1.4,1,5]], farm:[['farmer','hoe',
 const NODES={ W0:[-45,17], W1:[-27,15], T:[-15,14.6], F0:[-6,14], F:[1.4,12.4], BS:[4.6,7], BN:[4.8,.6], E1:[7,15.2], E2:[16,16.6], E3:[43,17], M0:[-15.9,-.7], M1:[-15.6,-.2], M2:[-5,.5], M4:[17,.8], M5:[27,1.6], M6:[43,4], B0:[-21,-10.8], B1:[-15.6,-10.4], B2:[-5,-10.6], B3:[5.6,-10.8], B4:[17,-11], tents:[-13.4,12.6], well:[-2.2,10.9], farm:[11,13.6], mill:[-16.7,-1.3], smith:[-9.2,-2.4], market:[.8,-.9], clinic:[11,-2.4], station:[21.4,-1.2], tower:[-20.4,-14.2], dojo:[-8.4,-12.2], school:[3.6,-13.4], namestone:[15.4,-13.6] };
 const EDGES=[['W0','W1',[-36,15.8]],['W1','T'],['T','F0'],['F0','F'],['F','BS',[4.2,9.6]],['BS','BN',[4.75,3.75]],['F','E1'],['E1','E2'],['E2','E3',[30,16.4]],['M0','M1'],['M1','M2'],['M2','BN'],['BN','M4',[11,.6]],['M4','M5'],['M5','M6'],['B0','B1'],['B1','B2'],['B2','B3'],['B3','B4'],['M1','B1',[-15.8,-5]],['M2','B2',[-5.2,-5]],['BN','B3',[5.9,-5]],['M4','B4',[17.4,-5]],['T','tents'],['F','well'],['F0','well'],['E1','farm'],['M0','mill'],['M1','smith',[-11,-.9]],['M2','smith',[-7,-.8]],['M2','market'],['BN','market'],['BN','clinic'],['M4','clinic'],['M4','station'],['M5','station'],['B0','tower'],['B1','dojo'],['B2','dojo'],['B2','school'],['B3','school'],['B4','namestone']];
 
-export async function buildVillage({THREE:T,levels={},season='summer',time='day',weather='clear',quality='high',base='./assets/env/',people=null,cycle=true,seed=7}={}){
-  const kit=await createKit({THREE:T,quality,toon:null,base,packs:['core','tree','house','village','school']}), P=kit.paint, U=P.U, low=quality==='low';
+const PACKS=['core','tree','house','village','school'];
+/** 마을이 쓰는 모형 묶음을 받아 둔다(이미 받은 것은 바로 끝난다). 하나라도 못 받으면 한 번 더 받아 보고, 그래도 안 되면 던진다: 조각이 빠진 마을을 짓지 않는다 */
+export async function preloadVillage({THREE=null,base='./assets/env/',stale=0}={}){ if(stale>0) dropStale(stale); /* 받다 멈춘 묶음은 새로 받는다 */ const get=()=>Promise.all([...PACKS.map(p=>loadPack(base+'kit_'+p+'.json','')),THREE?warmKit(THREE,base):null]); /* 결 그림도 여기서 받아 둔다: 받는 시간은 짓는 시간에 넣어 세지 않는다 */ try{ await get() }catch(e){ await get() } }
+
+/** alive: 짓는 사이에 화면을 닫았는지 묻는 함수. 닫았으면 묶음을 받은 뒤에라도 짓지 않고 던진다 */
+export async function buildVillage({THREE:T,levels={},season='summer',time='day',weather='clear',quality='high',base='./assets/env/',people=null,cycle=true,seed=7,alive=null}={}){
+  const kit=await createKit({THREE:T,quality,toon:null,base,packs:PACKS}), P=kit.paint, U=P.U, low=quality==='low'; if(alive&&!alive()) throw new Error('마을을 닫아 짓지 않음');
   const win=season==='winter', SE=SEASONS[season]||SEASONS.summer;
   // 색: 전투 무대보다 부드럽고 밝게, 안개는 멀리서만
   const GR={ spring:{gr0:'#a3a75a',gr1:'#79a24a',gr2:'#5a8a3e'}, summer:{gr0:'#98a052',gr1:'#6b9444',gr2:'#4b7c38'}, autumn:{gr0:'#b09a4e',gr1:'#a0903f',gr2:'#7f7c36'}, winter:{gr0:'#a09670',gr1:'#8f8860',gr2:'#767354'} }[season]||{};
@@ -171,8 +176,11 @@ import { toGeometry as toGeo } from './world/mesh.js';
 
 // ── 그리기, 카메라, 손가락 ────────────────────────────────────────────────
 export async function createVillage(o){
-  const {canvas,THREE:T,onTap=null,viewport=null,toLocal=null,dpr=null}=o; const quality=o.quality||(document.documentElement?.dataset?.q==='low'?'low':'high'); let V=await buildVillage({...o,quality}); let dead=false, paused=false, sel=null;
-  const r=new T.WebGLRenderer({canvas,antialias:quality!=='low',powerPreference:'high-performance',preserveDrawingBuffer:!!o.keep}); r.outputColorSpace=T.SRGBColorSpace; r.shadowMap.enabled=false; r.autoClear=true;
+  const {canvas,THREE:T,onTap=null,viewport=null,toLocal=null,dpr=null}=o; const quality=o.quality||(document.documentElement?.dataset?.q==='low'?'low':'high');
+  /* 그리개를 먼저 만든다: WebGL 을 쓸 수 없는 기기에서는 묶음을 받고 마을을 다 지은 뒤가 아니라 여기서 바로 안다(e.noGL). 짓다가 그만두면 그리개도 치운다 */
+  let r; try{ r=new T.WebGLRenderer({canvas,antialias:quality!=='low',powerPreference:'high-performance',preserveDrawingBuffer:!!o.keep}) }catch(e){ e.noGL=true; throw e }
+  let V; try{ V=await buildVillage({...o,quality}) }catch(e){ try{ r.dispose(); r.forceContextLoss?.() }catch(_){ } throw e } let dead=false, paused=false, sel=null;
+  r.outputColorSpace=T.SRGBColorSpace; r.shadowMap.enabled=false; r.autoClear=true;
   /* 붓결·잎·구름 같은 그림은 전장과 함께 쓰느라 마을을 닫아도 남는다. 그리개는 그림마다 '치울 때 알려 달라'는 표를 달아 두는데, 그 표를 떼지 않으면 닫은 마을이 화면째 그림에 매달려 끝까지 남는다. 단 표를 적어 두었다가 닫을 때 모두 뗀다 */
   const EP=T.EventDispatcher.prototype, tags=[], tagged=f=>{ const add=EP.addEventListener; EP.addEventListener=function(n,g){ if(n==='dispose') tags.push([this,g]); return add.call(this,n,g) }; try{ f() } finally { EP.addEventListener=add } };
   const scene=new T.Scene(); scene.add(V.env.group); const cam=new T.PerspectiveCamera(26,2,4,260);
@@ -190,7 +198,7 @@ export async function createVillage(o){
   size(); place(); const A={ get village(){ return V }, camera:cam, scene, renderer:r,
     setLevel(id,n){ V.setLevel(id,n) }, screenOf(id){ const p=V.plots[id],b=V.B[id]; if(!p) return null; const a=proj(p[0],b.y0+.2,p[1]+p[3]*.62), q=proj(p[0],b.top+.35,p[1]); return {x:a.x,y:a.y,vis:a.vis&&q.vis,top:{x:q.x,y:q.y},r:Math.abs(proj(p[0]+p[3],b.y0,p[1]).x-proj(p[0],b.y0,p[1]).x)} },
     focus(id){ sel=id&&V.plots[id]?id:null; if(sel){ const p=V.plots[sel]; K.keep=K.keep||{x:K.tx,z:K.tz,d:K.td}; K.tx=p[0]; K.tz=p[1]-1.2; K.td=K.fit*.62; K.ts=.15 } else { if(K.keep){ K.tx=K.keep.x; K.tz=K.keep.z; K.td=K.keep.d; K.keep=null } K.ts=0; lim() } },
-    setPeople:(n)=>V.setPeople(n), setPaused(b){ paused=!!b }, setTime:(t,sec)=>V.setTime(t,sec), async setSeason(season){ if(season===V.season) return; const n=await buildVillage({...o,quality,levels:{...V.levels},season,time:V.day.name}); if(dead) return n.dispose(); scene.remove(V.env.group); V.dispose(); V=n; hz(); scene.add(V.env.group) },
+    setPeople:(n)=>V.setPeople(n), setPaused(b){ paused=!!b }, setTime:(t,sec)=>V.setTime(t,sec), async setSeason(season){ if(season===V.season) return; const n=await buildVillage({...o,alive:null,quality,levels:{...V.levels},season,time:V.day.name}); if(dead) return n.dispose(); scene.remove(V.env.group); V.dispose(); V=n; hz(); scene.add(V.env.group) },
     stats(){ const q=V.env.stats(true); return {...q,people:V.walkersN(),calls:r.info.render.calls,rtris:r.info.render.triangles} },
     look(x,z,d){ K.x=K.tx=x; K.z=K.tz=z; if(d) K.d=K.td=d; place() },
     /* 가만히 바라보는 동안에는 1초에 30번만 그린다. 밀거나 벌리거나 건물로 다가갈 때는 60번 */

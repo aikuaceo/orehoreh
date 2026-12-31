@@ -111,6 +111,11 @@ export function mount(o, label) {
     }
     const on = document.activeElement, press = e.key === 'Enter' || e.key === ' ';
     if (press && on?.tagName === 'BUTTON' && el.contains(on)) { stop(); on.click(); return; }
+    if (box.sheet) {                                                           // 쪽지가 열려 있으면 화살표로 쪽지 안의 글을 굴린다. 주소 위에서 누른 Enter 는 브라우저에 맡긴다(주소가 열린다)
+      if (e.key === 'Enter' && on?.tagName === 'A' && box.sheet.contains(on)) { e.stopImmediatePropagation(); return; }
+      const roll = box.sheet.querySelector('.rec-roll'), step = {ArrowDown: 44, ArrowUp: -44, PageDown: 180, PageUp: -180}[e.key];
+      if (roll && step) roll.scrollTop += step * (box.u || 1);
+    }
     if (!box.sheet) box.onkey?.(e);
     if (MOVES.includes(e.key)) e.preventDefault();
     e.stopImmediatePropagation();
@@ -153,14 +158,14 @@ function gestures(box) {
     p.v = p.v * .6 + (d - p.d) / dt * .4; p.d = d; p.t = e.timeStamp;
     if (p.axis === 'y') { if (p.rollY) p.rollY.scrollTop = p.top - dy; }
     else if (p.rollX) p.rollX.scrollLeft = p.left - dx;
-    else box.ondrag?.(dx);
+    else if (!box.sheet) box.ondrag?.(dx);                                    // 쪽지가 열려 있으면 그 밑의 쪽은 따라 움직이지 않는다
   });
   const up = e => {
     if (!p || e.pointerId !== p.id) return;
     const q = p; p = null;
     if (!q.axis) { if (e.type === 'pointerup' && !q.stop && !box.sheet && !e.target.closest?.('button,a,input,label,[role=slider]')) { turned = performance.now(); box.ontap?.(); } return; }      // 빈 곳을 누르면 다음 쪽
     const roll = q.axis === 'y' ? q.rollY : q.rollX, side = q.axis === 'y' ? 'scrollTop' : 'scrollLeft';
-    if (!roll) { if (q.axis === 'x') box.ondrop?.(q.d, q.v); return; }
+    if (!roll) { if (q.axis === 'x' && !box.sheet) box.ondrop?.(q.d, q.v); return; }
     let v = e.timeStamp - q.t > 90 ? 0 : q.v * 16;
     const glide = () => { v *= .94; if (Math.abs(v) < .3 || !roll.isConnected) { gliding = false; return; } gliding = true; roll[side] -= v; raf = requestAnimationFrame(glide); };
     if (!box.calm) glide();
@@ -183,12 +188,12 @@ export function head(box, left, right) {
   return h('header', {class: 'rec-head'}, h('div', {class: 'rec-crumb'}, left), h('div', {class: 'rec-tools'}, big, right));
 }
 // 화면 위에 겹쳐 뜨는 쪽지
-export function sheet(box, title, kids) {
+export function sheet(box, title, kids, kind = '') {
   const was = document.activeElement;
   const shut = () => { if (box.sheet !== s) return; box.sheet = null; s.remove(); was?.focus?.({preventScroll: true}); };
   const close = tap('line', '닫기', shut);
   const s = h('div', {class: 'rec-sheet', role: 'dialog', 'aria-label': title, onclick(e) { if (e.target === s) shut(); }},
-    h('div', {class: 'rec-slip'}, h('h3', {}, title), h('div', {class: 'rec-roll rec-slipin'}, kids), close));
+    h('div', {class: 'rec-slip' + (kind ? ' ' + kind : '')}, h('h3', {}, title), h('div', {class: 'rec-roll rec-slipin'}, kids), close));
   s.shut = shut; box.sheet?.shut(); box.sheet = s;
   box.el.append(s); close.focus({preventScroll: true});
   return s;

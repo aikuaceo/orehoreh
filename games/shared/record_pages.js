@@ -75,14 +75,13 @@ function sources(box, from, checked) {
   const list = from.filter((s, i) => from.findIndex(x => x.url === s.url) === i), names = [...new Set(list.map(s => s.name))];
   const open = () => sheet(box, '이 글의 출처', [
     h('ul', {class: 'rec-links'}, list.map(s => h('li', {}, h('b', {}, s.name), s.url ? h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer'}, s.url) : null))),
-    h('p', {}, `${dateWords(checked)}에 확인했습니다. 계급과 소속은 기록에 적힌 대로입니다. 옛 기록을 옮긴 것이라 사실과 다를 수 있습니다.`)]);
-  const ask = () => sheet(box, '바로잡기·내리기 요청', [
-    h('p', {}, '기록이 사실과 다르거나, 유족께서 이름을 내리기를 바라시면 언제든 말씀해 주세요. 확인하는 동안 그 쪽을 먼저 가려 둡니다.'),
-    h('p', {}, '까닭을 자세히 적지 않으셔도 됩니다. 가족이라는 것과 어느 분의 기록인지만 알려 주시면 됩니다.'),
-    h('p', {class: 'sm'}, '이 화면은 시연판이라 아직 보내는 곳이 연결되어 있지 않습니다. 정식판에는 이 자리에 전화와 편지 받는 곳을 적습니다.')]);
+    // 고쳐 달라거나 내려 달라는 말을 받는 곳: 쪽마다 늘 보이던 글은 없애고, 출처를 연 이 쪽지 안에만 둔다. 눕힌 화면에서는 출처 옆(오른쪽 단)에 놓인다
+    h('div', {class: 'rec-srcnote'},
+      h('p', {}, `${dateWords(checked)}에 확인했습니다. 계급과 소속은 기록에 적힌 대로입니다. 옛 기록을 옮긴 것이라 사실과 다를 수 있습니다.`),
+      h('p', {}, '기록이 사실과 다르거나 유족께서 이름을 내리기를 바라시면 알려 주세요. 확인하는 동안 그 쪽을 먼저 가려 둡니다.'),
+      h('p', {class: 'sm'}, '까닭은 적지 않으셔도 됩니다. 시연판이라 받는 곳이 아직 없고, 정식판에서 여기에 적습니다.'))], 'src');
   return h('div', {class: 'rec-src'},
-    tap('text', '', open, {'aria-label': '출처 보기, ' + names.join(', '), kids: [h('span', {class: 'k'}, '출처'), h('span', {class: 'v'}, brief(names))]}),
-    tap('text ask', '바로잡기·내리기 요청', ask));
+    tap('text', '', open, {'aria-label': '출처와 바로잡기 안내 보기, ' + names.join(', '), kids: [h('span', {class: 'k'}, '출처'), h('span', {class: 'v'}, brief(names)), h('span', {class: 'go', 'aria-hidden': 'true'})]}));
 }
 
 // 한국 지도: 이 전투의 자리와 그날의 전선. all 이면 마흔다섯 전투를 모두 찍는다

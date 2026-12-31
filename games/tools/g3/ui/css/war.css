@@ -83,7 +83,16 @@
 .vb2{margin-top:auto}.cs{display:flex;gap:14u;padding:4u 2u}.cs .ct{color:var(--ink);gap:5u}.cs .ct b{font-size:14.5t}.cs .ct.lack{color:var(--red)}.bs{display:flex;gap:7u}.bs .b1{flex:1.3;min-height:44u}.bs .p{flex:1;padding:0 6u}.mx{display:block;padding:6u 0;font:400 14t/1.3 var(--ft);color:var(--ink2);text-align:center}
 .vtr{display:grid;grid-template-columns:1fr 1fr;gap:1u 8u;margin-top:6u}.vtr button{position:relative;display:flex;align-items:center;justify-content:center;gap:4u;height:44u;isolation:isolate}.vtr button::before{content:'';position:absolute;inset:3u 0;z-index:-1;background:rgba(205,190,155,.7);-webkit-mask:url(../assets/ui/btn_c.webp) center/100% 100% no-repeat;mask:url(../assets/ui/btn_c.webp) center/100% 100% no-repeat}.vtr b{font-size:12.5t}.vtr .off{opacity:.45}
 #stage.big .vp{width:92u;height:90u}.mk .vp,#stage.big .mk .vp{width:52u;height:46u}.mk .vh{margin:-4u 0 0 0;min-height:44u}.mk .fx{margin-top:3u}.mk .fx div{padding:3u 0}.mk .nt{display:none}.mk .vtr{margin-top:2u;gap:0 7u}.mk .vtr button{height:44u}
-.vi-3d{position:absolute;top:0;left:calc(-1*var(--sl));width:calc(100% + var(--sl) + var(--sr));height:100%}.v3 .vi-w{pointer-events:none;overflow:visible}.v3 .vi-in{position:absolute;left:calc(-1*var(--sl))!important;top:0!important;width:0!important;height:0!important;transform:none!important;background:none}.v3 .vb,.v3 .wk,.v3 .vi-h{display:none}.v3 .vt{left:0!important;top:0!important;width:0!important;height:0!important}.v3 .vt .tg{left:0;top:0;bottom:auto}
+.vi-3d{position:absolute;top:0;left:calc(-1*var(--sl));width:calc(100% + var(--sl) + var(--sr));height:100%}
+/* 3D 마을을 짓는 동안(.wait): 먹 그림 마을을 먼저 보여 주지 않는다. 흐릿한 마을 빛깔의 가림막만 두었다가, 3D 가 첫 장을 그리면 가림막이 걷힌다.
+   가림막만 걷는다: 캔버스까지 함께 흐렸다 밝히면 걷히는 사이에 종이 바탕이 비쳐 화면이 희끄무레해진다. 받는 데 오래 걸리면(2.5초 넘게) '불러오는 중'이 뜬다 */
+.vi-c{position:absolute;top:0;bottom:0;left:calc(-1*var(--sl));right:calc(-1*var(--sr));pointer-events:none;opacity:0;transition:opacity .45s;background:#8da45f url(../assets/ui/village_soft.webp) 50% 50%/cover no-repeat}
+.vi-c span{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);padding:6u 16u;border-radius:20u;background:rgba(22,28,18,.55);color:#f3ecd8;font:400 13t/1.4 var(--fb);white-space:nowrap;opacity:0}
+/* 눕힌 화면에서는 3D 마을이 더 넓게 잡히므로 가림막도 눕힌 그림을 쓴다(.wide). 다시 열 때는 지난번 첫 장을 찍어 둔 그림(.shot, village.js keepShot)이 화면에 꼭 맞게 놓인다 */
+.vi-c.wide{background-image:url(../assets/ui/village_soft_w.webp)}.vi-c canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.wait .vi-c{opacity:1;transition:none}.wait .vi-c span{animation:vi-wait .5s .7s forwards}.wait .vi-c.shot span{animation-delay:2.5s}.wait .vt{visibility:hidden}
+@keyframes vi-wait{to{opacity:1}}
+.v3 .vi-w{pointer-events:none;overflow:visible}.v3 .vi-in{position:absolute;left:calc(-1*var(--sl))!important;top:0!important;width:0!important;height:0!important;transform:none!important;background:none}.v3 .vb,.v3 .wk,.v3 .vi-h{display:none}.v3 .vt{left:0!important;top:0!important;width:0!important;height:0!important}.v3 .vt .tg{left:0;top:0;bottom:auto}
 
 /* 함께한 나라 */
 .na-bg{position:absolute;inset:0;background:url(../assets/ui/map.webp) 62% 40%/190% auto no-repeat;opacity:.16}

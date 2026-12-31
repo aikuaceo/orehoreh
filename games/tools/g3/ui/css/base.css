@@ -36,6 +36,8 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .b1.off{--bg:#8b8272;color:#e6dcc8;opacity:.75}
 .b1.s{min-height:29u;font-size:12.5t;padding:0 13u}
 .press{transform:scale(.94)!important;filter:brightness(1.12)}
+/* 화면을 거의 다 덮는 것은 눌러도 줄이지 않는다: 통째로 줄면 화면이 출렁이고 가장자리로 뒤가 비친다(깨달음의 별자리 그림 .chart 와 같은 까닭) */
+.rs-l.press,.slog>.veil.press{transform:none!important;filter:none}
 .brl{height:4u;background:url(../assets/ui/line_a.webp) left center/100% 100% no-repeat;opacity:.8}
 .brl.b{background-image:url(../assets/ui/line_b.webp)}
 

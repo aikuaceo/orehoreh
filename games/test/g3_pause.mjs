@@ -195,8 +195,8 @@ export default async ({page, shot, ev, sleep, log}) => {
       if (nx && nx.ch === 'chuncheon') { await sleep(1200); const d1 = await st(); await sleep(1300); const d2 = await st(); if (!d2.still && !d2.held && d2.t > d1.t) ok(`결과 화면 위의 두루마리에서 '다시 걷기'가 먹음(${nx.ch}): ${d1.t} → ${d2.t}초`); else no('열렸지만 싸움이 흐르지 않음', JSON.stringify([d1, d2])) } else no("'다시 걷기'를 눌러도 아무 일도 없음", JSON.stringify(await st())) }
     await pic('s2');
   }
-  if (PART === 'vil') { // 가벼운 화질의 먹 그림 마을이 화면 아래까지 차는가
-    await save(.3); await ev(() => window.__game.goto('village')); await sleep(1200); await pic('village');
+  if (PART === 'vil') { // 먹 그림 마을(3D 를 쓸 수 없는 기기에서만 나온다. 여기서는 flat=1 로 시킨다)이 화면 아래까지 차는가
+    await save(.3); await ev(() => { window.__game.app.params.set('flat', '1'); window.__game.goto('village') }); await sleep(1200); await pic('village');
     const r = await ev(() => { const e = document.querySelector('.vi-in'), q = e.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect(); return {mapBottom: Math.round(q.bottom), stageBottom: Math.round(s.bottom), w: Math.round(q.width)} });
     if (r.mapBottom >= r.stageBottom - 2) ok('마을 그림이 화면 아래까지 참', JSON.stringify(r)); else no('마을 그림 아래가 빔', JSON.stringify(r));
     const t = await rect('.vb.v-clinic'); if (t) { await page.touchscreen.tap(t.x, t.y); await sleep(700); await pic('village_sel'); const d = await ev(() => document.querySelector('.vi-d')?.classList.contains('on')); if (d) ok('건물을 누르면 설명이 열림'); else no('건물을 눌러도 설명이 안 열림', JSON.stringify(t)) } else no('진료소 단추가 없음') }

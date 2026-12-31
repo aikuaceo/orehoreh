@@ -6,7 +6,7 @@
 export default async ({page, shot, ev, sleep, log}) => {
   const B = process.env.B || 'chuncheon'; let bad = 0; const no = (w, ...a) => { bad++; log('  [안 됨]', w, ...a) }, ok = (w, ...a) => log('  [됨]', w, ...a);
   const until = async (fn, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn(); if (v) return v; await sleep(200) } return null };
-  await sleep(600); const g = await ev(() => window.__game.CH ? 'g3' : window.__game.app ? 'g1' : 'g2');
+  await sleep(600); await until(() => ev(() => !!window.__game && window.__game.ready !== false), 40000); /* 1안은 지도와 그림을 다 받아야 준비가 끝난다(그 전에 부르면 빈 값에서 넘어진다) */ const g = await ev(() => window.__game.CH ? 'g3' : window.__game.app ? 'g1' : 'g2');
   if (g === 'g3') { await ev(() => { const G = window.__game; G.rich(.14); G.P.prog.loop = false; G.P.set.autoNext = false; G.goto('result:' + G.P.prog.cur) }); const got = await until(() => ev(() => { const G = window.__game; if (G.state.screen === 'story') window.__story?.end?.(true); return !!document.querySelector('#scene .rs:not(.out)') && !!window.__result }), 60000); if (!got) { no('결과 화면이 뜨지 않음'); return } await sleep(1200); await ev(() => { window.__result.rec() }) }
   else { await ev(b => { window.__game.goto('result:' + b) }, B); await sleep(4200); const b = await ev(() => { const e = [...document.querySelectorAll('button')].filter(x => /이 전투의 (사람들|기록)|이날의 기록/.test(x.textContent) && x.offsetParent)[0]; if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }); if (!b) { no('기록으로 가는 단추가 없음'); return } await page.touchscreen.tap(...b) }
   if (!(await until(() => ev(() => !!document.querySelector('.rec-view'))))) { no('기록 책이 열리지 않음'); return } await sleep(1800);

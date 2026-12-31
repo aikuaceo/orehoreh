@@ -45,10 +45,28 @@
 .ef{padding:8u 0 10u}.ef span{display:block;font:400 11.5t/1.4 var(--fb);color:#b9ad95}.ef b{display:block;font:400 17t/1.4 var(--ft);color:#fbf1db}.ef em{display:block;font:400 12t/1.5 var(--fb);color:#ffb48f}
 .st-i .hint{display:block;margin-top:9u;font:400 12t/1.4 var(--fb);color:#d8ccb2;text-shadow:0 0 3u #0c0f16,0 0 3u #0c0f16}
 .st-i .done{font:400 13t/1.5 var(--fb);color:#ffcf8c}
-.st-r{position:absolute;right:6%;top:-2u;bottom:4u;aspect-ratio:1}
-.nar .st-r{right:2%}
+/* 별자리 그림 칸: 위아래는 화면을 다 쓰고, 너비는 '높이만큼'과 '설명 글이 차지하고 남은 너비' 가운데 작은 쪽. 칸이 네모가 아니면 그림(svg)이 그 안 가운데에 선다.
+   (예전에는 높이만큼 네모였다: 무대가 조금만 높아져도 그림이 왼쪽의 글을 덮었다) --H 는 무대의 높이(main.js narrow) */
+.st-r{position:absolute;right:6%;top:-2u;bottom:4u;width:min(calc((var(--H,390) - 44)*var(--u)),calc(61% - 30u))}
+.nar .st-r{right:2%;width:min(calc((var(--H,390) - 44)*var(--u)),calc(65% - 30u))}
 .chart{width:100%;height:100%;overflow:visible}
-.chart .cn{font:400 .07px var(--ft);fill:#e9dcc0;letter-spacing:.004px;paint-order:stroke;stroke:#141a26;stroke-width:.022;stroke-linejoin:round}
+/* 별자리 그림은 통째로 눌리는 자리다. 누르는 동안 그림 전체가 줄고 밝아지면(.press) 화면이 출렁이고, 전화기에서는 그 사이에 별과 이름이 빠져 보였다 */
+.chart.press{transform:none!important;filter:none}
+/* 거의 네모난 무대(tall): 설명은 위에 두 단으로, 그림은 그 아래 남는 자리를 다 쓰고, 밝히기 단추는 오른쪽 아래 구석(왼쪽 아래의 갈래 단추와 마주 보게). 그림은 둥글어서 두 구석이 빈다.
+   풀이 글은 늘 두 줄 자리를 차지한다: 고른 별에 따라 위 띠의 높이가 달라지면 그 아래의 그림이 커졌다 작아졌다 한다 */
+.tall .night .gr-body{display:flex;flex-direction:column;padding:6u 12u 30u}
+.tall .st-l{display:contents}
+.tall .st-i{flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28u;align-items:start;padding:0 10u 6u}
+.tall .st-i>h2{grid-area:1/1;margin-top:0;font-size:27t}.tall .st-i>p{grid-area:2/1;margin-bottom:3u;min-height:43.2t}.tall .st-i>small:first-child{grid-area:3/1}.tall .st-i>.brl{display:none}
+.tall .st-i>.ef{grid-area:1/2/3/3;padding:4u 0 6u}.tall .st-i>.hint{grid-area:3/2;margin-top:0}
+.tall .st-i>.b1,.tall .st-i>.done{position:absolute;right:20u;bottom:8u;z-index:2}
+.tall .st-i>small:first-child,.tall .st-i>.hint{align-self:baseline} /* 셋째 줄의 두 글을 글줄에 맞춘다(왼쪽에는 큰 숫자가 끼어 있어 줄 상자의 높이가 다르다) */
+.tall .night .st-r{position:relative;flex:1 1 0;min-height:0;right:auto;top:auto;bottom:auto;width:auto}
+#stage.big .chart .cn{font-size:calc(1.12px*max(.07,26.88/(var(--H,390) - 44)))}
+/* 아직 밝힐 수 없는 별을 골랐을 때의 단추 글(앞의 별을 먼저 밝힙니다 …)은 까닭을 알려 주는 글이다. 밤 화면에서 흐린 바탕에 옅은 글이라 잘 읽히지 않았다 */
+.night .st-i .b1.off{color:#1b1713;opacity:1}
+/* 별자리 이름: 그림 칸이 작은 보통 전화기에서도 화면에서 12px 은 되게 한다(그림은 2.24칸 너비, 나란히 놓일 때 그림 칸은 무대 높이 - 44단위). 글자 크게를 켜면 이름도 함께 커진다 */
+.chart .cn{font:400 .07px var(--ft);font-size:calc(1px*max(.07,26.88/(var(--H,390) - 44)));fill:#e9dcc0;letter-spacing:.004px;paint-order:stroke;stroke:#141a26;stroke-width:.022;stroke-linejoin:round}
 .chart .ln{stroke:#b3a688;opacity:.8}.chart .ln.on{stroke:#ffb27a;opacity:1}
 .chart .st{cursor:pointer;pointer-events:all}
 .chart .dot{fill:#8d8168;stroke:#12161f;stroke-width:.01}.chart .op .dot{fill:#d9ccb0}.chart .on .dot{fill:#ff7b45}

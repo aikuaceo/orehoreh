@@ -213,8 +213,7 @@
 .rec-facts.none{padding:0;min-height:0;height:0;margin-bottom:calc(6*var(--s))}
 .rec-src{display:flex;flex-wrap:wrap;align-items:center;column-gap:calc(18*var(--r));margin-top:calc(3*var(--s))}
 .rec-src .rec-btn{max-width:100%}
-.rec-src .k{flex:none;opacity:.8}.rec-src .v{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:calc(178*var(--r));text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.3em}
-.rec-src .ask{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.3em}
+.rec-src .k{flex:none;opacity:.8;min-width:calc(43*var(--s) - 8*var(--r))}.rec-src .v{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:calc(178*var(--r));padding-block:.45em;margin-block:-.45em;text-decoration:underline;text-decoration-color:var(--ink2);text-underline-offset:.3em}.rec-src .go{flex:none;align-self:center;width:.46em;height:.46em;margin-left:calc(-2*var(--r));border:solid currentColor;border-width:.1em .1em 0 0;transform:rotate(45deg);opacity:.75}
 /* 기억한다는 표시 */
 .rec-mark{position:absolute;pointer-events:none}
 [data-skin=field] .rec-mark{left:calc(-4*var(--r));right:calc(-8*var(--r));bottom:calc(-1*var(--r));height:calc(12*var(--r));clip-path:inset(-40% 100% -40% 0);transition:clip-path .8s cubic-bezier(.5,.1,.3,1)}
@@ -349,6 +348,13 @@
 .rec-slipin p+p,.rec-slipin ul+p{margin-top:calc(8*var(--r))}
 .rec-slipin .sm{font-size:calc(12.5*var(--s));color:var(--ink2)}
 .rec-slip>.rec-btn{align-self:flex-end;margin-top:calc(14*var(--r));min-width:calc(92*var(--r));flex:none}
+/* 출처 쪽지: 눕힌 화면에서는 넓혀서 왼쪽에 출처, 오른쪽에 확인한 날과 바로잡기 안내를 둔다. 그래도 넘치면 아래를 흐려 더 있음을 알린다(끝까지 굴리면 마지막 줄은 흐린 띠 위에 선다) */
+.rec-srcnote{margin-top:calc(8*var(--r))}
+.rec-slip.src .rec-slipin{padding-bottom:calc(22*var(--r));-webkit-mask-image:linear-gradient(#000 calc(100% - 22*var(--r)),transparent);mask-image:linear-gradient(#000 calc(100% - 22*var(--r)),transparent)}
+.rec-slip.src>.rec-btn{margin-top:0}
+[data-way=land] .rec-slip.src{width:min(100%,calc(760*var(--r)))}
+[data-way=land] .rec-slip.src .rec-slipin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:calc(28*var(--r));align-items:start}
+[data-way=land] .rec-srcnote{margin-top:calc(5*var(--r))}
 .rec-links li{padding:calc(5*var(--r)) 0;border-bottom:max(1px,calc(1*var(--r))) solid var(--line)}
 .rec-links b{display:block;font-weight:400}
 .rec-links a{display:block;font:400 calc(11*var(--s))/1.5 'Noto Sans KR',sans-serif;color:var(--ink2);word-break:break-all;text-underline-offset:.25em;-webkit-user-select:text;user-select:text}
