@@ -22,7 +22,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   private var first: String?
   private var started = false, isFront = false, stay = false, reopen = false
   private var touchedAt = Date(), goneAt = Date.distantPast
-  private var gone = 0, row = 0                                       // 화면 과정이 죽은 횟수, 그 가운데 1분 안에 잇따라 죽은 횟수
+  private var gone = 0, row = 0                                       // 화면이나 그림을 맡는 과정이 죽은 횟수, 그 가운데 1분 안에 잇따라 죽은 횟수
   private var rules: WKContentRuleList?
   private var timers: [Timer] = []
   private var toast: UIView?, note: UIControl?
@@ -303,21 +303,35 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   /// 뒤에 가 있는 동안이면 아이폰이 자리를 비운 것이다: 앞으로 올 때 품질을 낮추지 않고 조용히 다시 연다
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     guard webView === web else { return }
+    died("화면 과정이 닫힘", behind: !isFront)
+  }
+
+  /// 캔버스의 그림을 맡는 과정만 따로 죽었을 때도(bridge.js 가 알아차려 알린다) 똑같이 한다. 웹 화면은 살아 있지만 게임이 담아 둔 그림이 모두 비어서, 그대로 두면 병사가 보이지 않거나 전투가 열리지 않는다
+  private func blank(_ webView: WKWebView, _ back: Bool) {
+    guard webView === web else { return }
+    died("그림 과정이 닫힘", behind: back || !isFront)
+  }
+
+  private func died(_ what: String, behind: Bool) {
     drop()
-    if !isFront { reopen = true; Log.say("뒤에 있는 동안 화면 과정이 닫힘"); return }
+    if behind {
+      Log.say("뒤에 있는 동안 " + what)
+      if isFront { Log.say("조용히 다시 엶"); go(resume) } else { reopen = true }
+      return
+    }
     gone += 1
     let now = Date(), again = now.timeIntervalSince(goneAt) < 60, game = part(at) != "hub", low = GameViewController.lighter(home)
     goneAt = now
     row = again ? row + 1 : 1
-    phone.error("화면 과정이 닫힘")
-    Log.say("화면 과정이 닫힘 (\(gone)번째" + (again ? ", 1분 안에 또" : "") + ")")
+    phone.error(what)
+    Log.say(what + " (\(gone)번째" + (again ? ", 1분 안에 또" : "") + ")")
     if !hub && row > 2 {
       at = home
       sorry("게임이 자꾸 멈춥니다.\n다른 앱을 닫거나 전화기를 잠시 식힌 뒤 화면을 눌러 주세요. 다시 엽니다.\n지난 싸움까지의 기록은 그대로입니다.") { [weak self] in self?.go(low) }
       return
     }
     go(game && !again ? GameViewController.lighter(at) : hub ? home : low)
-    say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : game ? "게임을 가볍게 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다." : "화면을 다시 열었습니다.")
+    say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : game ? "게임이 멈춰서 그림을 조금 가볍게 하고 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다." : "화면을 다시 열었습니다.")
   }
 
   // ── 새 창은 만들지 않는다 (WKUIDelegate)
@@ -343,11 +357,12 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
           let m = message.body as? [String: Any], let t = m["t"] as? String else { return }
     switch t {
     case "awake": awake((m["v"] as? Bool) ?? false)
-    case "checking": phone.checking = (m["v"] as? Bool) ?? false; look()
+    case "checking": phone.checking = (m["v"] as? Bool) ?? false; phone.mark(front: isFront, part: part(at)); look()      // 점검을 시작한 때도 적어 둔다: 점검표는 '쓰는 중에 꺼짐'을 점검이 시작된 뒤의 일일 때만 싣는다(shared/check.js)
     case "share": if let s = m["v"] as? String { share(s) }
     case "home": if hub { soon(home) }
     case "buzz": if let s = m["v"] as? String { phone.buzz(s) }
     case "error": if let s = m["v"] as? String { phone.error(s); Log.say("화면 오류: " + s) }
+    case "blank": if let v = message.webView { let back = (m["v"] as? Bool) ?? false; DispatchQueue.main.async { [weak self] in self?.blank(v, back) } }      // 부르고 있는 웹 화면을 그 자리에서 버리지 않으려고 조금 뒤에
     #if DEBUG
     case "warn": if let s = m["v"] as? String { Log.say("화면 경고: " + s) }
     #endif

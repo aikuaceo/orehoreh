@@ -4,6 +4,7 @@
 //   ② navigator.vibrate: 아이폰의 웹 화면에는 없다. 같은 꼴로 만들어 앱의 진동으로 잇는다(게임 쪽은 고치지 않는다)
 //   ③ 화면 안에서 난 오류(console.error, 잡지 못한 오류, 받아 주지 않은 약속)를 앱에 알린다. 앱은 적어 두었다가 점검표에 싣는다
 //   ④ 글씨가 저절로 커지거나, 길게 눌러 그림 저장 창이나 글 고르는 손잡이가 뜨거나, 두 손가락으로 대문이 커지지 않게 한다(안드로이드 앱의 setTextZoom(100), 길게 누르기 막기, 확대 막기와 같은 일)
+//   ⑤ 캔버스에 그려 둔 그림이 날아갔는지 살펴 앱에 알린다. 앱은 같은 게임을 가볍게 다시 연다
 (function () {
   'use strict';
   var H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.orehPhone;
@@ -60,5 +61,26 @@
       var s = document.createElement('style'); s.textContent = 'html{-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none}input,textarea{-webkit-user-select:text}'; (document.head || document.documentElement).appendChild(s);
     } catch (e) {}
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', late, {once: true}); else late();
+
+  // ── ⑤ 그려 둔 그림이 남아 있는지. 아이폰은 캔버스의 그림을 웹 화면과 따로 된 과정에 맡긴다. 메모리가 모자라 그 과정만 죽으면 곧 새로 켜지지만, 그때까지 캔버스에 그려 둔 것은 모두 빈 그림이 된다.
+  //    게임은 그것을 모르므로 병사가 보이지 않거나 전투가 열리지 않는다. 그래서 게임 화면에서는 작은 캔버스에 점을 하나 찍어 두고 5초마다, 그리고 앞으로 돌아왔을 때 읽어 본다. 점이 사라졌으면 앱에 한 번만 알린다
+  var dot = null, gone = false, shown = -1e9, sure = false;                                 // sure: 한 번은 제대로 읽혔다. 그때부터만 살핀다. 캔버스를 읽지 못하게 막아 둔 전화기에서 멀쩡한 게임을 자꾸 다시 열지 않게
+  var look = function () { try { return dot.getImageData(0, 0, 1, 1).data[1] > 99 ? 0 : 5; } catch (e) { return 1; } };      // 0 그대로 있음 · 5 사라짐 · 1 지금은 읽지 못함(그 과정이 밀려 있거나 새로 켜지는 중)
+  var peek = function (bad) {
+    if (!dot || gone || document.hidden) return;
+    var k = look(); if (!k) sure = true; if (!k || !sure) return;
+    bad = (bad || 0) + k; if (bad < 10) { setTimeout(function () { peek(bad); }, 1000); return; }      // 1초 뒤에 다시 보아도 사라져 있거나, 10초쯤 내내 읽지 못할 때만
+    gone = true; post('blank', performance.now() - shown < 15000);                            // 앞으로 돌아온 지 얼마 되지 않았으면, 뒤에 있는 동안 아이폰이 자리를 비운 것이다
+  };
+  // 발열 점검을 하던 중에 이 일로 닫히는 것은 스스로 나간 것이 아니다. '도중에 나감'이 아니라 '꺼짐'으로 적히도록 점검이 닫히는 때를 적지 못하게 한다(shared/check.js). 놀던 기록은 점검이 따로 맡아 두므로 잃을 것이 없다
+  var hush = function (e) { try { if (gone && localStorage.getItem('oreh.check.run')) e.stopImmediatePropagation(); } catch (x) {} };
+  var draw = function () {
+    if (!/^\/g[1-3]\//.test(location.pathname)) return;
+    try { var c = document.createElement('canvas'); c.width = c.height = 2; var g = c.getContext('2d'); g.fillStyle = '#0c0'; g.fillRect(0, 0, 2, 2); dot = g; sure = !look(); } catch (e) {}
+    setInterval(function () { peek(); }, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { shown = performance.now(); peek(); } });
+  };
+  addEventListener('pagehide', hush, true); document.addEventListener('visibilitychange', hush, true);
+  var ready = function () { late(); draw(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, {once: true}); else ready();
 })();

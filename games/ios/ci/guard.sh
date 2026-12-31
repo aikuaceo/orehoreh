@@ -6,9 +6,10 @@
 #   ② 우리 시험과 상관없는 시험기 속 과정(위젯, 건강, 뉴스 …)은 맨 뒤로 물린다: 맥이 놀 때만 돈다
 #   ③ 그림을 맡는 과정이 400MB 를 넘으면 무엇이 자리를 차지하는지 세 번까지 logs/gpu.txt 에 적는다(1안은 첫 장을 그리기 직전 몇 초 동안만 커졌다가 돌아온다)
 #   ④ 메모리가 30초 넘게 바닥이거나 디스크가 1GB 아래로 내려가면 게임을 끄고 state/starved 에 까닭을 적는다(시험은 '안 됨'으로 끝나고 로그는 남는다)
+#   ⑤ 게임이 도는 동안 맥이 2분 반 넘게 한 번도 숨을 돌리지 못했을 때도 그렇게 한다(이 파수꾼은 맨 앞차례인데도 5초마다 돌 것이 그만큼 밀린 것이다. 잘 끝난 날에는 길어야 50초 밀렸다)
 # 이 로그는 누구나 볼 수 있으므로 과정의 이름만 적고, 과정에 넘긴 값은 적지 않는다.
 set -u
-OUT="$1"; L="$OUT/logs/load.txt"; bad=0; peeks=0; end=$((SECONDS + 3000)); next=$((SECONDS + 30)); low=" "
+OUT="$1"; L="$OUT/logs/load.txt"; bad=0; peeks=0; last=$SECONDS; end=$((SECONDS + 3000)); next=$((SECONDS + 30)); low=" "
 NOISY='Widget|Health|Fitness|News|Maps|Weather|Stocks|Tips|Podcasts|Reminders|Photos|Siri|Intelligence|intelligence|Suggest|suggest|biome|Biome|knowledge|proactive|chronod|spotlight|Spotlight|searchd|analysisd|healthd|healthappd|geod|navd|homed|gamed|nano|triald|generative|modelmanager|modelcatalog|callhistory|remindd|calaccessd|contactsd|ScreenTime|UsageTracking|FamilyControls|Snapshot|Extension'
 num() { case "$1" in '' | *[!0-9.]*) echo 0 ;; *) echo "${1%.*}" ;; esac; }
 # 많이 쓰는 것부터 열두 가지: top12 <ps 의 차례(-r 셈틀, -m 메모리)>.  시험기 속의 것에는 * 를 붙인다
@@ -37,10 +38,12 @@ while [ "$SECONDS" -lt "$end" ] && [ ! -e "$OUT/state/stop" ]; do
   why=""
   if [ "$bad" -ge 6 ]; then why="맥의 메모리가 30초 넘게 바닥(스왑 ${swap}MB)"; fi
   if [ "$disk" -gt 0 ] && [ "$disk" -lt 1024 ]; then why="맥의 디스크가 ${disk}MB 만 남음"; fi
+  slow=$((SECONDS - last)); last=$SECONDS
+  if [ "$slow" -gt 150 ] && pgrep -f 'Keepers\.app/Keepers' > /dev/null; then why="맥이 ${slow}초 동안 멈춰 있었음"; fi
   if [ -n "$why" ]; then
     echo "$(date +%H:%M:%S) 파수꾼이 게임을 끔: $why" | tee -a "$L" >> "$OUT/state/starved"
     pkill -9 -f 'Keepers\.app/Keepers'; pkill -9 -f 'com\.apple\.WebKit\.(WebContent|GPU)'
-    bad=0; sleep 20
+    bad=0; sleep 20; last=$SECONDS
   fi
   sleep 5
 done
