@@ -32,6 +32,9 @@ THEN = {'victory': 'result'}
 # 화면 소리: 놀이가 멈춰도 들리고 먹먹해지지 않는다(audio.js 의 ui 길)
 UI = ('ui', 'sting')
 
+# 주인공이 맞힌 소리: 효과음 누르개를 거치지 않는 제 길로 보내고 그 길에서 이만큼 키운다(audio.js 의 bus.hit). 보통 +6dB, 큰 것 +5dB. 값은 놀이에서 받아 적은 소리로 재어 골랐다(mixrec.py)
+HIT = {'hit_cut': 2.0, 'hit_kick': 2.0, 'hit_cut_big': 1.78, 'hit_kick_big': 1.78}
+
 # 싸움 곡이 나오기 시작하면 미리 풀어 둘 묶음(그 묶음의 이름 하나씩)
 WARM = ['rifle', 'sniper', 'explosion_small', 'hit_body', 'mag_in', 'tank_gun', 'mg_burst', 'steps_dirt']
 WARM3 = ['sword_slash', 'hit_body', 'melee_hit', 'ink_burst', 'explosion_small', 'rifle', 'kick_hit', 'hit_cut', 'hit_kick']
@@ -164,6 +167,8 @@ def manifest():
                     s['ui'] = 1
                 if k in DUCK:
                     s['duck'] = DUCK[k]
+                if k in HIT:
+                    s['hit'] = HIT[k]
                 man['sfx'][k] = s
     for k, v in ALIAS.items():
         if k not in man['sfx'] and v in man['sfx']:

@@ -6,7 +6,9 @@
 #   python -I mixsim.py --nolim            효과음 누르개 흉내를 빼고 빨리 본다
 # 놀이 속 크기(shared/audio.js): 효과음 = 조각 x 목록의 vol x 부르는 값 x 효과음 길(.9). 음악 = 파일 x 음악 길(.7). 마지막에 둘 다 x 전체(.9)
 #   맞는 소리는 한 줄짜리(모노)라 두 스피커에서 똑같이 난다. 그래서 음량은 두 줄을 더해 잰다(음악과 같은 잣대). 조각 하나만 잰 값(목록의 lv)보다 3dB 크게 나온다
-#   효과음 길에는 누르개가 있다(-8dB 부터, 6:1). 음악은 거치지 않는다. 다 더한 값이 -1dBFS 를 넘으면 마지막의 둥근 누름이 일한다
+#   목록에 hit 가 적힌 소리(주인공이 맞힌 소리 넷)는 누르개를 거치지 않는 제 길로 나가고, 그 길에서 hit 배 커진다. 그동안 음악은 3dB 물러선다(여기서는 물러서지 않은 음악과 견준다. 실제로는 3dB 더 벌어진다)
+#   놀이가 실제로 섞은 소리에서 재려면 test/g3_mix.mjs 로 받아 적고 mixrec.py 로 잰다
+#   그 밖의 효과음 길에는 누르개가 있다(-8dB 부터, 6:1). 음악은 거치지 않는다. 다 더한 값이 -1dBFS 를 넘으면 마지막의 둥근 누름이 일한다
 # 재는 것: K 가중 50ms 음량(dsp.lmax 와 같은 잣대). 음악은 가장 큰 12초 토막. 맞는 소리는 1초에 6번, 변주를 돌려 가며, 놀이와 같은 빠르기 흔들림
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +38,11 @@ def clips(name):
     return [b[secs(a + o):secs(a + o) + secs(l)] for a, l in d['cuts']], d
 
 
+def lev(d):
+    """목록에 적힌 크기 x 타격 길의 배수 x 효과음 길"""
+    return d.get('vol', 1) * d.get('hit', 1) * SFXV
+
+
 def play(c, rate):
     """빠르기를 바꿔 읽는다(브라우저처럼 두 표본 사이를 곧게 잇는다)"""
     return np.interp(np.arange(int(len(c) / rate)) * rate, np.arange(len(c)), c)
@@ -57,7 +64,7 @@ def track(name, call, rr, r, dur=PASS, per=PER):
         at.append(s)
         k += 1
         t += per
-    return y[:secs(dur)] * call * d.get('vol', 1) * SFXV, at
+    return y[:secs(dur)] * call * lev(d), at
 
 
 def two(x):
@@ -103,10 +110,10 @@ def pair(n1, c1, rr, n2, c2, rate2, delay, r, n=160):
     O = []
     for t in range(n):
         y = np.zeros(secs(.9))
-        a = one(L1, d1, rr, r, t) * c1 * d1.get('vol', 1) * SFXV
+        a = one(L1, d1, rr, r, t) * c1 * lev(d1)
         y[secs(.01):secs(.01) + len(a)] += a
         l1, p1 = lmax(two(y)), np.abs(y).max()
-        b = play(L2[int(r.integers(len(L2)))], rate2 * (1 + (r.random() - .5) * d2.get('jitter', .06))) * c2 * d2.get('vol', 1) * SFXV
+        b = play(L2[int(r.integers(len(L2)))], rate2 * (1 + (r.random() - .5) * d2.get('jitter', .06))) * c2 * lev(d2)
         y[secs(.01 + delay):secs(.01 + delay) + len(b)] += b
         O.append((lmax(two(y)) - l1, lmax(two(y)), lmax(two(hp(y, PHONE, 4))), np.abs(y).max(), p1))
     O = np.array(O)
@@ -191,7 +198,7 @@ def soft(x):
 def peaks(name, call, rr, r, mus, top, n=240):
     """봉우리(dBFS, 전체 크기 .9 를 곱하기 전): 한 번 / 다섯이 이 이름의 가장 짧은 간격으로 / 다섯이 한꺼번에 / 다섯(간격)에 음악까지"""
     L, d = clips(name)
-    g = call * d.get('vol', 1) * SFXV
+    g = call * lev(d)
     out = {'one': max(np.abs(play(c, q)).max() for c in L for q in (rr[0] * .95, 1.0, rr[1] * 1.05)) * g}
     for key, gap in (('gap', d.get('gap', .025)), ('once', 0.0)):
         P, PM = [], []
@@ -222,7 +229,7 @@ def case(label, name, call, rr, mus, MM, top, seed, lim=None):
         R[b] = dict(med=float(np.median(H)), p95=float(np.percentile(H, 95)), diff=float(np.median(H) - np.median(mm)), local=float(np.median(H - Mu)), low=float(np.percentile(H - Mu, 10)), win=float(np.mean(H - Mu > 0)))
     R['pk'] = peaks(name, call, rr, rs(seed + 1), mus, top)
     R['mix'] = todb(np.abs(mus + y[:, None]).max())
-    if lim:
+    if lim and not clips(name)[1].get('hit'):
         z, g = lim.run(y)
         H2, _ = at_hits(z, at, MM[0])
         R['lim'] = float(np.median(H2) - R['온 띠']['med'])
@@ -302,7 +309,7 @@ def main():
     ref = {}
     for lab, name, c in REF:
         L, dd = clips(name)
-        g = c * dd.get('vol', 1) * SFXV
+        g = c * lev(dd)
         v = [[lmax(two(f(x * g))) for x in L] for b, f in BANDS]
         ref[lab] = float(np.median(v[0]))
         print('  %-16s %-12s %4.2f | 온 띠 %6.1f  전화기 %6.1f  1~5k %6.1f LUFS | 음악 가운데 값과의 차이 %+5.1f / %+5.1f / %+5.1f | 봉우리 %5.1f dBFS' % (

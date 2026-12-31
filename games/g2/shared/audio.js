@@ -41,7 +41,9 @@ const len=new Map(); let sum=0; for(const [n,L] of clips){ const f=man.sfx[n]?.f
 for(const f of [...len.keys()].sort((a,b)=>(when.get(a)||0)-(when.get(b)||0))){ if(sum<=ROOM||performance.now()-(when.get(f)||0)<9e4) return; if(f===keep) continue; for(const [n,d] of Object.entries(man.sfx)) if(d.files[0]===f) clips.delete(n); packs.delete(f); sum-=len.get(f) }
 }
 function pick(name,list){ let i=Math.floor(Math.random()*list.length); if(list.length>1&&i===prev.get(name)) i=(i+1)%list.length; prev.set(name,i); return list[i] }
-function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['master','music','sfx']) bus[k].gain.setTargetAtTime(vol[k],t,.03); bus.ui.gain.setTargetAtTime(vol.sfx,t,.03) }
+function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['master','music','sfx']) bus[k].gain.setTargetAtTime(vol[k],t,.03); bus.ui.gain.setTargetAtTime(vol.sfx,t,.03); bus.hit.gain.setTargetAtTime(vol.sfx*(vol.hit??1),t,.03) }
+let hitAt=0, dipped=false;
+function dip(){ hitAt=performance.now(); if(dipped) return; dipped=true; bus.dip.gain.setTargetAtTime(.71,ctx.currentTime,.02); const back=()=>{ const w=hitAt+450-performance.now(); if(w>0){ setTimeout(back,w+20); return } dipped=false; bus.dip.gain.setTargetAtTime(1,ctx.currentTime,.3) }; setTimeout(back,470) }
 function hold(on,m=1){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?0:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
 function stream(kind,name){ const key=kind+'/'+name; if(!streams.has(key)){ streams.set(key,(async()=>{ await manifest(); const d=man[kind][name]; return d?{d,buf:await decode(d.file)}:null })());
 for(const k of [...streams.keys()]) if(streams.size>SONGS&&k!==key&&!Object.entries(cur).some(([a,c])=>c&&a+'/'+c.real===k)) streams.delete(k) } return streams.get(key) }
@@ -61,7 +63,7 @@ if(r.d.warm) audio.preload(r.d.warm);
 const {d,buf}=r, s=ctx.createBufferSource(), g=ctx.createGain(), t=ctx.currentTime, o=lead(buf,d), base=d.vol??1; s.buffer=buf;
 if(d.loop!==false){ s.loop=true; if(d.loopEnd){ s.loopStart=d.loopStart+o; s.loopEnd=Math.min(buf.duration,d.loopEnd+o) } }
 g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v*base,t+(old||kind==='ambient'?fade:Math.min(fade,.25)));
-s.connect(g); g.connect(kind==='music'?bus.duck:bus.amb); s.start(t,o); cur[kind]={name,real,s,g,base};
+s.connect(g); g.connect(kind==='music'?bus.dip:bus.amb); s.start(t,o); cur[kind]={name,real,s,g,base};
 s.onended=()=>{ if(cur[kind]?.s===s){ cur[kind]=null; if(d.then) play(kind,d.then,{fade:.8,vol:v}) } };
 }
 export const audio={
@@ -71,9 +73,9 @@ if(ctx){ if(ctx.state!=='running') ctx.resume?.().catch?.(()=>{}); return }
 const C=window.AudioContext||window.webkitAudioContext; if(!C) return; ctx=new C({latencyHint:'interactive'});
 const lim=ctx.createDynamicsCompressor(), trim=ctx.createGain(); lim.threshold.value=-8; lim.knee.value=6; lim.ratio.value=6; lim.attack.value=.003; lim.release.value=.12; trim.gain.value=1/1.381;
 const half=ctx.createGain(), soft=ctx.createWaveShaper(), curve=new Float32Array(2049); for(let i=0;i<2049;i++){ const x=(i/1024-1)*2, m=Math.abs(x); curve[i]=Math.sign(x)*(m<=.8?m:.8+.19*Math.tanh((m-.8)/.19)) } half.gain.value=.5; soft.curve=curve;
-for(const k of ['master','music','duck','hold','sfx','world','ui','amb']) bus[k]=ctx.createGain(); bus.ear=ctx.createBiquadFilter(); bus.ear.type='lowpass'; bus.ear.frequency.value=ctx.sampleRate/2;
-bus.master.gain.value=vol.master; bus.music.gain.value=vol.music; bus.sfx.gain.value=bus.ui.gain.value=vol.sfx;
-bus.duck.connect(bus.hold); bus.hold.connect(bus.music); bus.music.connect(bus.ear); bus.amb.connect(bus.world); bus.world.connect(bus.sfx); bus.ui.connect(bus.master); bus.sfx.connect(lim); lim.connect(trim); trim.connect(bus.ear); bus.ear.connect(bus.master); bus.master.connect(half); half.connect(soft); soft.connect(ctx.destination); bus.out=soft; ctx.resume?.();
+for(const k of ['master','music','duck','dip','hold','sfx','world','hit','ui','amb']) bus[k]=ctx.createGain(); bus.ear=ctx.createBiquadFilter(); bus.ear.type='lowpass'; bus.ear.frequency.value=ctx.sampleRate/2;
+bus.master.gain.value=vol.master; bus.music.gain.value=vol.music; bus.sfx.gain.value=bus.ui.gain.value=vol.sfx; bus.hit.gain.value=vol.sfx*(vol.hit??1);
+bus.dip.connect(bus.duck); bus.duck.connect(bus.hold); bus.hold.connect(bus.music); bus.hit.connect(bus.ear); bus.music.connect(bus.ear); bus.amb.connect(bus.world); bus.world.connect(bus.sfx); bus.ui.connect(bus.master); bus.sfx.connect(lim); lim.connect(trim); trim.connect(bus.ear); bus.ear.connect(bus.master); bus.master.connect(half); half.connect(soft); soft.connect(ctx.destination); bus.out=soft; ctx.resume?.();
 manifest().then(async()=>{ await this.preload(['ui_tap']); for(const f of load('sounds',[])) if(Object.values(man.sfx).some(d=>d.files[0]===f)) await unpack(f) }); for(const k of ['music','ambient']) if(want[k]){ const w=want[k]; play(k,w.name,w) }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) ctx.suspend(); else ctx.resume() });
 },
@@ -92,9 +94,9 @@ if(d.far&&dist>.55&&man.sfx[d.far]){ name=d.far; d=man.sfx[name]; dist=(dist-.55
 const t=ctx.currentTime; if((live.get(name)||0)>=(d.max||8)||playing>=VOICES||t-(last.get(name)??-9)<(d.gap??.025)) return; last.set(name,t);
 const list=clips.get(name)||await clipsOf(name); if(!list||!list.length||performance.now()-t0>LATE*1000+(name.startsWith('ui_')?300:0)) return;
 when.set(d.files[0],t0);
-const s=ctx.createBufferSource(), g=ctx.createGain(), far=clamp(dist,0,1); s.buffer=pick(name,list); s.playbackRate.value=rate*(1+(Math.random()-.5)*(d.jitter??.06)); g.gain.value=v*(d.vol??1)*(1-.82*far); let node=s;
+const s=ctx.createBufferSource(), g=ctx.createGain(), far=clamp(dist,0,1); s.buffer=pick(name,list); s.playbackRate.value=rate*(1+(Math.random()-.5)*(d.jitter??.06)); g.gain.value=v*(d.vol??1)*(d.hit||1)*(1-.82*far); let node=s;
 if(far>.08){ const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=9000*Math.pow(.07,far)+250; node.connect(f); node=f } node.connect(g); node=g;
-if(pan&&ctx.createStereoPanner){ const p=ctx.createStereoPanner(); p.pan.value=clamp(pan,-1,1); node.connect(p); node=p } node.connect(d.ui?bus.ui:bus.world);
+if(pan&&ctx.createStereoPanner){ const p=ctx.createStereoPanner(); p.pan.value=clamp(pan,-1,1); node.connect(p); node=p } node.connect(d.ui?bus.ui:d.hit?bus.hit:bus.world); if(d.hit) dip();
 live.set(name,(live.get(name)||0)+1); playing++; s.onended=()=>{ playing--; live.set(name,Math.max(0,(live.get(name)||1)-1)) };
 if(d.duck) this.duck(d.duck[0],d.duck[1]); s.start(ctx.currentTime+delay+far*.35);
 },

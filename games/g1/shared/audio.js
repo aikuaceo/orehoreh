@@ -4,6 +4,7 @@
 //   audio.sfx('rifle',{vol:.8, rate:1, pan:-.3, dist:0, delay:0})   dist: 0 가까움 ~ 1 아주 멂(작고 둔하고 늦게. 총과 폭발은 먼 소리로 바뀐다)
 //   audio.music('battle_full',{fade:1.5}); audio.stopMusic(2); audio.ambient('rain',{vol:.5}); audio.ambient(null)
 //   audio.duck(.35,1.2) : 음악을 잠깐 낮춤 / audio.set({master,music,sfx}) : 0~1 / audio.loop('tank_engine') -> {vol(v), rate(r), pan(p), stop(fade)}
+//   목록에 hit 가 적힌 소리(주인공이 맞힌 소리)는 누르개를 거치지 않는 제 길로 나간다: 총성·폭발에 눌려 작아지지 않는다. hit 는 그 길에서 키우는 배수. 그런 소리가 나는 동안 음악이 3dB 물러선다. 크기는 audio.set({hit:1})
 //   audio.muffle(.75,.5,1.2) : 귀가 먹먹해짐(가까운 폭발, 숨 참기). 세기 0~1, 이어지는 초(Infinity 면 muffle(0) 할 때까지), 돌아오는 초
 //   audio.pause(true) / audio.pause(false) : 놀이를 멈출 때. 엔진·싸움 소리·배경음은 멎고 음악은 작아진다. 화면 소리(ui)는 그대로. 대화 때문이면 pause(true,{music:1})
 //   audio.preload(['rifle','mg','explosion_big']) : 싸움 전에 미리 풀어 둔다(첫 발이 늦지 않게) / audio.preloadMusic(['boss'])
@@ -57,7 +58,10 @@ function tidy(keep){
 }
 function pick(name,list){ let i=Math.floor(Math.random()*list.length); if(list.length>1&&i===prev.get(name)) i=(i+1)%list.length; prev.set(name,i); return list[i] }  // 같은 조각을 잇달아 내지 않는다
 
-function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['master','music','sfx']) bus[k].gain.setTargetAtTime(vol[k],t,.03); bus.ui.gain.setTargetAtTime(vol.sfx,t,.03) }
+function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['master','music','sfx']) bus[k].gain.setTargetAtTime(vol[k],t,.03); bus.ui.gain.setTargetAtTime(vol.sfx,t,.03); bus.hit.gain.setTargetAtTime(vol.sfx*(vol.hit??1),t,.03) }
+// 주인공이 맞히는 동안 음악을 3dB 물러서게 한다. 맞을 때마다 값을 새로 걸지 않고 물러설 때와 돌아올 때 한 번씩만 건다(기록이 쌓이지 않는다). 큰 소리의 duck 과는 다른 자리라 서로 지우지 않는다
+let hitAt=0, dipped=false;
+function dip(){ hitAt=performance.now(); if(dipped) return; dipped=true; bus.dip.gain.setTargetAtTime(.71,ctx.currentTime,.02); const back=()=>{ const w=hitAt+450-performance.now(); if(w>0){ setTimeout(back,w+20); return } dipped=false; bus.dip.gain.setTargetAtTime(1,ctx.currentTime,.3) }; setTimeout(back,470) }
 function hold(on,m=1){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?0:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
 
 // 음악과 배경음: 한 번 풀어서 loopStart~loopEnd 를 빈틈없이 되풀이한다
@@ -80,7 +84,7 @@ async function play(kind,name,{fade=1.2,vol:v=1,exact=false}={}){               
   const {d,buf}=r, s=ctx.createBufferSource(), g=ctx.createGain(), t=ctx.currentTime, o=lead(buf,d), base=d.vol??1; s.buffer=buf;
   if(d.loop!==false){ s.loop=true; if(d.loopEnd){ s.loopStart=d.loopStart+o; s.loopEnd=Math.min(buf.duration,d.loopEnd+o) } }
   g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v*base,t+(old||kind==='ambient'?fade:Math.min(fade,.25)));
-  s.connect(g); g.connect(kind==='music'?bus.duck:bus.amb); s.start(t,o); cur[kind]={name,real,s,g,base};
+  s.connect(g); g.connect(kind==='music'?bus.dip:bus.amb); s.start(t,o); cur[kind]={name,real,s,g,base};
   s.onended=()=>{ if(cur[kind]?.s===s){ cur[kind]=null; if(d.then) play(kind,d.then,{fade:.8,vol:v}) } };                       // 한 번만 나오는 곡(victory)은 끝나면 다음 곡으로
 }
 
@@ -93,9 +97,9 @@ export const audio={
     const lim=ctx.createDynamicsCompressor(), trim=ctx.createGain(); lim.threshold.value=-8; lim.knee.value=6; lim.ratio.value=6; lim.attack.value=.003; lim.release.value=.12; trim.gain.value=1/1.381;
     // 음악과 효과음을 더한 값이 1 을 넘으면 둥글게 눌러 준다(0.8 까지는 그대로)
     const half=ctx.createGain(), soft=ctx.createWaveShaper(), curve=new Float32Array(2049); for(let i=0;i<2049;i++){ const x=(i/1024-1)*2, m=Math.abs(x); curve[i]=Math.sign(x)*(m<=.8?m:.8+.19*Math.tanh((m-.8)/.19)) } half.gain.value=.5; soft.curve=curve;
-    for(const k of ['master','music','duck','hold','sfx','world','ui','amb']) bus[k]=ctx.createGain(); bus.ear=ctx.createBiquadFilter(); bus.ear.type='lowpass'; bus.ear.frequency.value=ctx.sampleRate/2;
-    bus.master.gain.value=vol.master; bus.music.gain.value=vol.music; bus.sfx.gain.value=bus.ui.gain.value=vol.sfx;
-    bus.duck.connect(bus.hold); bus.hold.connect(bus.music); bus.music.connect(bus.ear); bus.amb.connect(bus.world); bus.world.connect(bus.sfx); bus.ui.connect(bus.master); bus.sfx.connect(lim); lim.connect(trim); trim.connect(bus.ear); bus.ear.connect(bus.master); bus.master.connect(half); half.connect(soft); soft.connect(ctx.destination); bus.out=soft; ctx.resume?.();
+    for(const k of ['master','music','duck','dip','hold','sfx','world','hit','ui','amb']) bus[k]=ctx.createGain(); bus.ear=ctx.createBiquadFilter(); bus.ear.type='lowpass'; bus.ear.frequency.value=ctx.sampleRate/2;
+    bus.master.gain.value=vol.master; bus.music.gain.value=vol.music; bus.sfx.gain.value=bus.ui.gain.value=vol.sfx; bus.hit.gain.value=vol.sfx*(vol.hit??1);
+    bus.dip.connect(bus.duck); bus.duck.connect(bus.hold); bus.hold.connect(bus.music); bus.hit.connect(bus.ear); bus.music.connect(bus.ear); bus.amb.connect(bus.world); bus.world.connect(bus.sfx); bus.ui.connect(bus.master); bus.sfx.connect(lim); lim.connect(trim); trim.connect(bus.ear); bus.ear.connect(bus.master); bus.master.connect(half); half.connect(soft); soft.connect(ctx.destination); bus.out=soft; ctx.resume?.();
     manifest().then(async()=>{ await this.preload(['ui_tap']); for(const f of load('sounds',[])) if(Object.values(man.sfx).some(d=>d.files[0]===f)) await unpack(f) }); for(const k of ['music','ambient']) if(want[k]){ const w=want[k]; play(k,w.name,w) }
     document.addEventListener('visibilitychange',()=>{ if(document.hidden) ctx.suspend(); else ctx.resume() });
   },
@@ -115,9 +119,9 @@ export const audio={
     const t=ctx.currentTime; if((live.get(name)||0)>=(d.max||8)||playing>=VOICES||t-(last.get(name)??-9)<(d.gap??.025)) return; last.set(name,t);
     const list=clips.get(name)||await clipsOf(name); if(!list||!list.length||performance.now()-t0>LATE*1000+(name.startsWith('ui_')?300:0)) return;
     when.set(d.files[0],t0);
-    const s=ctx.createBufferSource(), g=ctx.createGain(), far=clamp(dist,0,1); s.buffer=pick(name,list); s.playbackRate.value=rate*(1+(Math.random()-.5)*(d.jitter??.06)); g.gain.value=v*(d.vol??1)*(1-.82*far); let node=s;
+    const s=ctx.createBufferSource(), g=ctx.createGain(), far=clamp(dist,0,1); s.buffer=pick(name,list); s.playbackRate.value=rate*(1+(Math.random()-.5)*(d.jitter??.06)); g.gain.value=v*(d.vol??1)*(d.hit||1)*(1-.82*far); let node=s;
     if(far>.08){ const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=9000*Math.pow(.07,far)+250; node.connect(f); node=f } node.connect(g); node=g;
-    if(pan&&ctx.createStereoPanner){ const p=ctx.createStereoPanner(); p.pan.value=clamp(pan,-1,1); node.connect(p); node=p } node.connect(d.ui?bus.ui:bus.world);
+    if(pan&&ctx.createStereoPanner){ const p=ctx.createStereoPanner(); p.pan.value=clamp(pan,-1,1); node.connect(p); node=p } node.connect(d.ui?bus.ui:d.hit?bus.hit:bus.world); if(d.hit) dip();
     live.set(name,(live.get(name)||0)+1); playing++; s.onended=()=>{ playing--; live.set(name,Math.max(0,(live.get(name)||1)-1)) };
     if(d.duck) this.duck(d.duck[0],d.duck[1]); s.start(ctx.currentTime+delay+far*.35);
   },
