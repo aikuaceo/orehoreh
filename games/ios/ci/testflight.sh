@@ -2,6 +2,7 @@
 # 게임 하나만 담은 앱을 실제 아이폰에 깔 수 있게 묶고, 서명하고, TestFlight 로 올린다. ios.yml 의 testflight 가 부른다.
 # 서명하고 올리는 일은 아직 한 번도 돌려 보지 못했다(Apple 계정의 키가 없어서). 그 앞의 일(묶기, 이름표와 번호, 섞이면 안 되는 것 살피기)은 시험 실행이 OREH_DRY=1 로 늘 해 본다.
 #   testflight.sh <all|g1|g2|g3>       all 은 방어선, 저격수, 무명을 하나씩 차례로. 하나가 잘못돼도 나머지는 마저 올리고, 잘못된 것이 있으면 1 로 끝난다
+#   testflight.sh xcode                올릴 때 쓸 Xcode 의 자리만 찍는다. 시험 갈래(ios.yml 의 games)가 같은 것으로 묶어 켜 보는 데 쓴다
 #
 # 받는 값(환경):
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID    저장소의 비밀(Secrets). 이 글은 값을 화면에 찍지 않는다. 열쇠 파일은 맥의 임시 폴더에만 두고, 어떻게 끝나든 지운다
@@ -13,6 +14,9 @@
 set -uo pipefail
 export LC_ALL=en_US.UTF-8
 HERE=$(cd "$(dirname "$0")" && pwd); IOS=$(dirname "$HERE"); TMP="${RUNNER_TEMP:-/tmp}"; KEY="$TMP/asc/AuthKey.p8"; base="${OREH_ID_BASE:-com.orehoreh.keepers}"; ver="${OREH_VERSION:-}"; dry="${OREH_DRY:-}"; team="${APPLE_TEAM_ID:-}"; how=""; bad=""
+# Apple 은 요즘 Xcode 로 묶은 것만 받는다. 이 맥에 깔린 것 가운데 시험판이 아닌 가장 새것을 쓴다. 시험판은 'Xcode_27.3.app' 처럼 멀쩡한 이름으로도 이어져 있으므로 진짜 이름을 보고 거른다
+x=$(for f in /Applications/Xcode_*.app; do readlink -f "$f"; done 2> /dev/null | grep -v -i -E 'beta|_rc|release_candidate|preview' | sort -u | sort -V | tail -n 1)
+if [ "${1:-}" = xcode ]; then echo "${x:+$x/Contents/Developer}"; exit 0; fi
 case "${1:-}" in all) list="g1 g2 g3" ;; g1 | g2 | g3) list="$1" ;; *) echo "::error::올릴 앱은 all, g1, g2, g3 가운데 하나입니다: ${1:-없음} (저장소 변수 IOS_TESTFLIGHT_APP)"; exit 1 ;; esac
 if [ -n "$ver" ] && ! echo "$ver" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$'; then echo "::error::앱의 버전은 1.0.0 처럼 숫자와 점으로만 적습니다: $ver (저장소 변수 IOS_VERSION)"; exit 1; fi
 if [ "$dry" = 1 ]; then echo "연습입니다: 묶어서 살피기만 하고 올리지 않습니다"
@@ -22,8 +26,6 @@ else
 fi
 if [ "${OREH_STORE:-}" = 1 ]; then how="--release"; echo "정식 출시용입니다"; else echo "시험용입니다('발열 점검' 단추가 있습니다)"; fi
 
-# Apple 은 요즘 Xcode 로 묶은 것만 받는다. 이 맥에 깔린 것 가운데 시험판이 아닌 가장 새것을 쓴다. 시험판은 'Xcode_27.3.app' 처럼 멀쩡한 이름으로도 이어져 있으므로 진짜 이름을 보고 거른다
-x=$(for f in /Applications/Xcode_*.app; do readlink -f "$f"; done 2> /dev/null | grep -v -i -E 'beta|_rc|release_candidate|preview' | sort -u | sort -V | tail -n 1)
 if [ -n "$x" ]; then export DEVELOPER_DIR="$x/Contents/Developer"; fi
 echo "$(xcodebuild -version | tr '\n' ' ')($(xcode-select -p)), iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
 

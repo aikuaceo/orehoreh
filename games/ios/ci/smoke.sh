@@ -70,8 +70,8 @@ apppid() { pgrep -f "$DEV/data/Containers/Bundle/Application/.*/Keepers\.app/Kee
 mem() { local m; m=$(python3 "$HERE/read.py" last mem "$LOG"); echo "앱/웹 화면/그림 ${m:-?}MB"; }      # 세 과정이 지금 쥔 메모리
 
 # 맥이 숨을 돌릴 때까지 기다린다: calm <가장 길게, 초>.  셈틀 3개면 모두 300%. 맨 뒤로 물린 일꾼(차례 10 아래)은 우리를 막지 않으므로 세지 않는다
-# 부담(지난 1분 동안 차례를 기다린 것의 수)도 본다. 갓 켠 시험기에서 부담이 100 을 넘을 때 1안을 열었더니, 그림을 맡는 과정이 제때 대답하지 못해 웹킷이 그것을 끈 적이 있다(아이패드 갈래에서 한 번)
-calm() { local t0=$SECONDS k l; while :; do k=$(ps -Axo pri,pcpu 2> /dev/null | awk '$1 > 10 {s += $2} END {printf "%d", s}'); l=$(sysctl -n vm.loadavg 2> /dev/null | awk '{printf "%d", $2}'); if { [ "${k:-999}" -le 170 ] && [ "${l:-0}" -le 70 ]; } || [ $((SECONDS - t0)) -ge "$1" ]; then break; fi; sleep 5; done; say "맥이 쓰는 셈틀 ${k:-?}%, 부담 ${l:-?} ($((SECONDS - t0))초 기다림)"; }
+# 부담(지난 1분 동안 차례를 기다린 것의 수)도 본다. 갓 켠 시험기에서 부담이 100 을 훌쩍 넘을 때 1안을 열었더니, 그림을 맡는 과정이 제때 대답하지 못해 웹킷이 그것을 끈 적이 있다(아이패드 갈래에서 한 번). 다 가라앉은 뒤에도 60~100 은 된다
+calm() { local t0=$SECONDS k l; while :; do k=$(ps -Axo pri,pcpu 2> /dev/null | awk '$1 > 10 {s += $2} END {printf "%d", s}'); l=$(sysctl -n vm.loadavg 2> /dev/null | awk '{printf "%d", $2}'); if { [ "${k:-999}" -le 170 ] && [ "${l:-0}" -le 110 ]; } || [ $((SECONDS - t0)) -ge "$1" ]; then break; fi; sleep 5; done; say "맥이 쓰는 셈틀 ${k:-?}%, 부담 ${l:-?} ($((SECONDS - t0))초 기다림)"; }
 
 # 그림을 맡는 과정이 도중에 죽고 새로 켜졌으면, 까닭을 시험기의 기록에서 찾아 적는다
 swapped() {
@@ -119,16 +119,15 @@ rested() { sleep 8; tidy >&2; here; sleep 11; python3 "$HERE/read.py" rest "$LOG
 gone() { local k=0; while lives "$1" && [ "$k" -lt 20 ]; do k=$((k + 1)); sleep 1; done; ! lives "$1"; }      # 그 과정이 20초 안에 사라지는가
 
 # 시험과 상관없는 시험기 속 일꾼(위젯, 시리, 건강, 뉴스 …)을 내보낸다: hush <가장 길게, 초>.  이름은 sim.py 가 골라, 맥을 많이 쓰는 것부터 적어 두었다.
-# 갓 만든 시험기는 처음 켜질 때 이들이 한꺼번에 돌아 맥의 셈틀과 메모리를 다 써 버린다(위젯 하나에 250MB, 수십 개). 두 번 부르면 앞에서 못 내보낸 것만 다시 해 본다
+# 갓 만든 시험기는 처음 켜질 때 이들이 한꺼번에 돌아 맥의 셈틀과 메모리를 다 써 버린다(위젯 하나에 250MB, 수십 개). 다 켜진 뒤에 부른다: 켜지는 도중에는 90초 동안 여덟도 내보내지 못했고, 한 번은 그러다 시험기가 끝내 켜지지 않았다
 hush() {
-  local k n=0 p="" t0=$SECONDS f="$LOGS/hush.txt" had; had=$(grep -s '^나감' "$f" | cut -d' ' -f2); : > "$f.new"
+  local k n=0 p="" t0=$SECONDS f="$LOGS/hush.txt"; : > "$f"
   for k in $(cat "$LOGS/quiet.txt" 2> /dev/null); do
-    if echo "$had" | grep -qxF -- "$k"; then echo "나감 $k" >> "$f.new"; continue; fi
-    if [ $((SECONDS - t0)) -ge "$1" ]; then echo "못 함 $k: 시간이 다 됨" >> "$f.new"; continue; fi
-    ( if m=$(sim 25 spawn "$DEV" launchctl bootout "system/$k" 2>&1) || m=$(sim 25 spawn "$DEV" launchctl remove "$k" 2>&1); then echo "나감 $k"; else echo "못 함 $k: $(echo "$m" | tail -1 | cut -c1-140)"; fi >> "$f.new" ) &
+    if [ $((SECONDS - t0)) -ge "$1" ]; then echo "못 함 $k: 시간이 다 됨" >> "$f"; continue; fi
+    ( if m=$(sim 15 spawn "$DEV" launchctl bootout "system/$k" 2>&1) || m=$(sim 15 spawn "$DEV" launchctl remove "$k" 2>&1); then echo "나감 $k"; else echo "못 함 $k: $(echo "$m" | tail -1 | cut -c1-140)"; fi >> "$f" ) &
     p="$p $!"; n=$((n + 1)); if [ $((n % 4)) = 0 ]; then wait $p; p=""; fi
   done
-  if [ -n "$p" ]; then wait $p; fi; mv "$f.new" "$f"
+  if [ -n "$p" ]; then wait $p; fi
   say "시험기에서 내보낸 일꾼 $(grep -c '^나감' "$f")개, 못 한 것 $(grep -c '^못 함' "$f")개 ($((SECONDS - t0))초). $(grep -m1 '^못 함' "$f")"
 }
 
@@ -141,14 +140,13 @@ part_boot() {
   for k in 1 2; do
     t0=$SECONDS; say "시험기 켜기 $DEV (${k}번째)"
     if ! sim 150 boot "$DEV" > "$LOGS/boot.txt" 2>&1; then say "켜라는 말에 $(tail -2 "$LOGS/boot.txt" | tr '\n' ' ' | cut -c1-240)"; fi
-    if [ "$k" = 1 ]; then hush 90; fi                                           # 일꾼을 내보낸 탓에 켜지지 않는 것이라면 두 번째에는 그냥 켠다
-    if sim 300 bootstatus "$DEV" -b >> "$LOGS/boot.txt" 2>&1; then if [ "$k" = 1 ]; then hush 60; fi; break; fi
+    if sim 240 bootstatus "$DEV" -b >> "$LOGS/boot.txt" 2>&1; then break; fi
     say "켜지지 않음: $(tail -3 "$LOGS/boot.txt" | tr '\n' ' ')"
     if [ "$k" = 2 ]; then note boot FAIL "시험기가 켜지지 않음: $(tail -2 "$LOGS/boot.txt" | tr '\n' ' ')"; return; fi
     sim 60 shutdown "$DEV" > /dev/null 2>&1
   done
   note boot PASS "시험기가 $((SECONDS - t0))초 만에 켜짐"
-  calm 120                                                                      # 처음 켜진 시험기는 한동안 뒤에서 제 일을 한다
+  hush 75; calm 60                                                              # 처음 켜진 시험기는 한동안 뒤에서 제 일을 한다
   t0=$SECONDS
   for k in "$APPS"/*/Keepers.app; do
     if ! sim 240 install "$DEV" "$k" > "$LOGS/install.txt" 2>&1; then note install FAIL "$k: $(tail -3 "$LOGS/install.txt" | tr '\n' ' ')"; return; fi
@@ -157,7 +155,7 @@ part_boot() {
 }
 
 part_hub() {
-  local p q; quit; BID="$ID"; calm 90; within 420
+  local p q; quit; BID="$ID"; calm 45; within 420
   if NETTEST=1 launch 01-hub 'hub/index.html'; then note launch PASS "앱이 켜짐"; else note launch FAIL "$(tail -2 "$LOGS/01-hub.launch" | tr '\n' ' ')"; return; fi
   if seen "다 열림 $ROOT/hub/index.html" 150 && seen '"href":"oreh://app/hub/index.html"' 20; then
     sleep 3; if shot 01-hub; then note hub PASS "대문이 뜸. $(probe 420)"; else note hub FAIL "대문은 열렸다는데 화면이 비었거나 찍지 못함. $(probe 420)"; fi
@@ -243,13 +241,13 @@ quit() { local k; for k in "" .g1.test .g2.test .g3.test .g1 .g2 .g3; do sim 30 
 play() {
   local g="$1" first="$2" s i=0 n t0 r a pics=""; case "$g" in g1) s=battle ;; g2) s=mission ;; *) s=field ;; esac
   # ① 첫 화면
-  sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 90; within 360
+  sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 60; within 360
   if ! NETTEST=1 launch "20-$g-title" "$first"; then note "$g-title" FAIL "앱이 켜지지 않음"; return; fi; t0=$SECONDS
   if seen '"ready":true,"screen":"title"' 150 && drawn 60; then
     t0=$((SECONDS - t0)); sleep 3; if shot "20-$g-title"; then note "$g-title" PASS "${t0}초 안에 첫 화면이 그려짐. 메모리: $(mem). $(probe 520)"; else note "$g-title" FAIL "첫 화면이라는데 화면이 비었거나 찍지 못함. $(probe 520)"; fi
     if [ -z "$first" ]; then upright_game "$g-stands" "$g" "아이폰에서 게임이 제 방향으로 섬"; alone "$g"; fi
   else shot "20-$g-title" 1; why; note "$g-title" FAIL "첫 화면이 되지 않았거나 그려지지 않음. 마지막 살핌: $(probe)"; fi
-  swapped; sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 60
+  swapped; sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; calm 30
   # ② 싸움: 2분 동안 스스로 싸우게 하고 10초쯤마다 찍는다. 찍기 앞과 뒤에 모두 싸움의 시계가 흐르고 있었던 그림만 '싸우는 그림'으로 친다
   within 390
   if ! launch "30-$g-battle" "$g/index.html?check=2&first=1"; then note "$g-battle" FAIL "앱이 켜지지 않음"; return; fi
@@ -263,7 +261,8 @@ play() {
       else sleep 5; fi
     done
   fi
-  r=$(python3 "$HERE/read.py" battle "$g" "$LOG"); if [ $? = 0 ] && [ -n "$pics" ]; then note "$g-battle" PASS "$r. 싸우는 그림:$pics"; else shot "31-$g-battle-last" 1; note "$g-battle" FAIL "$r. 싸우는 그림:${pics:- 없음}"; fi; swapped
+  r=$(python3 "$HERE/read.py" battle "$g" "$LOG"); a=$?; r=$(echo "$r" | tr '\n' ' ')
+  if [ "$a" = 0 ] && [ -n "$pics" ]; then note "$g-battle" PASS "$r. 싸우는 그림:$pics"; else shot "31-$g-battle-last" 1; note "$g-battle" FAIL "$r. 싸우는 그림:${pics:- 없음}"; fi; swapped
   seen '점검 결과' 75; sleep 3; shot "32-$g-result"
   if fresh | grep -qF '점검 결과'; then note "$g-check-finished" PASS "점검이 끝까지 돌아 결과표가 뜸"; else note "$g-check-finished" FAIL "점검이 끝나지 않음. 마지막 살핌: $(probe)"; return; fi
   # ③ 그 게임만 담은 앱에서 결과를 닫으면 대문이 아니라 그 게임의 첫 화면으로 돌아온다
@@ -318,7 +317,7 @@ part_apps() {
 
 # 게임 하나만 담은 앱들을 차례로 켜서 첫 화면만 본다: titles <g1 g2 g3 …>.  세워 든 아이패드에서도 가로 게임이 옆으로 눕지 않고 바로 서야 한다(App/GameViewController.swift 의 room)
 part_titles() {
-  local g; quit; calm 90; within 540
+  local g; quit; calm 60; within 540
   for g in "$@"; do
     quit; BID="$ID.$g.test"
     if launch "50-$g-title" '' && titled "$g/index.html" && sleep 3 && shot "50-$g-title"; then upright_game "$g-own-title" "$g" "그 게임만 담은 앱을 켜니 첫 화면이 그려짐(50-$g-title)"
@@ -371,8 +370,8 @@ part_store() {
     if launch "60-$g-store" "$g/index.html?check=2&first=1"; then
       leash & l=$!
       if seen "다 열림 $ROOT/" 90; then
-        for k in 1 2 3 4 5 6; do      # 첫 화면이 그려졌다고 알려 줄 고리가 없으므로 찍은 것을 보고 안다: 가림막은 한 색이 화면의 90% 를 넘는다
-          sleep 10; if shot "60-$g-store" 1 && ! lim 30 python3 "$HERE/read.py" look "$SHOTS/60-$g-store.png" | grep -qE '한 색이 (9[0-9]|100)%'; then break; fi; k=0; say "아직 가림막"; if [ "$SECONDS" -ge "$END" ]; then break; fi
+        for k in 1 2 3 4 5 6 7 8; do      # 첫 화면이 그려졌다고 알려 줄 고리가 없으므로 찍은 것을 보고 안다. 가림막을 첫 화면으로 잘못 안 적이 있다(아이패드에서는 빈 띠 때문에 한 색이 넓지 않다). 그래서 흩어짐으로 가린다
+          sleep 10; if shot "60-$g-store" 1 && lim 30 python3 "$HERE/read.py" look "$SHOTS/60-$g-store.png" 20 > /dev/null; then break; fi; k=0; say "아직 가림막"; if [ "$SECONDS" -ge "$END" ]; then break; fi
         done
       fi
       a=$(apppid); rm -f "$STATE/leash"; wait "$l"

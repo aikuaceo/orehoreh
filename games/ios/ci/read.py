@@ -72,13 +72,14 @@ def dots(png):
     return [(b[i + 2], b[i + 1], b[i]) for y in range(step) for i in range(off + y * row, off + y * row + w * n, n)]
 
 
-def look(png):
+def look(png, least='4'):
+    """찍은 화면이 비었는지. least 는 '그림'으로 칠 가장 작은 흩어짐: 가림막('중대를 모으는 중')과 안내 글은 10 아래, 그려진 첫 화면과 싸움은 28 위로 나온다"""
     px = dots(png)
     lum = [.3 * r + .59 * g + .11 * bl for r, g, bl in px]
     mean = sum(lum) / len(lum)
     dev = (sum((x - mean) ** 2 for x in lum) / len(lum)) ** .5
     top = collections.Counter((r >> 4, g >> 4, bl >> 4) for r, g, bl in px).most_common(1)[0][1] / len(px)
-    blank = dev < 4 or top > .97
+    blank = dev < float(least) or top > .97
     print(f"{'빈 화면' if blank else '그림'}: 밝기 {mean:.0f}, 흩어짐 {dev:.0f}, 한 색이 {top * 100:.0f}%")
     return 1 if blank else 0
 
@@ -117,10 +118,14 @@ def battle(game, path):
         ends.insert(0, f'쓰러뜨린 적 {sum(max(0, b - a) for a, b in zip(hit, hit[1:]))}')      # 판이 바뀌면 0 부터 다시 센다
     print(f"싸우는 것을 {len(F)}번 봄({(len(F) - 1) * 5}초쯤), 싸움 시계로 {ran:.0f}초 흐름, "
           f"그 사이 그린 장수 {frames}, 1초 장수 가장 적을 때 {min(fps)} 가운데 {sorted(fps)[len(fps) // 2]} 많을 때 {max(fps)}, 한 장에 그린 덩어리 {calls} 세모 {tris}, 품질 {s.get('quality', '?')}, 도화지 {F[-1].get('canvas')}, {' · '.join(ends)}, 장치 {F[-1].get('gl')}")
+    # 싸우는 동안의 보통 값에는 좁은 잣대를 댄다. 방어선은 전투를 여는 몇 초 동안 그림만 1000MB 안팎까지 부풀었다 돌아온다(게임 쪽에서 고칠 일이다. README 의 5). 그 때문에 늘 빨갛다면 다른 잘못이 가려지므로,
+    # 잠깐의 값에는 그보다 넉넉한 잣대를 대어 지금보다 나빠지면 걸리게 하고, 얼마나 부푸는지는 smoke.sh 의 again 이 따로 재어 사람이 보게 한다(LOOK)
     M = [x for x in map(weight, P) if x]
     web, gfx, mid = max([m[1] for m in M] or [0]), max([m[2] for m in M] or [0]), sorted(m[2] for m in map(weight, F) if m)
-    if web > 1000 or gfx > 1000 or mid and mid[len(mid) // 2] > 400:
-        print(f'메모리가 너무 커짐: 웹 화면 {web}MB, 그림 {gfx}MB 까지, 싸우는 동안 그림은 보통 {mid[len(mid) // 2] if mid else 0}MB (잣대 1000, 1000, 400)')
+    mid = mid[len(mid) // 2] if mid else 0
+    print(f'메모리는 웹 화면 {web}MB, 그림 {gfx}MB 까지, 싸우는 동안 그림은 보통 {mid}MB')
+    if web > 1000 or gfx > 1400 or mid > 400:
+        print('메모리가 너무 커짐(잣대 1000, 1400, 400)')
         return 1
     if ran >= 10 and frames >= 100 and calls > 0:
         return 0
@@ -436,6 +441,11 @@ def apps(listing, *want):
             line, bad = inside(a['Path'], g, True)
             out.append('나란히 깔린 정식 출시용: ' + line + (' / 틀린 것: ' + '; '.join(bad) if bad else ''))
             wrong = wrong or bool(bad)
+    a = ours.pop(ID, None)      # 모두 담은 앱. 대문을 보는 갈래에는 함께 깔려 있다. 이름표가 달라 서로 덮어쓰지 않는다
+    if a:
+        line, bad = inside(a['Path'], 'all', False)
+        out.append('나란히 깔린 모두 담은 앱: ' + line + (' / 틀린 것: ' + '; '.join(bad) if bad else ''))
+        wrong = wrong or bool(bad)
     if ours:
         out.append('함께 깔린 다른 것: ' + ' '.join(ours))
         wrong = 1

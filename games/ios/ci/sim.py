@@ -3,8 +3,8 @@
 
     python3 sim.py iphone|ipad <이름> [내보낼 일꾼을 적을 파일]
 
-지금 고른 Xcode 가 쓸 수 있는 iOS 런타임 가운데 17.5 이상이면서 가장 새것을 고르고,
-그 런타임이 받쳐 주는 기기 가운데 가장 새 '보통 아이폰'(또는 보통 아이패드)을 골라 만든다.
+지금 고른 Xcode 가 쓸 수 있는 iOS 런타임(17.5 이상)을 새것부터 보면서, 가장 새 '보통 아이폰'(또는 보통 아이패드)이 있는 첫 런타임을 골라 만든다.
+가장 새 런타임이라고 늘 보통 아이폰이 있는 것은 아니다: iOS 27.1 의 것에는 접는 아이폰(iPhone Duo)만 들어 있고, 그 시험기에서는 화면이 찍히지 않는다.
 한 줄로 적는다: UDID|기기 이름|런타임 이름|런타임 빌드
 
 파일을 주면, 우리 시험과 상관없는 시험기 속 일꾼(위젯, 시리, 건강, 뉴스, 지도 …)의 이름을 한 줄에 하나씩, 맥을 많이 쓰는 것부터 적는다.
@@ -33,12 +33,11 @@ def ver(s):
     return tuple(int(x) for x in re.findall(r'\d+', str(s))[:3])
 
 
-def runtime(runtimes, sdk):
+def fitting(runtimes, sdk):
+    """쓸 수 있는 iOS 런타임을 새것부터"""
     ok = [r for r in runtimes if r.get('isAvailable') and (r.get('platform') == 'iOS' or str(r.get('name', '')).startswith('iOS ')) and ver(r.get('version', '0')) >= (17, 5)]
-    if not ok:
-        return None
     fit = [r for r in ok if ver(r['version'])[:2] <= sdk[:2]] or ok        # Xcode 의 SDK 보다 새 런타임은 되도록 피한다
-    return max(fit, key=lambda r: ver(r['version']))
+    return sorted(fit, key=lambda r: ver(r['version']), reverse=True)
 
 
 def numbered(types, pattern):
@@ -46,16 +45,17 @@ def numbered(types, pattern):
     return max(hit, key=lambda x: x[0])[1] if hit else None
 
 
-def device(types, kind):
+def plain(types, kind):
+    """보통 아이폰이나 보통 아이패드. 없으면 None"""
     if kind == 'iphone':
         phones = [t for t in types if t.get('productFamily') == 'iPhone' or t.get('name', '').startswith('iPhone')]
-        return numbered(phones, r'iPhone (\d+)') or numbered(phones, r'iPhone (\d+) Pro') or (phones[-1] if phones else None)
+        return numbered(phones, r'iPhone (\d+)') or numbered(phones, r'iPhone (\d+) Pro')
     pads = [t for t in types if t.get('productFamily') == 'iPad' or t.get('name', '').startswith('iPad')]
     for pattern in (r'iPad \(A\d+\)', r'iPad \(\d+th generation\)', r'iPad Air 11-inch.*', r'iPad Pro 11-inch.*', r'iPad mini.*'):
         hit = [t for t in pads if re.fullmatch(pattern, t.get('name', ''))]
         if hit:
             return hit[-1]
-    return pads[-1] if pads else None
+    return None
 
 
 def quiet(rt, path):
@@ -77,12 +77,14 @@ def quiet(rt, path):
 def main():
     kind, name = sys.argv[1], sys.argv[2]
     sdk = ver(sh('xcrun', '--sdk', 'iphonesimulator', '--show-sdk-version').strip())
-    rt = runtime(json.loads(sh('xcrun', 'simctl', 'list', 'runtimes', '-j'))['runtimes'], sdk)
-    if not rt:
+    rts = fitting(json.loads(sh('xcrun', 'simctl', 'list', 'runtimes', '-j'))['runtimes'], sdk)
+    if not rts:
         sys.exit('17.5 이상의 iOS 시험기 런타임이 없습니다')
-    dt = device(rt.get('supportedDeviceTypes', []), kind)
+    rt, dt = next(((r, d) for r in rts for d in [plain(r.get('supportedDeviceTypes', []), kind)] if d), (None, None))
     if not dt:
-        sys.exit(f"{rt.get('name')} 에 맞는 {kind} 기기 종류가 없습니다")
+        sys.exit(f"보통 {kind} 이 있는 런타임이 없습니다: " + ', '.join(f"{r.get('name')} ({len(r.get('supportedDeviceTypes', []))}가지)" for r in rts))
+    if rt is not rts[0]:
+        print(f"{rts[0].get('name')} 에는 보통 {kind} 이 없어 {rt.get('name')} 을 씀", file=sys.stderr)
     udid = sh('xcrun', 'simctl', 'create', name, dt['identifier'], rt['identifier']).strip()
     if len(sys.argv) > 3:
         quiet(rt, sys.argv[3])
