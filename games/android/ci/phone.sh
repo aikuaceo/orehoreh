@@ -1,7 +1,7 @@
 #!/bin/bash
 # 안드로이드 시험기(에뮬레이터)를 접는 전화기 모양으로 만들어 켠다. GitHub 의 컴퓨터(리눅스, KVM)에서 쓴다.
 #   phone.sh <메모리 MB> <기록을 둘 폴더>
-# 화면의 크기는 갤럭시 폴드와 비슷하게 잡는다: 펴면 752×835, 접으면 360×835(dp). 그래픽 칩이 없어 셈틀이 그리므로 화소만 줄인다(1dp 에 1.5화소).
+# 화면의 크기는 갤럭시 폴드와 비슷하게 잡는다: 펴면 752×835, 접으면 360×835(dp). 그래픽 칩이 없어 셈틀이 그리므로(한 장에 1초가 넘기도 한다) 화소만 줄인다(1dp 에 1화소).
 set -u
 MEM="$1"; LOG="$2"; mkdir -p "$LOG"; SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; B="$SDK/cmdline-tools/latest/bin"; export PATH="$SDK/platform-tools:$SDK/emulator:$B:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"      # 만드는 도구(avdmanager)와 켜는 도구(emulator)가 같은 폴더를 보게
 echo "$SDK/platform-tools" >> "${GITHUB_PATH:-/dev/null}"
@@ -20,8 +20,8 @@ ini="$ANDROID_AVD_HOME/oreh.avd/config.ini"; [ -s "$ini" ] || { echo "시험기�
 python3 -I - "$ini" "$MEM" <<'PY'
 import sys
 p, mem = sys.argv[1:3]; d = dict(l.rstrip('\n').split('=', 1) for l in open(p, encoding='utf-8') if '=' in l); d = {k.strip(): v.strip() for k, v in d.items()}
-W, H, C = 1128, 1252, 540
-d.update({'hw.lcd.width': W, 'hw.lcd.height': H, 'hw.lcd.density': 240, 'hw.initialOrientation': 'portrait', 'hw.ramSize': mem, 'hw.cpu.ncore': 4, 'hw.keyboard': 'yes', 'hw.gpu.enabled': 'yes', 'hw.gpu.mode': 'swiftshader_indirect',
+W, H, C = 752, 836, 360
+d.update({'hw.lcd.width': W, 'hw.lcd.height': H, 'hw.lcd.density': 160, 'hw.initialOrientation': 'portrait', 'hw.ramSize': mem, 'hw.cpu.ncore': 4, 'hw.keyboard': 'yes', 'hw.gpu.enabled': 'yes', 'hw.gpu.mode': 'swiftshader_indirect',
   'disk.dataPartition.size': '6G', 'vm.heapSize': 512, 'showDeviceFrame': 'no', 'skin.name': f'{W}x{H}', 'skin.path': '_no_skin',
   'hw.displayRegion.0.1.xOffset': 0, 'hw.displayRegion.0.1.yOffset': 0, 'hw.displayRegion.0.1.width': C, 'hw.displayRegion.0.1.height': H, 'hw.sensor.hinge.areas': f'{W // 2}-0-1-{H}'})
 for k, v in {'hw.sensor.hinge': 'yes', 'hw.sensor.hinge.count': 1, 'hw.sensor.hinge.type': 1, 'hw.sensor.hinge.sub_type': 1, 'hw.sensor.hinge.ranges': '0-180', 'hw.sensor.hinge.defaults': 180, 'hw.sensor.hinge.fold_to_displayRegion.0.1_at_posture': 1,

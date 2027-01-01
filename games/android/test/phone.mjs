@@ -63,7 +63,7 @@ async function goes(what) { let held = false; if (await sees(GO)) { held = true;
 /** 접거나 편다. 시험기가 접히지 않으면 화면의 크기를 바꿔 앱에 같은 일이 일어나게 한다 */
 let how = ''; async function fold(shut) {
   const a = await size(); if (how !== 'wm') { adb(['emu', shut ? 'fold' : 'unfold']); if (await till(async () => await size() !== a, 12)) { how = 'emu'; await sleep(2500); return } if (how === 'emu') return; how = 'wm'; log('시험기의 접기가 듣지 않아 화면의 크기를 바꾸는 것으로 대신함 |', sh('cmd device_state state').slice(0, 120)) }
-  sh(shut ? 'wm size 540x1252' : 'wm size reset'); await till(async () => await size() !== a, 15); await sleep(2500) }
+  sh(shut ? 'wm size 360x836' : 'wm size reset'); await till(async () => await size() !== a, 15); await sleep(2500) }
 const fits = async what => { const [w, h] = (await size()).split('x').map(Number), v = view(); return must(v && Math.abs((v.r - v.l) / (v.b - v.t) - w / h) < .03 && (w > 700 && h > 700 || (g === 'g2' ? h > w : w > h)), `${what} 화면의 크기와 방향이 맞음 ${w}×${h}`, JSON.stringify(v)) };
 
 // ── walk
@@ -111,5 +111,6 @@ async function long() {
 const put = spawnSync('adb', ['install', '-r', apk], {encoding: 'utf8', timeout: 300000}); must(/Success/.test(put.stdout || ''), '앱을 깖', `${put.stdout || ''} ${put.stderr || ''}`.trim().slice(0, 300)); sh('logcat -G 8M'); sh('logcat -c');
 try { await ({walk, check, long})[o.look]() } catch (e) { must(false, '시험이 멈춤', String(e?.stack || e).slice(0, 500)) }
 const said = String(adb(['logcat', '-d', '-v', 'time'], 120000)).split('\n'), fell = said.filter(l => l.includes(ID) && /Process: |ANR in |has died|Fatal signal|Force finishing/.test(l)); fs.writeFileSync(path.join(OUT, 'logcat.txt'), said.join('\n')); must(!fell.length, '안드로이드의 기록에 앱이 꺼지거나 멎었다는 말이 없음', fell.slice(0, 4).join(' / ').slice(0, 600));
+const died = said.filter(l => /sandboxed_process|lowmemorykiller|lmkd|am_kill|Killing \d+:|Fatal signal|tombstone|DEBUG\s*\(|failed to attach|Renderer process|beginning of crash/.test(l)); if (died.some(l => /Renderer process|Fatal signal|Killing \d+:.*sandboxed/.test(l))) console.log('--- 과정이 죽은 것에 얽힌 기록\n' + died.slice(-90).map(l => l.slice(0, 260)).join('\n') + '\n' + sh('dumpsys activity exit-info').split('\n').slice(0, 60).join('\n') + '\n' + sh('for f in $(ls -t /data/tombstones/* 2>/dev/null | grep -v pb | head -2); do head -45 $f; done'));
 if (notes.some(n => !n[0])) { const p = procs().app?.pid; console.log('--- 앱이 남긴 기록의 끝'); console.log(said.filter(l => l.includes(ID) || p && l.includes(`(${String(p).padStart(5)})`) || /AndroidRuntime|DEBUG\s*\(/.test(l)).slice(-50).map(l => l.slice(0, 240)).join('\n')) }
 const n = notes.filter(x => !x[0]).length; console.log(`\n===== ${g} ${o.look}`); for (const [ok, t] of notes) console.log(ok ? '좋음   ' : '!! 안 됨', t); console.log(n ? `안 된 것 ${n}` : `모두 됨 (${notes.length})`); process.exit(n ? 1 : 0);
