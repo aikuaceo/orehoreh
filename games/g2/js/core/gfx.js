@@ -141,7 +141,11 @@ export function createGfx({canvas,viewport,quality='high',scaleLock=0,startScale
   // ---------- 해상도 자동 조절 ----------
   // goal = 한 장에 쓸 시간(초당 60장이면 16.7, 30장이면 33.3). 한 번 버거웠던 크기(cap) 위로는 한동안 다시 올리지 않는다: 올렸다 내렸다 하며 화면이 출렁이지 않게.
   // 절전 상태의 전화기는 화면이 1초에 30번으로 묶인다. 두 번 줄여도 간격이 33.3ms 그대로면 느린 것이 아니므로 해상도를 되돌리고 30장을 목표로 삼는다(half)
-  let acc=0,n=0,good=0,cap=1,calm=0,tries=0,from=1; g.half=!!startHalf; g.autoScale=(ms,goal=16.7)=>{ if(scaleLock||ms>250) return; const P=globalThis.__pace; if(P) goal=Math.max(goal,1000/P.target); // 30장으로 묶어 둔 때를 느린 것으로 알고 해상도를 깎지 않게
+  let acc=0,n=0,good=0,cap=1,calm=0,tries=0,from=1,jam=0,jams=0; g.half=!!startHalf; g.autoScale=(ms,goal=16.7)=>{ if(scaleLock) return;
+    /* 한 장에 0.25초가 넘은 것: 한두 번이면 파일을 읽거나 다른 앱이 끼어든 것이라 셈에서 뺀다. 잇달아 여섯 장, 4초 넘게 이어지면 그림이 버거운 것이다: 45장을 모으려면 너무 오래 걸리므로 곧바로 가장 낮은 해상도로 내린다.
+       전에는 늘 빼기만 해서, 아주 느린 기계에서는 한 번도 낮추지 않았다(그래픽 칩이 없는 안드로이드 시험기에서 한 장에 5초가 걸려, 대답이 늦다고 안드로이드가 앱을 껐다) */
+    if(ms>250){ jam+=ms; if(++jams>5&&jam>4000&&g.scale>.55){ cap=Math.max(.6,g.scale*.96); g.scale=.55; jam=jams=acc=n=good=calm=tries=0; g.resize(g.vp) } return } jam=jams=0;
+    const P=globalThis.__pace; if(P) goal=Math.max(goal,1000/P.target); // 30장으로 묶어 둔 때를 느린 것으로 알고 해상도를 깎지 않게
     acc+=ms; if(++n<45) return; const m=acc/n; acc=0; n=0;
     if(g.half&&m<26) g.half=false; if(g.half) goal=33.3; const a=m/goal;
     if(a>1.26){ calm=good=0; if(goal<20&&Math.abs(m-33.3)<1.3){ if(!tries) from=g.scale; if(++tries>2){ tries=0; g.half=true; cap=1; g.scale=from; g.resize(g.vp); return } } else tries=0;

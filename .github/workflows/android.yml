@@ -35,7 +35,7 @@ concurrency:
   group: android-${{ github.sha }}
 
 jobs:
-  # 보통은 열두 갈래를 모두 돌린다. 올리는 글에 '시험기: g1 probe, g2 long swangle' 처럼 적으면 그것만 돌린다(끝의 말은 그래픽 방식. 적지 않으면 정해 둔 것)
+  # 보통은 열두 갈래를 모두 돌린다. 올리는 글에 '시험기: g1 probe, g2 long swangle' 처럼 적으면 그것만 돌린다(끝의 말은 그래픽 방식. 적지 않으면 정해 둔 것). 같은 것을 여러 번 적으면 그만큼 따로 돈다
   plan:
     name: Which legs
     runs-on: ubuntu-latest
@@ -51,13 +51,13 @@ jobs:
           import json, os, re
           GPU = {'g1': 'swangle', 'g2': 'swangle', 'g3': 'swangle'}      # swiftshader 로는 시험기 프로그램 스스로가 도중에 죽는다(2027-01-01)
           m = re.search(r'^시험기: (.+)$', os.environ.get('SAY') or '', re.M); found = re.findall(r'\b(g[123]) (walk|rough|check|long|probe)\b(?: (swiftshader|swangle|lavapipe|host)\b)?', m[1]) if m else []
-          legs = [{'game': g, 'look': l, 'gpu': d or GPU[g]} for g, l, d in found] or [{'game': g, 'look': l, 'gpu': GPU[g]} for g in ('g1', 'g2', 'g3') for l in ('walk', 'rough', 'check', 'long')]
+          legs = [{'game': g, 'look': l, 'gpu': d or GPU[g], 'no': i + 1} for i, (g, l, d) in enumerate(found)] or [{'game': g, 'look': l, 'gpu': GPU[g]} for g in ('g1', 'g2', 'g3') for l in ('walk', 'rough', 'check', 'long')]
           print('legs=' + json.dumps(legs))
           PY
 
   phone:
     needs: plan
-    name: Emulator (${{ matrix.game }}, ${{ matrix.look }}, ${{ matrix.gpu }})
+    name: Emulator (${{ matrix.game }}, ${{ matrix.look }}, ${{ matrix.gpu }}${{ matrix.no && format(', {0}', matrix.no) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
