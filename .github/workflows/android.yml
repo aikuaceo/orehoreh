@@ -49,7 +49,7 @@ jobs:
         run: |
           python3 -I - <<'PY' | tee -a "$GITHUB_OUTPUT"
           import json, os, re
-          GPU = {'g1': 'swiftshader', 'g2': 'swiftshader', 'g3': 'swiftshader'}
+          GPU = {'g1': 'swangle', 'g2': 'swangle', 'g3': 'swangle'}      # swiftshader 로는 시험기 프로그램 스스로가 도중에 죽는다(2027-01-01)
           m = re.search(r'^시험기: (.+)$', os.environ.get('SAY') or '', re.M); found = re.findall(r'\b(g[123]) (walk|rough|check|long|probe)\b(?: (swiftshader|swangle|lavapipe|host)\b)?', m[1]) if m else []
           legs = [{'game': g, 'look': l, 'gpu': d or GPU[g]} for g, l, d in found] or [{'game': g, 'look': l, 'gpu': GPU[g]} for g in ('g1', 'g2', 'g3') for l in ('walk', 'rough', 'check', 'long')]
           print('legs=' + json.dumps(legs))

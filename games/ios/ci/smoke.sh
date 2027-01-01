@@ -19,6 +19,7 @@
 #   smoke.sh window <g1|g2|g3>     창만 닫혔다가 다시 열리면(아이폰이 뒤에 있던 창을 거두어 갔을 때) 앞의 게임이 통째로 버려지고 새것 하나만 남는지
 #   smoke.sh deaths <g1|g2|g3>     그 게임만 담은 앱에서: 화면 과정이 세 번 잇따라 죽으면 저절로 다시 열지 않고 안내 글을 띄우는지, 누르면 다시 열리는지
 #   smoke.sh cut <g1|g2|g3>        그 게임만 담은 앱에서: '발열 점검'의 '30분 점검 시작'을 누르면 점검이 시작되는지, 점검하던 도중에 앱이 통째로 꺼지면 다시 켰을 때 그때까지 적은 것과 '쓰는 중에 꺼짐'이 점검표에 나오는지
+#   smoke.sh cover <g1|g2|g3>      그 게임만 담은 앱에서: 알림 센터나 제어 센터가 위를 덮은 동안 싸움이 서 있고 돌아와도 멈춤 창에서 기다리는지, 저장을 적은 바로 그 순간에 앱이 죽어도 기록이 남는지
 #   smoke.sh finish                결과를 모아 찍는다. 안 된 것이 하나라도 있으면 1 로 끝난다
 #
 # 받는 값(환경): OREH_OUT 결과 폴더, OREH_APPS 묶은 앱들의 폴더(<이름>/Keepers.app, build.sh 가 놓은 것. 모두 깐다), OREH_DEV 시험기의 번호(UDID)
@@ -457,6 +458,32 @@ part_deaths() {
     give '"tap"'; if seen '안내 글을 누름' 20 && seen "\"href\":\"oreh://app/$g/index.html?q=low\",\"ready\":true,\"screen\":\"title\"" 90 && drawn 60 && sleep 3 && shot "42-$g-after-tap"; then note "$g-tap-reopens" PASS "안내 글을 누르니 그 게임의 첫 화면이 가볍게(q=low) 열려 그려짐(42-$g-after-tap)"; else note "$g-tap-reopens" FAIL "$(fresh | tail -4 | cut -c1-240 | tr '\n' ' ')"; fi
   else shot "41-$g-waits" 1; note "$g-deaths" FAIL "${n}번 죽여도 안내 글이 뜨지 않음: $(grep -F -e '닫힘 (' -e '열기 ' "$LOG" | cut -c8-90 | tr '\n' ' ')"; fi
   k=$(apppid); if [ -n "$a" ] && [ "$a" = "$k" ]; then note "$g-app-survives" PASS "그동안 앱(과정 $a)은 한 번도 꺼지지 않음"; else note "$g-app-survives" FAIL "앱 과정이 ${a:-없음} 에서 ${k:-없음} 으로 바뀜"; fi
+}
+
+# 위가 덮인 동안, 그리고 적자마자 꺼졌을 때: cover <g>
+#   <g>-cover   알림 센터나 제어 센터가 위를 덮은 동안 싸움이 서 있고, 벗겨져도 멈춤 창에서 기다리다가, '이어서'를 누르면 이어지는가(App/bridge.js 의 ⑥). 시험기에서는 알림 센터를 내릴 길이 없다. 그래서 아이폰이 그때 앱에 하는 말(앞에서 물러남, 앞에 있음)을 시험용 앱이 스스로 되풀이한다
+#   <g>-saved   저장을 적은 바로 그 순간에 앱이 죽어도 다시 켜면 남아 있는가. 이긴 직후에 앱을 밀어 닫는 것보다 더 모진 일이다
+CLOCK='(function(){var s=window.__game.state||{},b=s.battle&&typeof s.battle==="object"?s.battle:s.field&&typeof s.field==="object"?s.field:s,go=[].filter.call(document.querySelectorAll("button"),function(e){return /이어서|이어 하기|이어하기/.test(e.textContent)&&e.getBoundingClientRect().width>0})[0];'
+clock() { ask "${CLOCK}return \"t=\"+Number(b.t||0).toFixed(2)+\" hidden=\"+document.hidden+\" window=\"+!!go})()" 30 && fresh | grep -F '시킨 일의 답: ' | tail -1 | sed 's/.*시킨 일의 답: //'; }      # 싸움의 시계, 게임이 가려진 줄 아는지, 멈춤 창이 떠 있는지
+press() { ask "${CLOCK}if(!go)return \"none\";var r=go.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,pointerId:7,pointerType:\"touch\",isPrimary:true,button:0,clientX:r.x+r.width/2,clientY:r.y+r.height/2};go.dispatchEvent(new PointerEvent(\"pointerdown\",o));setTimeout(function(){go.dispatchEvent(new PointerEvent(\"pointerup\",o));go.click()},150);return \"pressed\"})()" 30 && said pressed; }
+bared() { tail -n +"$(($1 + 1))" "$LOG" | grep -qF '앞에 있음'; }
+dead() { ! lives "$1"; }
+part_cover() {
+  local g="$1" to a b c d m s p; case "$g" in g1) to=battle:chuncheon ;; g2) to=mission:chuncheon ;; *) to=field:chuncheon ;; esac
+  quit; BID="$ID.$g.test"; calm 60; within 660
+  if ! { launch "53-$g-cover" '' && titled "$g/index.html" && fight "$g" "$to"; }; then shot "53-$g-cover" 1; note "$g-cover" FAIL "싸움이 열리지 않아 해 보지 못함: $(probe)"; return; fi
+  ask 'document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));"touched"' 30
+  give '#cover 24'; m="$MARK"
+  if seen '덮인 동안 게임을 세움' 15; then
+    sleep 2; a=$(clock); sleep 5; b=$(clock); shot "53-$g-covered" 1; till 60 bared "$m"; sleep 2; c=$(clock); sleep 3; d=$(clock); s="덮인 동안 ${a} → ${b}, 벗겨진 뒤 ${c} → ${d}"
+    case "$a" in *'hidden=true window=true') ;; *) a=bad ;; esac
+    if [ "$a" = "$b" ] && [ "${a/hidden=true/hidden=false}" = "$c" ] && [ "$c" = "$d" ] && press && till 90 fights "$g"; then note "$g-cover" PASS "위가 덮인 동안 싸움이 서 있고, 벗겨져도 멈춤 창에서 기다리다가, 누르니 이어짐(53-$g-covered). $s"
+    else shot "53-$g-uncovered" 1; note "$g-cover" FAIL "$s. 그 뒤: $(tell '시킨 일의 답') $(probe 300)"; fi
+  else note "$g-cover" FAIL "덮여도 게임이 서지 않음: $(tail -n +"$((m + 1))" "$LOG" | grep -vF '살핌 {' | tail -4 | cut -c1-200 | tr '\n' ' ')"; fi
+  p=$(apppid); s="at-once-$RANDOM"; give "#die localStorage.setItem(\"oreh.smoke\",\"$s\")"
+  if [ -n "$p" ] && till 30 dead "$p" && sleep 1 && launch "54-$g-after-die" '' && titled "$g/index.html" && ask '"smoke="+localStorage.getItem("oreh.smoke")' 30; then
+    if said "smoke=$s"; then note "$g-saved" PASS "저장을 적자마자(같은 순간에) 앱을 죽였는데도, 다시 켜니 남아 있음"; else note "$g-saved" FAIL "적자마자 죽이니 저장이 사라짐: $(tell '시킨 일의 답') (적은 것 $s)"; fi
+  else note "$g-saved" FAIL "죽였다가 다시 켜지 못함(앱 과정 ${p:-없음}): $(fresh | tail -3 | cut -c1-240 | tr '\n' ' ')"; fi
 }
 
 # 점검하던 도중에 앱이 통째로 꺼진다(전화기가 메모리를 거두어 갔을 때와 같은 일): cut <g>.  다시 켜면 그 게임의 첫 화면 위에 그때까지 적은 점검표가 뜨고, '쓰는 중에 꺼짐'이 적혀 있어야 한다

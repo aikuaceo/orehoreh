@@ -5,6 +5,7 @@
 //   ③ 화면 안에서 난 오류(console.error, 잡지 못한 오류, 받아 주지 않은 약속)를 앱에 알린다. 앱은 적어 두었다가 점검표에 싣는다
 //   ④ 글씨가 저절로 커지거나, 길게 눌러 그림 저장 창이나 글 고르는 손잡이가 뜨거나, 두 손가락으로 대문이 커지지 않게 한다(안드로이드 앱의 setTextZoom(100), 길게 누르기 막기, 확대 막기와 같은 일)
 //   ⑤ 캔버스에 그려 둔 그림이 날아갔는지 살펴 앱에 알린다. 앱은 같은 게임을 가볍게 다시 연다
+//   ⑥ 알림 센터나 제어 센터, 전화 화면이 위를 덮은 동안 게임이 스스로 멈추게 한다
 (function () {
   'use strict';
   var H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.orehPhone;
@@ -24,6 +25,21 @@
   if (first === 'hub') P.home = function () { post('home', null); };
   Object.defineProperty(window, 'OrehPhone', {value: Object.freeze(P)});
   Object.defineProperty(window, '__orehPhoneState', {value: function (s) { if (typeof s === 'string') state = s; }});
+
+  // ── ⑥ 덮인 동안. 알림 센터나 제어 센터를 내리면 아이폰은 앱에 '앞에서 물러났다'고만 하고 웹 화면에는 알리지 않는다. 그대로 두면 가려진 채로 싸움이 이어진다.
+  //    그래서 그동안은 웹 화면이 뒤로 간 것처럼 보이게 한다(document.hidden 과 visibilitychange). 게임은 뒤로 갔을 때와 똑같이 저장하고, 멈춤 창을 열고, 소리를 멈춘다. 안드로이드 앱의 MainActivity.onWindowFocusChanged 와 같은 일이다
+  //    앱이 정말 뒤로 가면 웹 화면도 같은 것을 한 번 더 알린다. 게임이 두 번 듣지 않게, 바뀐 것이 없는 알림은 여기서 삼킨다(이 글이 맨 먼저 돌므로 맨 먼저 듣는다)
+  //    손을 한 번도 대지 않은 화면은 그대로 둔다: 켜지는 도중에 세우면 첫 화면이 다 열리지 않는다
+  var over = false, played = false, last = false, hid = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden'), vis = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+  if (hid && hid.get && vis && vis.get) {
+    Object.defineProperty(document, 'hidden', {configurable: true, get: function () { return over || hid.get.call(document); }});
+    Object.defineProperty(document, 'visibilityState', {configurable: true, get: function () { return over ? 'hidden' : vis.get.call(document); }});
+    last = document.hidden;
+    addEventListener('visibilitychange', function (e) { if (document.hidden === last) e.stopImmediatePropagation(); else last = document.hidden; }, true);
+    var cover = function (on) { on = !!on && played; if (on !== over) { over = on; if (document.hidden !== last) document.dispatchEvent(new Event('visibilitychange', {bubbles: true})); } return over; };
+    addEventListener('pointerdown', function () { played = true; if (over) cover(false); }, {capture: true, passive: true});      // 손이 닿았으면 덮여 있지 않다
+    Object.defineProperty(window, '__orehCover', {value: cover});
+  }
 
   // ── ② 진동: navigator.vibrate(8) · navigator.vibrate([울림, 쉼, 울림 …]) · navigator.vibrate(0) 은 멈춤
   if (typeof navigator.vibrate !== 'function') {

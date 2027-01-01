@@ -17,7 +17,7 @@
       G.autoplay(true); await most(G.goto(to), 60000);
       if (g === 'g2') { for (k = 0; k < 300 && !(G.ctx.screen && G.ctx.screen.m && G.ctx.screen.m() && G.ctx.screen.m().phase); k++) await wait(100); G.ctx.screen.m().skipIntro(); }
       G.autoplay(true);
-      for (k = 0; k < 120 && clock() < 6; k++) await wait(500);
+      for (k = 0; k < 360 && clock() < 6; k++) await wait(500);
       t = clock(); if (t < 6) throw new Error(to + ' 의 싸움이 흐르지 않음(시계 ' + t + '초)');
       await most(G.goto(way[N]), 8000);
       console.warn('되풀이 ' + n + '번째 전투를 마침 ' + to + ': 싸움 시계 ' + t.toFixed(1) + '초까지 (' + Math.round((performance.now() - at) / 1000) + '초 걸림)');

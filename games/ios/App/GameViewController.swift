@@ -464,9 +464,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     phone.watch(on)
     phone.mark(front: on, part: part(at))
     Log.say(on ? "앞에 있음" : "앞에서 물러남")
+    cover(!on)
     guard on else { return }
     touched()
     if reopen && started { reopen = false; Log.say("조용히 다시 엶"); go(resume) } else { look() }
+  }
+
+  /// 알림 센터, 제어 센터, 전화 화면이 위를 덮으면 아이폰은 앱에만 알리고 웹 화면은 그대로 돌린다. 가려진 채로 싸움이 이어지지 않게 게임에도 알린다(App/bridge.js 의 ⑥). 발열 점검은 멈추지 않는다
+  private func cover(_ on: Bool) {
+    if on && stay { return }
+    web?.evaluateJavaScript("window.__orehCover?window.__orehCover(\(on)):null") { r, _ in if on, (r as? Bool) == true { Log.say("덮인 동안 게임을 세움") } }
   }
 
   // ── 화면 켜 두기: 노는 동안은 켜 두고, 10분 동안 손대지 않으면 전화기 설정대로 꺼지게 둔다. 점검하는 동안은 끝까지 켜 둔다
@@ -595,13 +602,19 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
   }
 
-  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다. 게임 대신 안내 글이 떠 있으면 그 글을 누른 것으로 한다. '#window' 라고만 적혀 있으면 창이 닫혔다가 다시 열린 것으로 한다.
+  /// 손으로 누를 수 없는 시험기에서 게임 화면에 시킬 일을 받는 상자(OREH_BOX=1). 시험(ci/smoke.sh)이 이 자리에 자바스크립트를 놓으면 1초 안에 집어, 지금 화면에서 돌리고 답을 적는다. 게임 대신 안내 글이 떠 있으면 그 글을 누른 것으로 한다. '#window' 라고만 적혀 있으면 창이 닫혔다가 다시 열린 것으로 한다. '#cover 12' 는 12초 동안 알림 센터가 덮은 것으로, '#die <자바스크립트>' 는 그것을 돌리자마자 앱을 죽이는 것으로 한다.
   /// 시간을 정해 두고 시키지 않는 까닭: 빌린 맥이 느릴 때는 화면을 찍기도 전에 다음 일로 넘어가 버린다
   private static let box = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("oreh-do.js")
   @objc private func errand() {
     guard let js = try? String(contentsOf: GameViewController.box, encoding: .utf8) else { return }
     try? FileManager.default.removeItem(at: GameViewController.box)
     if js == "#window" { Log.say("시킨 일: 창을 닫았다가 다시 열기"); (view.window?.windowScene?.delegate as? SceneDelegate)?.reconnect(); return }
+    if js.hasPrefix("#cover "), let sec = Double(js.dropFirst(7)), let s = view.window?.windowScene, let d = s.delegate as? SceneDelegate {      // 시험기에서는 알림 센터를 내릴 길이 없다. 아이폰이 그때 앱에 하는 말을 그대로 한다
+      Log.say("시킨 일: 덮였다가 \(sec)초 뒤에 벗겨짐"); d.sceneWillResignActive(s)
+      DispatchQueue.main.asyncAfter(deadline: .now() + sec) { d.sceneDidBecomeActive(s) }
+      return
+    }
+    if js.hasPrefix("#die ") { Log.say("시킨 일: 시키자마자 앱을 죽임"); web?.evaluateJavaScript(String(js.dropFirst(5))) { _, _ in kill(getpid(), SIGKILL) }; return }
     guard let v = web else { Log.say("시킨 일: 웹 화면 없음, 안내 글 " + (note == nil ? "없음" : "있음")); note?.sendActions(for: .touchUpInside); return }
     Log.say("시킨 일: " + String(js.prefix(90)))
     v.evaluateJavaScript(js) { r, e in Log.say("시킨 일의 답: " + (r.map { String(describing: $0) } ?? "-") + (e.map { " 오류 " + String(describing: $0) } ?? "")) }

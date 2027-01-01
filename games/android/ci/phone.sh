@@ -3,7 +3,7 @@
 #   phone.sh <메모리 MB> <기록을 둘 폴더> [그래픽 방식: swiftshader | swangle | lavapipe | host]
 # 화면의 크기는 갤럭시 폴드와 비슷하게 잡는다: 펴면 752×835, 접으면 360×835(dp). 그래픽 칩이 없어 셈틀이 그리므로(한 장에 1초가 넘기도 한다) 화소만 줄인다(1dp 에 1화소).
 set -u
-MEM="$1"; LOG="$2"; GPU="${3:-swiftshader}"; mkdir -p "$LOG"; SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; B="$SDK/cmdline-tools/latest/bin"; export PATH="$SDK/platform-tools:$SDK/emulator:$B:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"      # 만드는 도구(avdmanager)와 켜는 도구(emulator)가 같은 폴더를 보게
+MEM="$1"; LOG="$2"; GPU="${3:-swangle}"; mkdir -p "$LOG"; SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; B="$SDK/cmdline-tools/latest/bin"; export PATH="$SDK/platform-tools:$SDK/emulator:$B:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"      # 만드는 도구(avdmanager)와 켜는 도구(emulator)가 같은 폴더를 보게
 echo "$SDK/platform-tools" >> "${GITHUB_PATH:-/dev/null}"
 echo "machine: $(nproc) cores, $(free -m | awk '/^Mem/ {print $2}') MB, disk free $(df -BG --output=avail / | tail -1 | tr -d ' ')"
 # 빌린 컴퓨터를 이 시험에 맞춘다: KVM 을 쓸 수 있게 하고, 쓰지 않는 큰 도구를 지워 시험기의 자리를 만든다
