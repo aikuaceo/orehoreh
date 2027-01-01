@@ -2,16 +2,17 @@
 # 안드로이드 시험기(에뮬레이터)를 접는 전화기 모양으로 만들어 켠다. GitHub 의 컴퓨터(리눅스, KVM)에서 쓴다.
 #   phone.sh <메모리 MB> <기록을 둘 폴더>
 # 화면의 크기는 갤럭시 폴드와 비슷하게 잡는다: 펴면 752×835, 접으면 360×835(dp). 그래픽 칩이 없어 셈틀이 그리므로 화소만 줄인다(1dp 에 1.5화소).
-set -uo pipefail
+set -u
 MEM="$1"; LOG="$2"; mkdir -p "$LOG"; SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"; B="$SDK/cmdline-tools/latest/bin"; export PATH="$SDK/platform-tools:$SDK/emulator:$B:$PATH"
 echo "$SDK/platform-tools" >> "${GITHUB_PATH:-/dev/null}"
 echo "machine: $(nproc) cores, $(free -m | awk '/^Mem/ {print $2}') MB, disk free $(df -BG --output=avail / | tail -1 | tr -d ' ')"
 # 빌린 컴퓨터를 이 시험에 맞춘다: KVM 을 쓸 수 있게 하고, 쓰지 않는 큰 도구를 지워 시험기의 자리를 만든다
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -la /dev/kvm
 [ -n "${CI:-}" ] && sudo rm -rf "$SDK/ndk" /opt/ghc /usr/share/dotnet
-yes 2> /dev/null | sdkmanager --install emulator platform-tools > "$LOG/sdk.log" 2>&1 || { tail -n 20 "$LOG/sdk.log"; exit 1; }
-img=""; for v in 36 35 34; do i="system-images;android-$v;google_apis;x86_64"; if yes 2> /dev/null | sdkmanager --install "$i" >> "$LOG/sdk.log" 2>&1; then img="$i"; break; fi; echo "$i 는 받지 못함"; done
-[ -n "$img" ] || { tail -n 30 "$LOG/sdk.log"; exit 1; }
+sdk() { yes 2> /dev/null | sdkmanager --install "$@" >> "$LOG/sdk.log" 2>&1; }      # 물음에 모두 '예'라고 답한다. 잘됐는지는 sdkmanager 의 대답만 본다(yes 는 늘 끊겨서 끝난다)
+sdk emulator platform-tools || { tail -n 20 "$LOG/sdk.log" | cut -c1-200; exit 1; }
+img=""; for v in 36 35 34; do i="system-images;android-$v;google_apis;x86_64"; if sdk "$i"; then img="$i"; break; fi; echo "$i 는 받지 못함"; done
+[ -n "$img" ] || { tail -n 30 "$LOG/sdk.log" | cut -c1-200; exit 1; }
 echo "system image: $img"; emulator -version 2> /dev/null | head -n 1; emulator -accel-check 2>&1 | tail -n 2
 dev=$(avdmanager list device -c 2> /dev/null | grep -F -x -m1 '7.6in Foldable' || avdmanager list device -c 2> /dev/null | grep -i -m1 fold); echo "device: $dev"
 echo no | avdmanager create avd --force -n oreh -k "$img" -d "$dev" > "$LOG/avd.log" 2>&1 || { cat "$LOG/avd.log"; exit 1; }
