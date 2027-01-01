@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Debug;
@@ -32,12 +33,12 @@ class Phone {
   final MainActivity app; private final Handler back; private final ActivityManager am; private final PowerManager pm;
   private volatile String now = "{}"; private volatile boolean on; private volatile boolean checking;
   private int errors; private final java.util.ArrayDeque<String> notes = new java.util.ArrayDeque<>(); private JSONObject last;
-  private final Vibrator vib;
+  private final Vibrator vib; private final SharedPreferences kept;
 
   Phone(MainActivity app) {
     this.app = app; am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE); pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
     HandlerThread t = new HandlerThread("phone", Process.THREAD_PRIORITY_BACKGROUND); t.start(); back = new Handler(t.getLooper());
-    vib = motor(app);
+    vib = motor(app); kept = app.getSharedPreferences("kept", Context.MODE_PRIVATE);
   }
 
   @SuppressWarnings("deprecation")
@@ -79,8 +80,9 @@ class Phone {
   /** 지난번에 앱이 왜 닫혔는가. 메모리가 모자라 꺼졌다면 여기에 남는다(안드로이드 11부터) */
   private JSONObject before() throws JSONException {
     JSONObject o = new JSONObject(); if (Build.VERSION.SDK_INT < 30) return o;
-    List<ApplicationExitInfo> all = am.getHistoricalProcessExitReasons(null, 0, 1); if (all.isEmpty()) return o;
-    ApplicationExitInfo e = all.get(0); int r = e.getReason(); String why = r == ApplicationExitInfo.REASON_LOW_MEMORY ? "메모리 부족" : r == ApplicationExitInfo.REASON_CRASH || r == ApplicationExitInfo.REASON_CRASH_NATIVE ? "앱 오류"
+    // 웹 화면을 그리던 과정의 끝도 이 앱의 이름으로 적힌다. 앱이 꺼지면 그 과정이 조금 더 늦게 닫혀 맨 앞에 오므로, 앱 과정의 것만 골라 본다
+    ApplicationExitInfo e = null; for (ApplicationExitInfo x : am.getHistoricalProcessExitReasons(null, 0, 0)) if (app.getPackageName().equals(x.getProcessName())) { e = x; break; }
+    if (e == null) return o; int r = e.getReason(); String why = r == ApplicationExitInfo.REASON_LOW_MEMORY ? "메모리 부족" : r == ApplicationExitInfo.REASON_CRASH || r == ApplicationExitInfo.REASON_CRASH_NATIVE ? "앱 오류"
         : r == ApplicationExitInfo.REASON_ANR ? "응답 없음" : r == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ? "자원을 너무 씀" : r == ApplicationExitInfo.REASON_SIGNALED ? "시스템이 닫음" : null;
     if (why == null) return o;                                                                       // 손으로 닫은 것은 적지 않는다
     o.put("why", why); o.put("code", r); o.put("status", e.getStatus()); o.put("front", e.getImportance() <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE); o.put("rss", e.getRss() / 1024); o.put("at", e.getTimestamp());
@@ -88,6 +90,10 @@ class Phone {
   }
 
   // ── 게임이 부르는 것
+  /** 저장: 웹 화면은 localStorage 에 적은 것을 5초에서 1분까지 모았다가 디스크에 적는다. 그 사이에 앱이 닫혀도 남게, 게임이 적는 대로 앱 쪽에도 곧바로 적는다(shared/kept.js). 앱이 뒤로 갈 때 안드로이드가 다 적기를 기다려 준다 */
+  @JavascriptInterface public String kept() { return new JSONObject(kept.getAll()).toString(); }
+  @JavascriptInterface public void keep(String k, String v) { kept.edit().putString(k, v).apply(); }
+  @JavascriptInterface public void drop(String k) { kept.edit().remove(k).apply(); }
   @JavascriptInterface public String status() { return now; }
   /** 점검하는 동안은 손을 대지 않아도 화면이 꺼지지 않는다 */
   @JavascriptInterface public void awake(boolean on) { app.runOnUiThread(() -> app.awake(on)); }

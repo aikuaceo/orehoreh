@@ -1,4 +1,5 @@
 // 「지켜낸 사람들」 대문: 움직이는 전선 지도, 게임 셋, 이름의 벽
+import '../shared/kept.js';      // 설치 앱: 저장을 앱 쪽에도 적는다
 import {COAST, COAST_LOW, RIVERS, RIDGES, LABELS, svgPath, project, frontAt, southOf, cityOf, resample} from '../shared/korea.js';
 import {BATTLES} from '../shared/campaign.js';
 import {NATIONS} from '../shared/nations.js';

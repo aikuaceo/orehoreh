@@ -23,7 +23,7 @@
 
 ```
 node android/build.mjs <나올.apk> --hub <묶은 대문> --g1 <묶은 1안> --g2 <묶은 2안> --g3 <묶은 3안> \
-  --parts <부품 폴더> --key <시험 열쇠.p12> --code 5 --name "시험 5"
+  --parts <부품 폴더> --key <시험 열쇠.p12> --code 6 --name "시험 6"
 ```
 
 - 대문은 `tools/pack_hub.mjs` 에 `../g1/index.html ../g2/index.html ../g3/index.html` 을 주어 묶은 것을 넣습니다.

@@ -20,7 +20,7 @@ if (only) {      // 이름표를 바꾼 설명서 한 장과, 그 게임의 아�
   const s = fs.readFileSync(sheet, 'utf8').split('package="com.orehoreh.keepers.test"'), R = path.join(W, 'only'); if (s.length !== 2) stop('AndroidManifest.xml 에서 앱 이름표를 찾지 못했습니다.'); sheet = path.join(W, 'AndroidManifest.xml'); fs.writeFileSync(sheet, s.join(`package="${id}"`));
   fs.cpSync(path.join(A, 'only', only), R, {recursive: true}); fs.mkdirSync(path.join(R, 'values')); fs.writeFileSync(path.join(R, 'values/strings.xml'), `<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="name">${label}</string></resources>\n`); run(AAPT, ['compile', '--dir', R, '-o', path.join(W, 'only.zip')]); over.push('-R', path.join(W, 'only.zip'));
 }
-run(AAPT, ['link', '-I', FRAME, '--manifest', sheet, ...over, '--min-sdk-version', '26', '--target-sdk-version', '35', '--version-code', o.code, '--version-name', o.name, '--auto-add-overlay', '-o', path.join(W, 'base.apk'), path.join(W, 'res.zip')]);
+run(AAPT, ['link', '-I', FRAME, '--manifest', sheet, ...over, '--min-sdk-version', '26', '--target-sdk-version', '36', '--version-code', o.code, '--version-name', o.name, '--auto-add-overlay', '-o', path.join(W, 'base.apk'), path.join(W, 'res.zip')]);
 // 2. 창을 여는 코드
 const J = path.join(A, 'java/com/orehoreh/keepers'), java = fs.readdirSync(J).filter(f => f.endsWith('.java')).map(f => path.join(J, f)), home = path.dirname(path.dirname(fs.realpathSync('/usr/bin/javac')));
 run('javac', ['-encoding', 'UTF-8', '-source', '8', '-target', '8', '-Xlint:-options', '-classpath', FRAME, '-d', path.join(W, 'cls'), ...java]);

@@ -1,0 +1,14 @@
+// 설치 앱의 기록 지키기(shared/kept.js)를 가짜 저장과 가짜 앱으로 돌려 본다:  node tools/check_kept.mjs shared
+import fs from 'fs'; import path from 'path'; let bad = 0; const must = (ok, t, m = '') => { console.log(ok ? '좋음  ' : '!! 안 됨', t, ok ? '' : m); if (!ok) bad++ };
+class Storage { constructor() { Object.defineProperty(this, 'm', {value: new Map(), enumerable: false}) } getItem(k) { return this.m.has(String(k)) ? this.m.get(String(k)) : null } setItem(k, v) { this.m.set(String(k), String(v)); this[k] = String(v) } removeItem(k) { this.m.delete(String(k)); delete this[k] } get length() { return this.m.size } }
+globalThis.Storage = Storage; const set0 = Storage.prototype.setItem, del0 = Storage.prototype.removeItem; let n = 0; const src = fs.readFileSync(path.join(path.resolve(process.argv[2]), 'kept.js'), 'utf8'), load = () => import('data:text/javascript,' + encodeURIComponent(src + '\n//' + ++n));      // 부를 때마다 새로 읽힌다
+async function start(disk, app) { Storage.prototype.setItem = set0; Storage.prototype.removeItem = del0; globalThis.localStorage = new Storage(); globalThis.sessionStorage = new Storage(); for (const k in disk) localStorage.setItem(k, disk[k]);
+  if (app) globalThis.OrehPhone = {kept: () => JSON.stringify(app), keep(k, v) { app[k] = v }, drop(k) { delete app[k] }}; else delete globalThis.OrehPhone; await load() }
+const all = () => Object.fromEntries(localStorage.m);
+{ const app = {}; await start({a: '1', b: '2'}, app); must(app.a === '1' && app.b === '2' && app['oreh.kept'] === '1', '이 장치가 없던 판 위에 깔면 있던 기록을 옮겨 적음', JSON.stringify(app)); localStorage.setItem('a', '9'); localStorage.removeItem('b'); must(app.a === '9' && !('b' in app), '적고 지우는 것이 앱 쪽에도 곧바로 감', JSON.stringify(app)); sessionStorage.setItem('x', '1'); must(!('x' in app), '잠깐 쓰는 저장은 옮기지 않음') }
+{ const app = {a: '9', c: '3', 'oreh.kept': '1'}; await start({a: '1', b: '2'}, app); const q = all(); must(q.a === '9' && q.c === '3' && !('b' in q) && !('oreh.kept' in q), '디스크에 늦게 적힌 것을 앱 쪽의 것으로 맞춤', JSON.stringify(q)); must(app['oreh.kept'] === '1' && app.a === '9' && app.c === '3', '앱 쪽의 것은 그대로', JSON.stringify(app)) }
+{ const app = {'oreh.kept': '1'}; await start({a: '1'}, app); must(JSON.stringify(all()) === '{}', '다 지운 뒤 바로 닫아도 지운 것이 되살아나지 않음', JSON.stringify(all())) }
+{ await start({a: '1'}, null); localStorage.setItem('a', '2'); must(all().a === '2' && Storage.prototype.setItem === set0, '웹에서는 아무것도 바꾸지 않음') }
+{ await start({a: '1'}, {get keep() { return undefined }}); must(all().a === '1', '받아 적을 줄 모르는 앱에서도 탈이 없음') }
+{ Storage.prototype.setItem = set0; Storage.prototype.removeItem = del0; globalThis.localStorage = new Storage(); globalThis.OrehPhone = {kept: () => 'x{', keep() {}, drop() {}}; await load(); localStorage.setItem('q', '1'); must(all().q === '1', '앱 쪽의 글이 깨져 있어도 저장은 그대로 됨') }
+console.log(bad ? `안 됨 ${bad}건` : '모두 됨'); process.exit(bad ? 1 : 0);

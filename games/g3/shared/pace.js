@@ -1,3 +1,4 @@
+import './kept.js';
 try { const c = JSON.parse(localStorage.getItem('oreh.check.keep') || 'null'); if (c) { for (const k of Object.keys(localStorage)) if (k.startsWith(c.like) && !(k in c.data)) localStorage.removeItem(k); for (const k in c.data) localStorage.setItem(k, c.data[k]); localStorage.removeItem('oreh.check.keep') } } catch {}
 const W = globalThis, raf0 = W.requestAnimationFrame.bind(W), now = () => performance.now(), Phone = W.OrehPhone || null;
 const FULL = 60, HALF = 30, HOT = [0, 39.5, 42, 45], K = [1, .86, .74, .62], AWAY = 300e3, MAXPX = W.matchMedia?.('(pointer: coarse)')?.matches ? 2.1e6 : 4.4e6;

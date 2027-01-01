@@ -25,7 +25,7 @@ case "$g" in
   *) echo "모르는 게임: $g"; exit 1 ;;
 esac
 tail -n 3 "$log" | cut -c1-300; if ! grep -q '실패 0건' "$log" || grep -n '실패 [1-9]' "$log"; then echo "묶기가 깨끗이 끝나지 않음"; tail -n 40 "$log"; exit 1; fi
-node android/build.mjs "$out" --only "$g" "--$g" "$W/pack/$g" --parts "$P" --key "$W/once.p12" --code 5 --name "시험 5"
+node android/build.mjs "$out" --only "$g" "--$g" "$W/pack/$g" --parts "$P" --key "$W/once.p12" --code 6 --name "시험 6"
 python3 -I android/tools/check_apk.py "$out"
 
 # 담긴 것의 지문: 나누어 드린 앱과 같은지 견줄 수 있게 적는다(결 그림 _n.webp 는 그림 도구의 판이 달라 조금 다를 수 있다)

@@ -39,6 +39,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
@@ -60,7 +61,7 @@ public final class MainActivity extends Activity {
 
   private final Handler ui = new Handler(Looper.getMainLooper());
   private FrameLayout frame; private WebView web; private Shelf shelf; private Phone phone; private Dialog ask;
-  private String home, at; private boolean hub, front, awake, later; private long touched, goneAt; private int row; private volatile int gone; private volatile String engine = "";
+  private String home, at; private boolean hub, front, awake, later, played; private long touched, goneAt; private int row; private volatile int gone; private volatile String engine = "";
 
   @Override protected void onCreate(Bundle old) {
     super.onCreate(old);
@@ -70,7 +71,7 @@ public final class MainActivity extends Activity {
     if (Build.VERSION.SDK_INT >= 28) a.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
     w.setAttributes(a);
     frame = new FrameLayout(this) {
-      @Override public boolean dispatchTouchEvent(MotionEvent e) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) touch(); return super.dispatchTouchEvent(e); }
+      @Override public boolean dispatchTouchEvent(MotionEvent e) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { played = true; touch(); } return super.dispatchTouchEvent(e); }
       @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         if (Build.VERSION.SDK_INT >= 29) setSystemGestureExclusionRects(Collections.singletonList(new Rect(0, 0, r - l, b - t)));   // 엄지로 옆에서 끌 때 '뒤로 가기'가 되지 않게
@@ -84,6 +85,7 @@ public final class MainActivity extends Activity {
       v.setPadding(l, t, r, b); return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : in.consumeSystemWindowInsets();
     });
     setContentView(frame); bars();
+    if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);      // 안드로이드 16에 맞춘 앱에는 onBackPressed 가 더는 불리지 않는다. 등록해 두지 않으면 싸우다 뒤로 가기를 누를 때 앱이 그냥 뒤로 간다
     final AssetManager am = getAssets(); shelf = new Shelf(n -> am.open(n, AssetManager.ACCESS_STREAMING)); hub = shelf.home.equals("hub"); home = at = ROOT + shelf.home + "/index.html"; phone = hub ? new Phone.WithHub(this) : new Phone(this);
     String before = old == null ? null : old.getString("at"); go(before == null ? home : before); touch(); ui.postDelayed(rest, 30_000);
   }
@@ -95,7 +97,7 @@ public final class MainActivity extends Activity {
   private String first() { return ROOT + part(at) + "/index.html"; }
 
   private void turn() {
-    String p = part(at); boolean wide = getResources().getConfiguration().smallestScreenWidthDp >= 600;   // 펼친 안쪽 화면
+    String p = part(at); boolean wide = getResources().getConfiguration().smallestScreenWidthDp >= 600 || isInMultiWindowMode();   // 펼친 안쪽 화면. 화면을 둘로 나눠 쓸 때도 방향을 묶지 않는다: 묶으면 안드로이드가 그 칸 안에서 게임을 다시 작은 네모로 줄인다
     int o = wide || p.equals("hub") ? ActivityInfo.SCREEN_ORIENTATION_USER : p.equals("g2") ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;      // 펼친 화면에서 방향을 묶으면 안드로이드가 게임을 작은 띠로 줄여 보여 줄 수 있다. 세 게임 모두 거의 네모인 화면을 그대로 채운다
     if (getRequestedOrientation() != o) setRequestedOrientation(o);
   }
@@ -165,7 +167,11 @@ public final class MainActivity extends Activity {
 
   // ── 접고 펴기, 돌리기: 창을 새로 만들지 않고 크기만 바뀐다(AndroidManifest 의 configChanges)
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); turn(); bars(); }
-  @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); if (on) bars(); }
+  @Override public void onMultiWindowModeChanged(boolean on, Configuration c) { super.onMultiWindowModeChanged(on, c); turn(); }
+  @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); ui.removeCallbacks(covered); if (on) { bars(); if (front && ask == null && web != null) web.onResume(); } else ui.postDelayed(covered, 400); }
+  /** 알림창 같은 것이 게임을 덮고 있으면 싸움을 세운다: 보이지 않는 동안 지지 않게, 헛되이 뜨거워지지 않게. 화면을 나눠 쓸 때는 옆 앱을 쓰는 동안에도 이어 가고, 점검은 건드리지 않는다.
+   *  아직 손을 대지 않았으면(처음 켤 때 안드로이드가 띄우는 '전체 화면' 안내) 게임이 열리는 것을 막지 않는다 */
+  private final Runnable covered = () -> { if (played && front && !awake && ask == null && web != null && !hasWindowFocus() && !isInMultiWindowMode()) web.onPause(); };
   @SuppressWarnings("deprecation") private void bars() {
     Window w = getWindow();
     if (Build.VERSION.SDK_INT >= 30) { w.setDecorFitsSystemWindows(false); WindowInsetsController c = w.getInsetsController(); if (c != null) { c.hide(WindowInsets.Type.systemBars()); c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE); } }
@@ -185,7 +191,8 @@ public final class MainActivity extends Activity {
   /** 게임 하나만 담은 앱: 뒤로 가기는 게임이 스스로 한 걸음 물러난다(열린 것을 닫고, 싸우는 중이면 게임의 멈춤 창을 연다). 제목이면 앱을 뒤로 보낸다. 물러날 곳이 없거나, 점검하는 중이거나, 게임이 0.6초 안에 대답하지 못하면 '잠시 멈췄습니다' 창을 연다 */
   private void where() {
     boolean[] told = {false}; Runnable late = () -> { if (!told[0]) { told[0] = true; stopHere("play"); } }; ui.postDelayed(late, 600);
-    web.evaluateJavascript(WHERE, r -> { if (told[0]) return; told[0] = true; ui.removeCallbacks(late); String w = r == null ? "" : r.replace("\"", ""); if (w.equals("title")) moveTaskToBack(true); else if (!w.equals("shut")) stopHere(w); });
+    web.evaluateJavascript(WHERE, r -> { String w = r == null ? "" : r.replace("\"", ""); if (told[0]) { if (ask != null && w.equals("shut")) ask.dismiss(); return; } told[0] = true; ui.removeCallbacks(late);      /* 게임이 늦게나마 제 멈춤 창을 열었으면 우리 창은 거둔다: 창 둘을 차례로 닫게 하지 않는다 */
+      if (w.equals("title")) moveTaskToBack(true); else if (!w.equals("shut")) stopHere(w); });
   }
   /** 게임에게 묻는 말(게임의 window.__game.back). shut: 방금 열린 것을 닫았거나 한 걸음 물러났다 · title: 제목이고 열린 것이 없거나, 아직 여는 중이다 · ask: 물러날 곳이 없다(이야기, 결과) · check: 점검하는 중이다 · play: 어디인지 알 수 없다 */
   static final String WHERE = "(function(){var g=window.__game,s=g&&g.state&&g.state.screen,q=document.querySelectorAll('#oc .sheet button'),n=function(){return document.getElementsByTagName('*').length},a,r;"

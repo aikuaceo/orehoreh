@@ -12,6 +12,7 @@
 //   pace.fought()  싸움 한 판이 끝날 때마다 부른다   pace.stale  이제 새로 열 때인가   pace.renew(이어 갈 곳)  새로 연다(막이 닫힌 뒤, 저장을 마친 뒤에)   pace.again()  새로 열린 것이면 이어 갈 곳, 아니면 null
 //   pace.slip(어디, 잘못)  싸움을 한 걸음 나아가게 하다 생긴 잘못을 알린다. 부른 쪽은 남은 일을 이어 간다(한 곳이 틀렸다고 그림까지 멎지 않게). 같은 잘못은 처음 한 번만 알리고 몇 번인지 센다(pace.slips)
 //   pace.carry(이름, 객체)  켜 둔 동안만 세는 것(함께하기를 몇 번 권했는지 따위)을 새로 연 뒤에도 잇는다
+import './kept.js';      // 설치 앱: 저장을 앱 쪽에도 적고, 켤 때 앱 쪽의 것으로 맞춘다. 아래 줄보다 먼저여야 한다
 // 점검(check.js)이 빌려 쓴 저장을 되돌린다. 게임이 저장을 읽기 전이어야 하므로 여기서 한다
 try { const c = JSON.parse(localStorage.getItem('oreh.check.keep') || 'null'); if (c) { for (const k of Object.keys(localStorage)) if (k.startsWith(c.like) && !(k in c.data)) localStorage.removeItem(k); for (const k in c.data) localStorage.setItem(k, c.data[k]); localStorage.removeItem('oreh.check.keep') } } catch {}
 const W = globalThis, raf0 = W.requestAnimationFrame.bind(W), now = () => performance.now(), Phone = W.OrehPhone || null;

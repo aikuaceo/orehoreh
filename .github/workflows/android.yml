@@ -1,8 +1,9 @@
 # 「지켜낸 사람들」 안드로이드 앱 (games/android)
 #
 #   GitHub 의 컴퓨터에서 게임 하나만 담은 시험 앱을 묶고, 접는 전화기 모양의 안드로이드 시험기(에뮬레이터)에 깔아 켜 본다. 비밀 값이 하나도 필요 없다.
-#   게임 셋(game)과 보는 것 셋(look)을 곱한 아홉 갈래가 한꺼번에 따로 돈다. 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
-#     walk    켜기(인터넷을 끊은 채), 접고 펴기, 뒤로 가기, 홈으로 나갔다 오기, 화면 끄고 켜기, 뜨거울 때, 진동, 그리는 과정이 죽었을 때
+#   게임 셋(game)과 보는 것 넷(look)을 곱한 열두 갈래가 한꺼번에 따로 돈다. 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
+#     walk    켜기(인터넷을 끊은 채), 접고 펴기, 뒤로 가기, 홈으로 나갔다 오기, 화면 끄고 켜기, 접어 잠갔다 켜기, 알림창, 뜨거울 때, 진동
+#     rough   전화기 설정이 바뀜, 그리는 과정이나 앱이 통째로 죽음, 밀어 닫고 다시 켜기(기록이 남는가), 새 판을 덮어 깔기, 나눈 창
 #     check   '발열 점검'을 손으로 누르듯 눌러 30분을 끝까지, 결과 보내기와 닫기까지
 #     long    서로 다른 전투 넷을 세 바퀴(열두 판) 쉬지 않고 이어 하며 메모리가 쌓이는지. 메모리 4GB 전화기로 해 본다
 #   무엇을 어떻게 보는지는 games/android/test/phone.mjs 에 적혀 있다.
@@ -19,6 +20,10 @@ on:
     paths:
       - 'games/android/**'
       - '!games/android/README.md'
+      - 'games/ios/ci/again.js'
+      - 'games/shared/check.js'
+      - 'games/shared/kept.js'
+      - 'games/shared/pace.js'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -30,7 +35,7 @@ concurrency:
   group: android-${{ github.sha }}
 
 jobs:
-  # 보통은 아홉 갈래를 모두 돌린다. 올리는 글에 '시험기: g1 probe, g2 long' 처럼 적으면 그것만 돌린다
+  # 보통은 열두 갈래를 모두 돌린다. 올리는 글에 '시험기: g1 probe, g2 long swangle' 처럼 적으면 그것만 돌린다(끝의 말은 그래픽 방식. 적지 않으면 정해 둔 것)
   plan:
     name: Which legs
     runs-on: ubuntu-latest
@@ -44,15 +49,17 @@ jobs:
         run: |
           python3 -I - <<'PY' | tee -a "$GITHUB_OUTPUT"
           import json, os, re
-          m = re.search(r'^시험기: (.+)$', os.environ.get('SAY') or '', re.M); legs = [dict(zip(('game', 'look'), x)) for x in re.findall(r'\b(g[123]) (walk|check|long|probe)\b', m[1])] if m else []
-          print('legs=' + json.dumps(legs or [{'game': g, 'look': l} for g in ('g1', 'g2', 'g3') for l in ('walk', 'check', 'long')]))
+          GPU = {'g1': 'swiftshader', 'g2': 'swiftshader', 'g3': 'swiftshader'}
+          m = re.search(r'^시험기: (.+)$', os.environ.get('SAY') or '', re.M); found = re.findall(r'\b(g[123]) (walk|rough|check|long|probe)\b(?: (swiftshader|swangle|lavapipe|host)\b)?', m[1]) if m else []
+          legs = [{'game': g, 'look': l, 'gpu': d or GPU[g]} for g, l, d in found] or [{'game': g, 'look': l, 'gpu': GPU[g]} for g in ('g1', 'g2', 'g3') for l in ('walk', 'rough', 'check', 'long')]
+          print('legs=' + json.dumps(legs))
           PY
 
   phone:
     needs: plan
-    name: Emulator (${{ matrix.game }}, ${{ matrix.look }})
+    name: Emulator (${{ matrix.game }}, ${{ matrix.look }}, ${{ matrix.gpu }})
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +85,7 @@ jobs:
 
       - name: Start a folding phone (Android emulator)
         timeout-minutes: 25
-        run: bash games/android/ci/phone.sh ${{ matrix.look == 'long' && 4096 || 6144 }} "$RUNNER_TEMP/phone"
+        run: bash games/android/ci/phone.sh ${{ matrix.look == 'long' && 4096 || 6144 }} "$RUNNER_TEMP/phone" ${{ matrix.gpu }}
 
       - name: Pack the game and build the app
         timeout-minutes: 15

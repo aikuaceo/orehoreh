@@ -7,9 +7,9 @@
   <application android:label="@string/name" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:hardwareAccelerated="true" android:allowBackup="true" android:appCategory="game" android:resizeableActivity="true" android:usesCleartextTraffic="false">
     <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true"/>
     <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false"/>
-    <!-- configChanges: 접고 펴고 돌려도 창을 새로 만들지 않는다. 그래서 싸우다가 펴도 싸움이 이어진다 -->
+    <!-- configChanges: 접고 펴고 돌려도 창을 새로 만들지 않는다. 그래서 싸우다가 펴도 싸움이 이어진다. assetsPaths 는 테마나 아래쪽 막대 모양을 바꿀 때 온다 -->
     <activity android:name="com.orehoreh.keepers.MainActivity" android:exported="true" android:launchMode="singleTask"
-      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|layoutDirection|locale|mcc|mnc|colorMode|fontWeightAdjustment|grammaticalGender">
+      android:configChanges="assetsPaths|orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|layoutDirection|locale|mcc|mnc|colorMode|fontWeightAdjustment|grammaticalGender">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
   </application>

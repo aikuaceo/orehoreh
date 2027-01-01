@@ -47,12 +47,14 @@ function getBlob(path) {                                    // 줄이 잠깐 끊
   })());
   return blobCache.get(path);
 }
+// 투명도를 곱한 채로 푼다('none' 으로 하지 말 것). 곱하지 않은 그림에서 조각을 잘라 그리면, 옛 안드로이드의 웹 화면(133판에서 확인)은 조각 하나마다 그림 전체를 새로 바꾸어 그래픽 쪽에 다시 넘긴다:
+// 첫 화면을 여는 몇 초 사이에 15MB 짜리가 수백 장 쌓여 메모리 6GB 전화기 모양의 시험기도 바닥났다. 그려진 결과는 점 하나까지 같다
 // 아이폰은 그림을 맡는 과정이 새로 켜지는 사이에는 풀지도 읽지도 자르지도 못한다(InvalidStateError): 잠깐 뒤에 다시 한다. 6초가 넘으면 그만둔다
 const nap = () => new Promise(r => setTimeout(r, 700));
 const again = async fn => { const t0 = performance.now(); for (;;) try { return await fn(); } catch (e) { if (e?.name !== 'InvalidStateError' || performance.now() - t0 > 6000) throw e; await nap(); } };
 async function getImage(path, n = 0) {                      // 실패하면 null. 다 쓴 다음에는 꼭 free(img)
   const b = await getBlob(path); if (!b) return null; await enter();
-  try { return await createImageBitmap(b, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}); } catch { try { return await createImageBitmap(b); } catch { leave(); } }
+  try { return await createImageBitmap(b, {premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none'}); } catch { try { return await createImageBitmap(b); } catch { leave(); } }
   if (n > 4) return null; await nap(); return getImage(path, n + 1);
 }
 
