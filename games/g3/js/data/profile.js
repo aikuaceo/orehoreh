@@ -20,7 +20,8 @@ const blank=()=>({v:1,made:now(),lv:1,exp:0,sp:0,res:{meok:180,ssal:120,soe:6,na
 const deep=(a,b)=>{ for(const k in b) if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object') deep(a[k],b[k]); else a[k]=b[k]; return a };
 const kept=load(KEY,{})||{}; export let P=deep(blank(),kept); if(kept.arts&&!kept.arts.own) P.arts.own=[1,0,0,1]; /* 전에 쓰던 첫 묶음은 그대로 둔다 */
 const subs=new Set(); export const onProfile=f=>{ subs.add(f); return ()=>subs.delete(f) };
-let dirty=false; export function touch(why){ dirty=true; for(const f of subs) f(why) }
+/* 올린 것·산 것·받은 것은 그 자리에서 적는다(한 번에 여럿이면 한 번만). 3초를 기다리게 하면, 그 사이에 앱을 밀어 닫을 때 사라진다 */
+let dirty=false, soon=0; export function touch(why){ dirty=true; for(const f of subs) f(why); soon||=setTimeout(()=>{ soon=0; save() }) }
 export function save(){ if(dirty){ store(KEY,P); dirty=false } } setInterval(save,3000); addEventListener('pagehide',()=>{ dirty=true; save() }); document.addEventListener('visibilitychange',()=>{ if(document.hidden) save() });
 export function resetProfile(){ clear(KEY); const set=P.set; for(const k in P) delete P[k]; Object.assign(P,blank()); P.set=set; dirty=true; save(); touch('reset') }
 export const hasSave=()=>!!P.prog.seen.prologue;

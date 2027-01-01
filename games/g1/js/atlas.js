@@ -59,10 +59,12 @@ async function getImage(path, n = 0) {                      // 실패하면 null
 }
 
 // ───────────────────────── 쪽 채우기: 높이가 비슷한 그림끼리 한 줄(선반)에 놓는다
+// 쪽은 꼭 셈틀 메모리에 둔다(ctxOf 의 true). 그래픽 쪽에 두면 15~28MB 짜리 그림판을 장마다 통째로 올려야 하고, 싸움 화면에 쓸 때는 쪽을 다시 읽어 내렸다가 또 올린다:
+// 안드로이드에서 나르는 그릇만 330MB 가 되고, 전투를 여는 동안 한 번에 100ms 넘게 멎었다. 그래픽을 맡는 과정이 죽어도 여기 담은 그림은 남는다
 class Packer {
   constructor(back) { this.pages = []; this.shelves = []; this.back = back; }
   newPage() {
-    const canvas = canvasOf(PAGE, PAGE), p = {index: this.pages.length, canvas, ctx: ctxOf(canvas), w: PAGE, h: PAGE, version: 0, top: 0};
+    const canvas = canvasOf(PAGE, PAGE), p = {index: this.pages.length, canvas, ctx: ctxOf(canvas, true), w: PAGE, h: PAGE, version: 0, top: 0};
     canvas.addEventListener?.('contextrestored', () => this.back?.()); this.pages.push(p); return p;
   }
   place(w, h) {
