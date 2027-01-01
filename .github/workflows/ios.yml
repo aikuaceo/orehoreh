@@ -1,7 +1,7 @@
 # 「지켜낸 사람들」 아이폰 앱 (games/ios)
 #
 #   simulator   GitHub 의 맥에서 앱을 묶고, 시험기(시뮬레이터)에 깔아 켜 보고, 화면을 찍는다. 비밀 값이 하나도 필요 없다.
-#               네 갈래가 따로 돈다. 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
+#               네 갈래가 따로 돈다(올리는 글에 '아이폰: hub long' 처럼 적으면 그 갈래만). 하나가 잘못되거나 멈춰도 다른 것의 결과는 나온다.
 #                 hub    아이폰, iOS 26: 모두 담은 앱(대문, 켜고 끄기, 과정이 죽었을 때, 다리, 다시 켜기). 그다음 방어선 앱(첫 화면, 싸움, 메모리가 쌓이지 않는지, 점검 도중에 꺼졌을 때), 게임 하나만 담은 앱 셋이 나란히 깔린 모습. 끝으로 정식 출시용 저격수
 #                 games  아이폰, iOS 27: 저격수 앱과 무명 앱(첫 화면, 싸움, 메모리가 쌓이지 않는지, 위가 덮인 동안 서 있는지, 적자마자 꺼져도 기록이 남는지). 끝으로 정식 출시용 무명, 그리고 아래 testflight 의 연습(서명하지도 올리지도 않는다)
 #                 long   아이폰, iOS 26: 오래 이어 하기. 게임마다 서로 다른 전투 넷을 세 바퀴(열두 판) 쉬지 않고 이어 하며 메모리가 쌓이는지 잰다. 끝으로 방어선이 덮인 동안 서 있는지
@@ -43,21 +43,43 @@ concurrency:
   cancel-in-progress: ${{ vars.IOS_TESTFLIGHT != '1' }}
 
 jobs:
+  # 보통은 네 갈래를 모두 돌린다. 올리는 글에 '아이폰: hub long' 처럼 적으면 그것만 돌린다(맥은 빌려 주는 것이 모자라 오래 줄을 선다)
+  plan:
+    name: Which legs
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      legs: ${{ steps.pick.outputs.legs }}
+    steps:
+      - id: pick
+        env:
+          SAY: ${{ github.event.head_commit.message }}
+          # apps 는 games/ios/ci/build.sh 의 이름(all 은 모두 담은 앱, -store 는 정식 출시용), 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다. phone 은 build.sh phone 에, dry 는 testflight.sh 에 넘길 것
+          # 정식 출시용(store)은 그리는 장수를 줄이는 고리가 없어 맥에 가장 무겁다. 그래서 한 갈래에 하나씩, 맨 끝에 둔다
+          LEGS: |
+            [
+              {"leg": "iPhone, hub, lifecycle, game 1", "key": "hub", "mac": "macos-latest", "device": "iphone", "apps": "all g1 g2 g3 g2-store", "one": "hub", "two": "background", "three": "webdeath", "four": "bridge", "five": "restore", "six": "solo g1", "seven": "cut g1", "eight": "apps", "nine": "store g2"},
+              {"leg": "iPhone with iOS 27, games 2 and 3", "key": "games", "mac": "xcode-27", "device": "iphone", "apps": "g2 g3 g3-store", "one": "solo g2", "two": "solo g3", "three": "cover g2", "four": "cover g3", "five": "store g3", "dry": "all"},
+              {"leg": "iPhone, long memory run", "key": "long", "mac": "macos-latest", "device": "iphone", "apps": "g1 g2 g3", "one": "long g1", "two": "long g2", "three": "long g3", "four": "cover g1"},
+              {"leg": "iPad", "key": "ipad", "mac": "macos-latest", "device": "ipad", "apps": "all g1 g2 g3 g1-store", "one": "titles g2 g3 g1", "two": "window g2", "three": "hub", "four": "game g3", "five": "gpudeath g1", "six": "deaths g1", "seven": "wide g1 g2", "eight": "store g1", "phone": "all"}
+            ]
+        run: |
+          python3 -I - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import json, os, re
+          all_ = json.loads(os.environ['LEGS']); m = re.search(r'^아이폰: (.+)$', os.environ.get('SAY') or '', re.M)
+          want = set(re.findall(r'[a-z]+', m[1])) if m else set()
+          print('legs=' + json.dumps({'include': [x for x in all_ if x['key'] in want] or all_}))
+          PY
+
   simulator:
+    needs: plan
     name: Simulator (${{ matrix.leg }})
     runs-on: ${{ matrix.mac }}
     timeout-minutes: ${{ (matrix.key == 'long' || matrix.key == 'games') && 65 || 50 }}
     strategy:
       fail-fast: false
       max-parallel: 2
-      matrix:
-        # apps 는 games/ios/ci/build.sh 의 이름(all 은 모두 담은 앱, -store 는 정식 출시용), 하는 일(one, two …)은 games/ios/ci/smoke.sh 의 이름이다. phone 은 build.sh phone 에, dry 는 testflight.sh 에 넘길 것
-        # 정식 출시용(store)은 그리는 장수를 줄이는 고리가 없어 맥에 가장 무겁다. 그래서 한 갈래에 하나씩, 맨 끝에 둔다
-        include:
-          - { leg: 'iPhone, hub, lifecycle, game 1', key: hub, mac: macos-latest, device: iphone, apps: 'all g1 g2 g3 g2-store', one: 'hub', two: 'background', three: 'webdeath', four: 'bridge', five: 'restore', six: 'solo g1', seven: 'cut g1', eight: 'apps', nine: 'store g2' }
-          - { leg: 'iPhone with iOS 27, games 2 and 3', key: games, mac: xcode-27, device: iphone, apps: 'g2 g3 g3-store', one: 'solo g2', two: 'solo g3', three: 'cover g2', four: 'cover g3', five: 'store g3', dry: 'all' }
-          - { leg: 'iPhone, long memory run', key: long, mac: macos-latest, device: iphone, apps: 'g1 g2 g3', one: 'long g1', two: 'long g2', three: 'long g3', four: 'cover g1' }
-          - { leg: 'iPad', key: ipad, mac: macos-latest, device: ipad, apps: 'all g1 g2 g3 g1-store', one: 'titles g2 g3 g1', two: 'window g2', three: 'hub', four: 'game g3', five: 'gpudeath g1', six: 'deaths g1', seven: 'wide g1 g2', eight: 'store g1', phone: 'all' }
+      matrix: ${{ fromJSON(needs.plan.outputs.legs) }}
     steps:
       - uses: actions/checkout@v4
 

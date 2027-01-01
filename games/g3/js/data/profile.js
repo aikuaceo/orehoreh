@@ -22,7 +22,7 @@ const kept=load(KEY,{})||{}; export let P=deep(blank(),kept); if(kept.arts&&!kep
 const subs=new Set(); export const onProfile=f=>{ subs.add(f); return ()=>subs.delete(f) };
 /* 올린 것·산 것·받은 것은 그 자리에서 적는다(한 번에 여럿이면 한 번만). 3초를 기다리게 하면, 그 사이에 앱을 밀어 닫을 때 사라진다 */
 let dirty=false, soon=0; export function touch(why){ dirty=true; for(const f of subs) f(why); soon||=setTimeout(()=>{ soon=0; save() }) }
-export function save(){ if(dirty){ store(KEY,P); dirty=false } } setInterval(save,3000); addEventListener('pagehide',()=>{ dirty=true; save() }); document.addEventListener('visibilitychange',()=>{ if(document.hidden) save() });
+export function save(){ if(dirty){ store(KEY,P); dirty=false } } setInterval(save,3000); addEventListener('pagehide',()=>{ dirty=true; save() }); document.addEventListener('visibilitychange',()=>{ if(document.hidden){ dirty=true; save() } });
 export function resetProfile(){ clear(KEY); const set=P.set; for(const k in P) delete P[k]; Object.assign(P,blank()); P.set=set; dirty=true; save(); touch('reset') }
 export const hasSave=()=>!!P.prog.seen.prologue;
 export function loadState(o){ deep(P,o); fillSets(); touch('load') }
