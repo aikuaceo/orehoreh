@@ -11,6 +11,7 @@
     read.py foot <웹 화면/그림>        두 과정(번호)이 지금 쥔 메모리(MB)를 띄어 적는다
     read.py peak <웹 화면/그림> <기록> <줄> <초>        기록의 그 줄 뒤에서 ci/again.js 가 끝날 때까지 두 과정의 메모리를 쉬지 않고 재어, 가장 많을 때를 적는다. 도중에 멈췄거나 끝나지 않으면 1
     read.py again <기록> <줄>          그 줄 뒤에서 ci/again.js 가 전투를 마치고 쉴 때마다의 메모리. 두 전투를 한 바퀴 더 돌아도 60MB 넘게 늘지 않았으면 0, 늘었으면 2, 다 재지 못했으면 1
+    read.py long <기록> <줄>           그 줄 뒤에서 서로 다른 전투 넷을 세 바퀴 이어 한 메모리(smoke.sh long). 마지막 바퀴의 평균이 둘째 바퀴보다 50MB 넘게 늘지 않았으면 0, 늘었으면 2, 다 재지 못했으면 1
     read.py rest <기록> <줄>           그 줄 뒤의 마지막 살핌 셋에서 가장 작을 때의 메모리: 웹 화면과 그림(MB)을 띄어 적는다
     read.py stands <g1|g2|g3> <기록>   게임이 눕지 않고 바로 서 있는가, 그 게임이 그릴 줄 아는 꼴의 자리를 받았는가. 맞으면 0
     read.py differ <앞.png> <뒤.png>   두 그림에서 달라진 점이 몇 % 인가. 10% 가 넘으면 0
@@ -304,6 +305,30 @@ def again(path, mark):
     return 2 if max(more) > 60 else 0
 
 
+# 오래 이어 하기: 서로 다른 전투 넷을 세 바퀴. 판마다 버린 것을 치우게 한 뒤의 값이라, 바퀴끼리 견주면 쌓이는지가 보인다. 첫 바퀴는 한 번 읽어 두고 계속 쓰는 것이 차는 동안이므로 견주지 않는다
+def long(path, mark):
+    near, R = [], []
+    for x in after(path, mark):
+        if x.startswith('[oreh] 살핌 {'):
+            try:
+                near.append(weight(json.loads(x[10:])))
+            except ValueError:
+                pass
+        elif x.startswith('[oreh] 화면 경고: 되풀이 ') and '번째 쉼 끝 ' in x:
+            m = [n for n in near[-2:] if n]
+            R.append((x.split(':')[-1], min(n[1] for n in m), min(n[2] for n in m)) if m else (x.split(':')[-1], 0, 0))
+    k = len({r[0] for r in R}) or 1
+    for i in range(0, len(R), k):
+        print(f"{i // k + 1}바퀴: " + ', '.join(f'{b} {w}/{g}MB' for b, w, g in R[i:i + k]))
+    if len(R) < 3 * k or not all(w and g for _, w, g in R):
+        print(f'다 재지 못함({len(R)}판)')
+        return 1
+    mean = [[sum(r[j] for r in R[i:i + k]) / k for j in (1, 2)] for i in range(0, len(R) - k + 1, k)]
+    more = [mean[-1][j] - mean[1][j] for j in (0, 1)]
+    print(f'바퀴마다의 평균(웹 화면/그림): ' + ' → '.join(f'{w:.0f}/{g:.0f}MB' for w, g in mean) + f'. 둘째 바퀴에서 마지막 바퀴까지 늘어난 것: 웹 화면 {more[0]:+.0f}MB, 그림 {more[1]:+.0f}MB')
+    return 2 if max(more) > 50 else 0
+
+
 def rest(path, mark):
     M = [weight(json.loads(x[10:])) for x in after(path, mark) if x.startswith('[oreh] 살핌 {')]
     M = [m for m in M if m][-3:]
@@ -459,7 +484,7 @@ def apps(listing, *want):
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
     try:
-        rc = {'app': app, 'apps': apps, 'look': look, 'differ': differ, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'again': again, 'rest': rest, 'stands': stands, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a)
+        rc = {'app': app, 'apps': apps, 'look': look, 'differ': differ, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'again': again, 'long': long, 'rest': rest, 'stands': stands, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a)
     except Exception as e:
         print(f'read.py {what} 가 멈춤: {type(e).__name__} {e}', file=sys.stderr)
         rc = 3

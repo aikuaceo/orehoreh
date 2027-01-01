@@ -13,6 +13,7 @@
 #   smoke.sh apps                  게임 하나만 담은 앱 셋이 나란히 깔렸는지: 이름표, 홈 화면의 이름, 아이콘, 방향, 대문이 들어 있지 않은지
 #   smoke.sh solo <g1|g2|g3>       그 게임만 담은 앱에서: 켜자마자 그 게임인지, '게임 고르기'가 없는지, '발열 점검'이 여닫히는지, 다른 쪽으로 가는 링크에 끌려가지 않는지. 그다음은 game 과 같고,
 #                                  끝으로 두 전투를 번갈아 네 번 열어 메모리가 쌓이지 않는지, 게임이 스스로를 다시 열 때 앞의 과정이 사라지고 하던 자리에서 이어지는지(again)
+#   smoke.sh long <g1|g2|g3>       그 게임만 담은 앱에서: 서로 다른 전투 넷을 세 바퀴(열두 판) 쉬지 않고 이어 해도 메모리가 쌓이지 않는지. 여덟 판마다 스스로를 새로 여는 일은 막아 둔 채로 잰다
 #   smoke.sh titles <g1 g2 g3 …>   게임 하나만 담은 앱들을 차례로 켜서 첫 화면이 그려지는지, 눕지 않고 바로 서 있는지만
 #   smoke.sh wide <g1 g2 g3 …>     눕혀 든 아이패드에서도 그런지
 #   smoke.sh window <g1|g2|g3>     창만 닫혔다가 다시 열리면(아이폰이 뒤에 있던 창을 거두어 갔을 때) 앞의 게임이 통째로 버려지고 새것 하나만 남는지
@@ -307,6 +308,18 @@ again() {
   if [ "${w0:-9999}" -gt $((${f%/*} + 100)) ] || [ "${x0:-9999}" -gt $((${f#*/} + 100)) ]; then bad="${bad}점검 뒤의 첫 화면이 무거움. "; fi
   r="웹 화면/그림: 새로 열기 앞 ${a0:-?}/${b0:-?}MB, 뒤 ${w1:-?}/${x1:-?}MB (웹 화면 과정 $q → $(webpid)). 첫 화면은 처음 켰을 때 ${f}MB, 점검 결과를 닫고 돌아왔을 때 ${w0:-?}/${x0:-?}MB"
   if [ -z "$bad" ]; then note "$g-renew" PASS "게임이 여덟 판마다 하는 '새로 열기'를 시키니 앞의 과정이 사라지고 하던 자리($on)에서 이어짐(34-$g-renewed). $new$r"; else note "$g-renew" FAIL "$bad$r"; fi; swapped
+}
+# 오래 이어 하기: 게임 하나만 담은 앱을 켜 서로 다른 전투 넷을 세 바퀴(열두 판) 이어 한다. 게임이 여덟 판마다 스스로를 새로 여는 일은 막아 둔다: 그 일이 없어도 쌓이지 않아야 한다
+part_long() {
+  local g="$1" p m n k r s top; quit; BID="$ID.$g.test"; calm 60; within 840
+  if ! { launch "50-$g-long" '' && titled "$g/index.html"; }; then shot "50-$g-long" 1; note "$g-long" FAIL "첫 화면이 되지 않음: $(probe)"; return; fi
+  sleep 4; p="$(webpid)/$(gpupid)"
+  if ! give "$(cat "$HERE/again.js")(12,16,1)"; then note "$g-long" FAIL "시키지 못함"; return; fi; m="$MARK"
+  lim 760 python3 "$HERE/read.py" peak "$p" "$LOG" "$m" 740 > "$STATE/peak.txt" 2>&1 & k=$!
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12; do if till 150 turned "$n"; then sleep 2; tidy; fi; if [ "$n" = 6 ]; then shot "51-$g-long-half"; fi; done
+  wait "$k"; top=$(tail -1 "$STATE/peak.txt"); r=$(python3 "$HERE/read.py" long "$LOG" "$m"); s=$?; r="$(echo "$r" | tr '\n' ' ') $top $(tail -n +"$((m + 1))" "$LOG" | grep -F '되풀이 멈춤' | cut -c8-200)"
+  if [ "$(webpid)/$(gpupid)" != "$p" ]; then s=3; r="도중에 과정이 바뀜($p → $(webpid)/$(gpupid)). $r"; fi
+  if [ "$s" = 0 ]; then note "$g-long" PASS "서로 다른 전투 넷을 세 바퀴(열두 판) 이어 해도 쌓이지 않음. $r"; else note "$g-long" FAIL "$r"; fi; swapped
 }
 turned() { fresh | grep -qE "화면 경고: 되풀이 (${1}번째 전투를 마침|끝|멈춤)"; }
 
