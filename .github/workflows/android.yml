@@ -30,15 +30,33 @@ concurrency:
   group: android-${{ github.sha }}
 
 jobs:
+  # 보통은 아홉 갈래를 모두 돌린다. 올리는 글에 '시험기: g1 probe, g2 long' 처럼 적으면 그것만 돌린다
+  plan:
+    name: Which legs
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      legs: ${{ steps.pick.outputs.legs }}
+    steps:
+      - id: pick
+        env:
+          SAY: ${{ github.event.head_commit.message }}
+        run: |
+          python3 -I - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import json, os, re
+          m = re.search(r'^시험기: (.+)$', os.environ.get('SAY') or '', re.M); legs = [dict(zip(('game', 'look'), x)) for x in re.findall(r'\b(g[123]) (walk|check|long|probe)\b', m[1])] if m else []
+          print('legs=' + json.dumps(legs or [{'game': g, 'look': l} for g in ('g1', 'g2', 'g3') for l in ('walk', 'check', 'long')]))
+          PY
+
   phone:
+    needs: plan
     name: Emulator (${{ matrix.game }}, ${{ matrix.look }})
     runs-on: ubuntu-latest
     timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
-        game: [g1, g2, g3]
-        look: [walk, check, long]
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -76,6 +94,7 @@ jobs:
         run: |
           tail -n 40 "$RUNNER_TEMP/phone/emulator.log" | cut -c1-300 || true
           ps -eo pid,rss,pcpu,comm --sort=-rss | head -n 6
+          sudo dmesg | grep -i 'out of memory\|oom-kill\|killed process\|segfault\|traps:' | tail -n 8 | cut -c1-260 || true
 
       - name: Pictures
         if: always()

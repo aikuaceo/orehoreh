@@ -2,10 +2,11 @@
 //   node android/test/phone.mjs <앱.apk> --game g1|g2|g3 --look walk|check|long --out <그림을 둘 폴더>
 //     walk    켜기(인터넷을 끊은 채), 접고 펴기, 싸우는 중의 뒤로 가기, 홈으로 나갔다 오기, 화면 끄고 켜기, 뜨거울 때, 진동(무명), 그리는 과정이 죽었을 때
 //     check   제목 화면의 '발열 점검'을 손으로 누르듯 눌러 30분 점검을 끝까지 하고, 결과 보내기와 닫기까지. 화면이 1분 만에 꺼지게 해 두고도 끝까지 켜져 있는지 본다
+//     probe   메모리가 어디서 얼마나 느는지 1초마다 나누어 읽는다(까닭을 찾을 때만 쓴다. 늘 도는 갈래가 아니다)
 //     long    서로 다른 전투 넷을 세 바퀴(열두 판) 쉬지 않고 이어 하며 메모리가 쌓이는지(아이폰 시험의 long 과 같은 글 ios/ci/again.js 를 쓴다)
 // 앱은 고치지 않는다. 속을 들여다보는 창구는 시험기의 안드로이드가 '개발용 판'이라 저절로 열려 있는 것이고, 파는 전화기에서는 닫혀 있다.
 // 여기에는 그래픽 칩이 없어 셈틀이 대신 그린다. 그래서 1초에 그린 장수와 온도는 아무것도 말해 주지 않는다. 발열은 실제 전화기에서만 잴 수 있다.
-import fs from 'node:fs'; import path from 'node:path'; import {spawnSync} from 'node:child_process'; import {fileURLToPath} from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import {spawn, spawnSync} from 'node:child_process'; import {fileURLToPath} from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), av = process.argv.slice(2), apk = path.resolve(av[0] || ''), o = {game: '', look: 'walk', out: 'phone-out'}; for (let i = 1; i < av.length; i += 2) o[av[i].slice(2)] = av[i + 1];
 const g = o.game, [KIND, GO] = {g1: ['battle', '이어서 싸우기'], g2: ['mission', '이어서 하기'], g3: ['field', '이어서 싸우기']}[g] || [], ID = `com.orehoreh.keepers.${g}.test`, ACT = `${ID}/com.orehoreh.keepers.MainActivity`, OUT = path.resolve(o.out), PORT = 9333;
 if (!KIND || !fs.existsSync(apk)) { console.log('쓰는 법: node android/test/phone.mjs <앱.apk> --game g1|g2|g3 --look walk|check|long --out <폴더>'); process.exit(2) } fs.mkdirSync(OUT, {recursive: true});
@@ -107,9 +108,21 @@ async function long() {
     const s = await facts(), slips = await ev('JSON.stringify(__pace.slips)'); must(!s.err && !s.gone && slips === '{}', '화면 속에서 난 오류, 죽은 과정, 넘긴 잘못이 없음', `오류 ${s.err} ${JSON.stringify(s.errs || [])} 죽음 ${s.gone} 넘긴 잘못 ${slips}`) });
 }
 
+// ── probe
+async function probe() {
+  adb(['push', path.join(HERE, 'peek.sh'), '/data/local/tmp/peek.sh']); sh('cmd connectivity airplane-mode enable');
+  const host = () => (spawnSync('ps', ['-eo', 'rss,comm'], {encoding: 'utf8'}).stdout || '').split('\n').filter(l => /qemu-system/.test(l)).map(l => Math.round(parseInt(l) / 1024)).join('+');
+  const peek = (name, sec, every = 6) => new Promise(done => { console.log(`\n== ${name} (시험기가 빌린 컴퓨터에서 쓰는 것 ${host()}MB)`); const c = spawn('adb', ['shell', `sh /data/local/tmp/peek.sh ${ID} ${Math.round(sec / 1.3)} 1 ${every}`]); c.stdout.on('data', b => process.stdout.write(String(b).replace(/\r/g, ''))); const t = setTimeout(() => c.kill(), sec * 4000); c.on('close', () => { clearTimeout(t); console.log(`   끝날 때 시험기 ${host()}MB`); done() }) });
+  const page = () => ev(`JSON.stringify({raf:window.__n,글힙:Math.round(performance.memory.usedJSHeapSize/1048576),도화지:document.querySelectorAll('canvas').length,화면:(window.__game&&__game.state&&__game.state.screen)||'',q:window.__game&&__game.Q?String(__game.Q):location.search,dpr:devicePixelRatio,크기:innerWidth+'x'+innerHeight,소리:window.__game&&__game.audio?'있음':''})`, 60000).catch(e => String(e.message));
+  const count = 'window.__n=0;(function f(){window.__n++;requestAnimationFrame(f)})();', WAYS = {'그대로 다시 열기': '', '1초에 서너 번만 그리기': `(function(){var r=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=function(f){return setTimeout(function(){r(f)},280)}})();`, '도화지를 셈틀 쪽에서': `(function(){var G=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return G.call(this,k,k==='2d'?Object.assign({},o,{willReadFrequently:true}):o)}})();`, '도화지에 아무것도 그리지 않기': `CanvasRenderingContext2D.prototype.drawImage=function(){};`};
+  sh(`am start -n ${ACT}`); await peek('앱을 처음 켬', 60); console.log(await page()); shot('p1_first'); const url = await ev('location.origin+location.pathname').catch(() => `https://appassets.androidplatform.net/${g}/index.html`); let old = null;
+  for (const [name, js] of Object.entries(WAYS)) { if (g !== 'g1' && name !== '그대로 다시 열기') continue; try { await ev('1'); await tab.call('Page.enable'); await tab.call('Page.navigate', {url: 'about:blank'}); await sleep(6000); if (old === null) await peek('빈 쪽', 8, 3); if (old) await tab.call('Page.removeScriptToEvaluateOnNewDocument', {identifier: old}).catch(() => 0); old = (await tab.call('Page.addScriptToEvaluateOnNewDocument', {source: count + js})).identifier; await tab.call('Page.navigate', {url}); } catch (e) { log('바꿔 열지 못함', name, e.message) } await peek(name, 40); console.log(await page()); }
+  await part('싸움', async () => { sh(`am force-stop ${ID}`); await sleep(3000); sh(`am start -n ${ACT}`); must(await title(), '제목 화면이 열림'); const go = fight('chuncheon').then(() => '싸움이 흐름', e => e.message); await peek('춘천을 열고 싸움', 120, 8); log(await go, await page()); shot('p2_fight') }); must(true, '잰 것은 위에 적음')
+}
+
 // ── 깔고, 돌리고, 안드로이드의 기록에서 앱이 꺼진 적이 있는지 본다
 const put = spawnSync('adb', ['install', '-r', apk], {encoding: 'utf8', timeout: 300000}); must(/Success/.test(put.stdout || ''), '앱을 깖', `${put.stdout || ''} ${put.stderr || ''}`.trim().slice(0, 300)); sh('logcat -G 8M'); sh('logcat -c');
-try { await ({walk, check, long})[o.look]() } catch (e) { must(false, '시험이 멈춤', String(e?.stack || e).slice(0, 500)) }
+try { await ({walk, check, long, probe})[o.look]() } catch (e) { must(false, '시험이 멈춤', String(e?.stack || e).slice(0, 500)) }
 const said = String(adb(['logcat', '-d', '-v', 'time'], 120000)).split('\n'), fell = said.filter(l => l.includes(ID) && /Process: |ANR in |has died|Fatal signal|Force finishing/.test(l)); fs.writeFileSync(path.join(OUT, 'logcat.txt'), said.join('\n')); must(!fell.length, '안드로이드의 기록에 앱이 꺼지거나 멎었다는 말이 없음', fell.slice(0, 4).join(' / ').slice(0, 600));
 const died = said.filter(l => /sandboxed_process|lowmemorykiller|lmkd|am_kill|Killing \d+:|Fatal signal|tombstone|DEBUG\s*\(|failed to attach|Renderer process|beginning of crash/.test(l)); if (died.some(l => /Renderer process|Fatal signal|Killing \d+:.*sandboxed/.test(l))) console.log('--- 과정이 죽은 것에 얽힌 기록\n' + died.slice(-90).map(l => l.slice(0, 260)).join('\n') + '\n' + sh('dumpsys activity exit-info').split('\n').slice(0, 60).join('\n') + '\n' + sh('for f in $(ls -t /data/tombstones/* 2>/dev/null | grep -v pb | head -2); do head -45 $f; done'));
 if (notes.some(n => !n[0])) { const p = procs().app?.pid; console.log('--- 앱이 남긴 기록의 끝'); console.log(said.filter(l => l.includes(ID) || p && l.includes(`(${String(p).padStart(5)})`) || /AndroidRuntime|DEBUG\s*\(/.test(l)).slice(-50).map(l => l.slice(0, 240)).join('\n')) }
