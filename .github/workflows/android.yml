@@ -25,9 +25,9 @@ on:
 permissions:
   contents: read
 
+# 새로 올려도 앞서 돌고 있는 것을 끊지 않는다(30분 점검처럼 오래 걸리는 갈래의 결과를 잃지 않게)
 concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-${{ github.sha }}
 
 jobs:
   phone:

@@ -12,6 +12,8 @@ get 7ae2e5980c77d853e3513074ee7c822bbdcdcde1668889d17faa7fe8bc8aa821 "$M/build/a
 get fa1014cb1431622d292ef55ba870e75882ea19987bec541698b912f446a2d08f "$M/build/aapt2/9.5.3-16666295/aapt2-9.5.3-16666295-linux.jar"
 get ead18e465e8a4c2b93a59d7d7a68c1830f3cd8f1b6bcdfd96f45d658ba979ce3 https://repo1.maven.org/maven2/org/robolectric/android-all/16-robolectric-13921718-2/android-all-16-robolectric-13921718-2.jar
 unzip -q -o "$P/dl/aapt2-9.5.3-16666295-linux.jar" aapt2 -d "$P/bin"; chmod +x "$P/bin/aapt2"
+# 코드를 합치는 도구(bun, 2안과 3안만 쓴다): 나누어 드리는 앱을 묶은 것과 같은 판이어야 같은 코드가 나온다
+if [ "$g" != g1 ] && { [ "$(bun --version 2> /dev/null)" != 1.4.5 ] || [ -n "${CI:-}" ]; }; then get 0c72edca57b0cbf0a07a242daf0ea8ea96711827f042b80a1c383ce1cc51c771 https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5.tgz; tar xzf "$P/dl/bun-linux-x64-1.4.5.tgz" -C "$P" package/bin/bun; export PATH="$P/package/bin:$PATH"; fi
 [ -s "$W/once.p12" ] || keytool -genkeypair -keystore "$W/once.p12" -storetype PKCS12 -storepass keepers-test -keypass keepers-test -alias test -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Keepers CI" 2> /dev/null
 
 # 묶기: 나누어 드리는 앱과 같은 차례로 묶는다
