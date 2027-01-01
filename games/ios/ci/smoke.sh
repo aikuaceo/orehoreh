@@ -12,12 +12,12 @@
 #   smoke.sh game <g1|g2|g3>       그 게임의 첫 화면까지, 그리고 게임에 들어 있는 '점검'(스스로 싸우기, shared/check.js)으로 싸움까지
 #   smoke.sh apps                  게임 하나만 담은 앱 셋이 나란히 깔렸는지: 이름표, 홈 화면의 이름, 아이콘, 방향, 대문이 들어 있지 않은지
 #   smoke.sh solo <g1|g2|g3>       그 게임만 담은 앱에서: 켜자마자 그 게임인지, '게임 고르기'가 없는지, '발열 점검'이 여닫히는지, 다른 쪽으로 가는 링크에 끌려가지 않는지. 그다음은 game 과 같고,
-#                                  끝으로 두 전투를 번갈아 네 번 열어 메모리가 쌓이지 않는지(again)
+#                                  끝으로 두 전투를 번갈아 네 번 열어 메모리가 쌓이지 않는지, 게임이 스스로를 다시 열 때 앞의 과정이 사라지고 하던 자리에서 이어지는지(again)
 #   smoke.sh titles <g1 g2 g3 …>   게임 하나만 담은 앱들을 차례로 켜서 첫 화면이 그려지는지, 눕지 않고 바로 서 있는지만
 #   smoke.sh wide <g1 g2 g3 …>     눕혀 든 아이패드에서도 그런지
 #   smoke.sh window <g1|g2|g3>     창만 닫혔다가 다시 열리면(아이폰이 뒤에 있던 창을 거두어 갔을 때) 앞의 게임이 통째로 버려지고 새것 하나만 남는지
 #   smoke.sh deaths <g1|g2|g3>     그 게임만 담은 앱에서: 화면 과정이 세 번 잇따라 죽으면 저절로 다시 열지 않고 안내 글을 띄우는지, 누르면 다시 열리는지
-#   smoke.sh cut <g1|g2|g3>        그 게임만 담은 앱에서: 점검하던 도중에 앱이 통째로 꺼지면, 다시 켰을 때 그때까지 적은 것과 '쓰는 중에 꺼짐'이 점검표에 나오는지
+#   smoke.sh cut <g1|g2|g3>        그 게임만 담은 앱에서: '발열 점검'의 '30분 점검 시작'을 누르면 점검이 시작되는지, 점검하던 도중에 앱이 통째로 꺼지면 다시 켰을 때 그때까지 적은 것과 '쓰는 중에 꺼짐'이 점검표에 나오는지
 #   smoke.sh finish                결과를 모아 찍는다. 안 된 것이 하나라도 있으면 1 로 끝난다
 #
 # 받는 값(환경): OREH_OUT 결과 폴더, OREH_APPS 묶은 앱들의 폴더(<이름>/Keepers.app, build.sh 가 놓은 것. 모두 깐다), OREH_DEV 시험기의 번호(UDID)
@@ -271,22 +271,39 @@ play() {
   again "$g"
 }
 
-# ④ 오래 놀아도 메모리가 쌓이지 않는가. 점검을 마치고 돌아온 첫 화면에서 재고, 두 전투를 번갈아 네 번 열고(ci/again.js), 첫 화면을 다시 열어 또 잰다. 이 모두가 웹 화면의 같은 과정에서 일어난다.
-#   쌓인다고 보는 때: 같은 전투를 마치고 쉴 때의 메모리가 한 바퀴 더 돈 뒤에 60MB 넘게 늘었거나, 첫 화면의 메모리가 60MB 넘게 늘고 1분이 지나도 돌아오지 않을 때
+# ④ 오래 놀아도 메모리가 쌓이지 않는가. 점검 결과를 닫고 돌아온 첫 화면에서 잇는다
+#   <g>-memory  두 전투를 번갈아 네 번 연다(ci/again.js). 그동안은 게임이 스스로 다시 여는 일을 막아 두므로 모두가 웹 화면의 같은 과정에서 일어난다. 같은 전투를 마치고 쉴 때의 메모리가 한 바퀴 더 돈 뒤에
+#               60MB 넘게 늘었으면 한 바퀴를 더 돌아 본다: 처음 몇 판은 한 번 읽어 두고 계속 쓰는 것이 차느라 는다. 거기서도 60MB 넘게 늘면 쌓이는 것이다
+#   <g>-renew   게임이 여덟 판마다 스스로를 다시 여는 일(shared/pace.js 의 renew)을 지금 시킨다. 하던 자리에서 이어지고 앞의 과정은 사라져야 한다(App/GameViewController.swift 의 afresh).
+#               점검 결과를 닫는 것도 스스로를 다시 여는 일이므로, 그렇게 돌아온 첫 화면은 갓 켠 때만큼 가벼워야 한다
 # 전투를 여는 동안 어디까지 커지는지도 쉬지 않고 잰다(맥이 세어 주는 값이고, 아이폰이 앱을 끌 때 보는 것과 같은 값이다). 그림이 600MB 를 넘으면 메모리가 작은 아이폰에서 위험하므로 사람이 보게 한다(LOOK)
 again() {
-  local g="$1" p m k n r f w0 x0 w1=0 x1=0 top bad=""; within 480; f=$(python3 "$HERE/read.py" last mem "$LOGS/20-$g-title.err" | cut -d/ -f2-); read -r w0 x0 <<< "$(rested)"; p="$(webpid)/$(gpupid)"
+  local g="$1" p q m k n r s to on f w0 x0 w1=0 x1=0 a0=0 b0=0 top bad=""; within 600
+  f=$(python3 "$HERE/read.py" last mem "$LOGS/20-$g-title.err" | cut -d/ -f2-); f="${f:-0/0}"; read -r w0 x0 <<< "$(rested)"; p="$(webpid)/$(gpupid)"
   if ! give "$(cat "$HERE/again.js")(4,16)"; then note "$g-memory" FAIL "시키지 못함"; return; fi; m="$MARK"
   lim 400 python3 "$HERE/read.py" peak "$p" "$LOG" "$m" 380 > "$STATE/peak.txt" 2>&1 & k=$!
   for n in 2 4; do if till 220 turned "$n"; then sleep 2; tidy; fi; done      # 한 바퀴에 한 번만 치우게 한다. 버린 것이 남은 채로 다음 전투를 열 때 어디까지 커지는지도 보아야 하므로
-  wait "$k" || bad=1; top=$(tail -1 "$STATE/peak.txt"); r=$(python3 "$HERE/read.py" again "$LOG" "$m") || bad=1; r=$(echo "$r" | tr '\n' ' '); shot "34-$g-after-again" 1
-  if ask 'location.replace(location.pathname);"reload"' 30 && titled "$g/index.html"; then
-    for n in 1 2 3; do read -r w1 x1 <<< "$(rested)"; if [ "${w1:-9999}" -le $((${w0:-0} + 60)) ] && [ "${x1:-9999}" -le $((${x0:-0} + 60)) ]; then break; fi; if [ "$n" = 3 ]; then bad=1; fi; done
-  else bad=1; fi
-  if [ "${w1:-0}" -eq 0 ] || [ "$(webpid)/$(gpupid)" != "$p" ]; then bad=1; fi
-  r="전투 넷을 이어 열었다 닫음: ${r}첫 화면의 웹 화면/그림은 처음 켰을 때 ${f:-?}MB, 점검 뒤 ${w0:-?}/${x0:-?}MB, 전투 넷 뒤 ${w1:-?}/${x1:-?}MB (과정 $p → $(webpid)/$(gpupid)). $(tail -n +"$((m + 1))" "$LOG" | grep -F '되풀이 멈춤' | cut -c8-200)"
+  wait "$k" || bad=1; top=$(tail -1 "$STATE/peak.txt"); r=$(python3 "$HERE/read.py" again "$LOG" "$m"); s=$?
+  if [ "$s" = 2 ] && [ -z "$bad" ]; then
+    say "아직 늘고 있어 한 바퀴 더 돎: $(echo "$r" | tr '\n' ' ')"
+    if give "$(cat "$HERE/again.js")(2,16)" && till 150 turned 2; then sleep 2; tidy; till 60 turned 끝; fi; r=$(python3 "$HERE/read.py" again "$LOG" "$m"); s=$?
+  fi
+  if [ "$s" != 0 ] || [ "$(webpid)/$(gpupid)" != "$p" ]; then bad=1; fi
+  r="두 전투를 번갈아 이어 열었다 닫음: $(echo "$r" | tr '\n' ' ')(과정 $p → $(webpid)/$(gpupid)) $(tail -n +"$((m + 1))" "$LOG" | grep -F '되풀이 멈춤' | cut -c8-200)"
   if [ -z "$bad" ]; then note "$g-memory" PASS "$r"; else note "$g-memory" FAIL "$r"; fi
-  r=$(echo "$top" | sed -n 's/.*그림 \([0-9]*\)MB (.*/\1/p'); if [ "${r:-9999}" -gt 600 ]; then note "$g-peak" LOOK "전투를 여는 동안 메모리가 크게 부풂: ${top:-재지 못함}"; else note "$g-peak" PASS "전투를 여는 동안에도 메모리가 크게 부풀지 않음: $top"; fi; swapped
+  r=$(echo "$top" | sed -n 's/.*그림 \([0-9]*\)MB (.*/\1/p'); if [ "${r:-9999}" -gt 600 ]; then note "$g-peak" LOOK "전투를 여는 동안 메모리가 크게 부풂: ${top:-재지 못함}"; else note "$g-peak" PASS "전투를 여는 동안에도 메모리가 크게 부풀지 않음: $top"; fi
+
+  case "$g" in g1) to='{screen:"map",params:{}}'; on=map ;; g2) to='{name:"map",params:{}}'; on=map ;; *) to='{id:"dabudong",story:false,then:"scroll"}'; on=scroll ;; esac      # 지금 있는 자리 그대로(3안은 다부동의 싸움터 위에 펼친 두루마리)
+  bad=""; q=$(webpid); read -r a0 b0 <<< "$(python3 "$HERE/read.py" last mem "$LOG" | cut -d/ -f2- | tr / ' ')"
+  if ask "window.__pace.hold(false);\"renew=\"+window.__pace.renew($to)" 30 && said 'renew=true' && seen '웹 화면을 새로 만듦' 20 && here && seen "\"ready\":true,\"screen\":\"$on\"" 150 && drawn 60; then
+    read -r w1 x1 <<< "$(rested)"; if ! shot "34-$g-renewed"; then bad="${bad}화면이 비었거나 찍지 못함. "; fi
+    if [ "$(webpid)" = "$q" ] || ! gone "$q"; then bad="${bad}앞의 과정이 남음. "; fi
+    if [ "$(gpupid)" != "${p#*/}" ]; then bad="${bad}그림 과정이 바뀜. "; fi
+    if [ "${w1:-0}" -eq 0 ] || [ "$w1" -gt $((${a0:-0} + 60)) ]; then bad="${bad}새로 열고도 메모리가 줄지 않음. "; fi
+  else bad="새로 열려 이어지지 않음: $(tell '시킨 일') $(probe 300) "; shot "34-$g-renewed" 1; fi
+  if [ "${w0:-9999}" -gt $((${f%/*} + 100)) ] || [ "${x0:-9999}" -gt $((${f#*/} + 100)) ]; then bad="${bad}점검 뒤의 첫 화면이 무거움. "; fi
+  r="웹 화면/그림: 새로 열기 앞 ${a0:-?}/${b0:-?}MB, 뒤 ${w1:-?}/${x1:-?}MB (웹 화면 과정 $q → $(webpid)). 첫 화면은 처음 켰을 때 ${f}MB, 점검 결과를 닫고 돌아왔을 때 ${w0:-?}/${x0:-?}MB"
+  if [ -z "$bad" ]; then note "$g-renew" PASS "게임이 여덟 판마다 하는 '새로 열기'를 시키니 앞의 과정이 사라지고 하던 자리($on)에서 이어짐(34-$g-renewed). $r"; else note "$g-renew" FAIL "$bad$r"; fi; swapped
 }
 turned() { fresh | grep -qE "화면 경고: 되풀이 (${1}번째 전투를 마침|끝|멈춤)"; }
 
@@ -429,11 +446,12 @@ part_deaths() {
 # 점검하던 도중에 앱이 통째로 꺼진다(전화기가 메모리를 거두어 갔을 때와 같은 일): cut <g>.  다시 켜면 그 게임의 첫 화면 위에 그때까지 적은 점검표가 뜨고, '쓰는 중에 꺼짐'이 적혀 있어야 한다
 part_cut() {
   local g="$1" a; quit; BID="$ID.$g.test"; calm 30; within 400
-  if ! { launch "47-$g-cut" "$g/index.html?check=2&first=1" && till 200 fights "$g"; }; then shot "47-$g-cut" 1; note "$g-cut" FAIL "싸움이 열리지 않아 해 보지 못함: $(probe)"; return; fi
+  # 사람이 하듯 첫 화면의 단추로 점검을 시작한다: '발열 점검' → '30분 점검 시작'
+  if ! { launch "47-$g-cut" '' && titled "$g/index.html" && ask 'document.querySelector("#trial > button").click();document.querySelector("#trial > div button").click();"pressed"' 30 && seen "열기 $ROOT/$g/index.html?check=30&first=1" 20 && till 200 fights "$g"; }; then shot "47-$g-cut" 1; note "$g-cut" FAIL "'30분 점검 시작'을 눌러도 싸움이 열리지 않음: $(tell '시킨 일' ) $(probe)"; return; fi
   sleep 12; sim 30 terminate "$DEV" "$BID" > /dev/null 2>&1; sleep 2; say "싸우던 앱을 통째로 끔"      # 점검은 10초마다 적어 둔다
   if launch "48-$g-after-cut" '' && seen '점검 결과"' 150 && drawn 60 && ask 'document.querySelector("#oc textarea").value.replace(/\s+/g," ")' 30; then
     sleep 2; shot "48-$g-after-cut"; a=$(fresh | grep -F '시킨 일의 답: ' | tail -1 | cut -c1-420)
-    case "$a" in *" 꺼짐1"*"지난번 닫힘: 쓰는 중에 꺼짐"*) note "$g-cut" PASS "점검하던 앱을 통째로 껐다가 켜니 그때까지 적은 점검표가 뜸(48-$g-after-cut): ${a#*시킨 일의 답: }" ;; *) note "$g-cut" FAIL "점검표에 꺼진 일이 제대로 적히지 않음: $a" ;; esac
+    case "$a" in *" 꺼짐1"*"지난번 닫힘: 쓰는 중에 꺼짐"*) note "$g-cut" PASS "'발열 점검'에서 '30분 점검 시작'을 누르니 점검이 시작됨. 점검하던 앱을 통째로 껐다가 켜니 그때까지 적은 점검표가 뜸(48-$g-after-cut): ${a#*시킨 일의 답: }" ;; *) note "$g-cut" FAIL "점검표에 꺼진 일이 제대로 적히지 않음: $a" ;; esac
   else shot "48-$g-after-cut" 1; note "$g-cut" FAIL "다시 켠 뒤 점검표가 뜨지 않음: $(tell '시킨 일') $(probe)"; fi
 }
 

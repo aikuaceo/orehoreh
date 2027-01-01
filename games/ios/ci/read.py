@@ -10,7 +10,7 @@
     read.py last <이름> <기록>         마지막 살핌 줄에서 그 값 하나 (pid 는 '웹 화면/그림' 과정의 번호, mem 은 '앱/웹 화면/그림' 의 MB)
     read.py foot <웹 화면/그림>        두 과정(번호)이 지금 쥔 메모리(MB)를 띄어 적는다
     read.py peak <웹 화면/그림> <기록> <줄> <초>        기록의 그 줄 뒤에서 ci/again.js 가 끝날 때까지 두 과정의 메모리를 쉬지 않고 재어, 가장 많을 때를 적는다. 도중에 멈췄거나 끝나지 않으면 1
-    read.py again <기록> <줄>          그 줄 뒤에서 ci/again.js 가 전투를 마치고 쉴 때마다의 메모리. 두 전투를 한 바퀴 더 돌아도 60MB 넘게 늘지 않았으면 0
+    read.py again <기록> <줄>          그 줄 뒤에서 ci/again.js 가 전투를 마치고 쉴 때마다의 메모리. 두 전투를 한 바퀴 더 돌아도 60MB 넘게 늘지 않았으면 0, 늘었으면 2, 다 재지 못했으면 1
     read.py rest <기록> <줄>           그 줄 뒤의 마지막 살핌 셋에서 가장 작을 때의 메모리: 웹 화면과 그림(MB)을 띄어 적는다
     read.py stands <g1|g2|g3> <기록>   게임이 눕지 않고 바로 서 있는가, 그 게임이 그릴 줄 아는 꼴의 자리를 받았는가. 맞으면 0
     read.py differ <앞.png> <뒤.png>   두 그림에서 달라진 점이 몇 % 인가. 10% 가 넘으면 0
@@ -301,7 +301,7 @@ def again(path, mark):
         return 1
     more = [R[-1][i] - R[-3][i] for i in (1, 2)]      # 같은 전투끼리, 두 전투를 한 바퀴 더 돌기 앞(둘째)과 뒤(넷째). 이 둘은 smoke.sh 가 버린 것을 치우게 한 뒤의 값이다. 첫째는 한 번 읽어 두고 계속 쓰는 것이 아직 덜 찼으므로 견주지 않는다
     print(f'한 바퀴 더 돌아 늘어난 것: 웹 화면 {more[0]:+d}MB, 그림 {more[1]:+d}MB')
-    return 1 if max(more) > 60 else 0
+    return 2 if max(more) > 60 else 0
 
 
 def rest(path, mark):

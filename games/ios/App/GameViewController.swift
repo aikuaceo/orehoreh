@@ -5,7 +5,7 @@ import WebKit
 /// 「지켜낸 사람들」 아이폰 시험 앱의 하나뿐인 화면. 게임은 웹 화면(WKWebView) 안에서 돌고, 이 화면은 안드로이드 앱(android/…/MainActivity.java)과 같은 일을 맡는다.
 ///   1. 앱 안의 파일을 꺼내 주기(Shelf). 인터넷으로는 나가지 않는다: 바깥 주소는 규칙으로 막고, 기록의 출처 같은 바깥 링크만 사파리로 넘긴다
 ///   2. 뜨거워지지 않게: 뒤로 간 앱은 아이폰이 멈춰 세운다(뒤에서 도는 일을 하나도 신청하지 않는다). 10분 동안 손대지 않으면 화면이 꺼지게 두고, 전화기의 열 단계를 게임에 알려 덜 그리게 한다(Phone)
-///   3. 꺼지지 않게: 게임을 옮길 때마다 앞 게임의 웹 화면을 통째로 버리고, 화면을 그리는 과정이 죽으면 앱은 산 채로 같은 게임을 가볍게 다시 연다
+///   3. 꺼지지 않게: 게임을 옮길 때도 게임이 스스로 다시 열 때도 앞의 웹 화면을 통째로 버리고, 화면을 그리는 과정이 죽으면 앱은 산 채로 같은 게임을 가볍게 다시 연다
 ///   4. 돌려도 싸움이 이어지게: 화면 크기가 바뀌어도 웹 화면을 새로 만들지 않는다
 /// 게임 하나만 담은 앱(build.mjs --only)도 이 화면을 그대로 쓴다. 대문이 들어 있지 않으면(Shelf.home) 그 게임의 첫 화면이 대문 노릇을 한다.
 /// 웹 화면에 얽힌 일(파일 달라는 요청, 이동 허락, 게임이 보낸 말)은 모두 여기서 받는다.
@@ -21,6 +21,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   private lazy var at: String = self.home
   private var first: String?
   private var started = false, isFront = false, stay = false, reopen = false, closed = false, turning = false
+  private var shown = false, bag: String?                             // 지금 웹 화면에 쪽이 한 번이라도 열렸는가 · 앞의 웹 화면이 맡긴 보따리(leave)
   private var touchedAt = Date(), goneAt = Date.distantPast
   private var gone = 0, row = 0                                       // 화면이나 그림을 맡는 과정이 죽은 횟수, 그 가운데 1분 안에 잇따라 죽은 횟수
   private var rules: WKContentRuleList?
@@ -122,10 +123,12 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   }
 
   // ── 열고 버리기
-  /// 웹 화면을 새로 만들어 그 주소로 간다. 앞의 웹 화면은 통째로 버린다(앞 게임의 그림과 소리가 남지 않는다)
-  private func go(_ url: String) {
+  /// 웹 화면을 새로 만들어 그 주소로 간다. 앞의 웹 화면은 통째로 버린다(앞 게임의 그림과 소리가 남지 않는다). carry 는 앞의 웹 화면이 맡긴 보따리
+  private func go(_ url: String, _ carry: String? = nil) {
     if closed { return }
     drop()
+    shown = false
+    bag = carry
     let before = part(at)
     at = hub || part(url) == shelf.home ? url : home                  // 게임 하나만 담은 앱에는 갈 곳이 그 게임뿐이다
     stay = false                                                      // 켜 두라던 부탁은 그 화면과 함께 끝난다. 새 화면이 다시 부탁한다
@@ -197,6 +200,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     u.addUserScript(WKUserScript(source: GameViewController.counter.replacingOccurrences(of: "__CAP__", with: String(cap)), injectionTime: .atDocumentStart, forMainFrameOnly: true))
     #endif
     u.addUserScript(WKUserScript(source: phone.script(home: shelf.home), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    if let b = bag { u.addUserScript(WKUserScript(source: "(function(o){try{for(var k in o)sessionStorage.setItem(k,o[k])}catch(e){}})(JSON.parse(" + Phone.quote(b) + "))", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
   }
 
   /// 웹 화면이 스스로를 소개하는 이름표. 아이폰은 iOS 26 부터 여기에 늘 18_7 이라고 적어서, 그대로 두면 점검표에 엉뚱한 iOS 판이 찍힌다. 실제 판을 적어 준다
@@ -207,6 +211,22 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
   /// 조금 뒤에 연다: 웹 화면이 우리를 부르고 있는 도중에 그 웹 화면을 버리지 않으려고
   private func soon(_ url: String) { DispatchQueue.main.async { [weak self] in self?.go(url) } }
+
+  /// 게임이 스스로를 다시 열 때(여덟 판마다 쌓인 것을 비우려고, 그리고 점검을 시작하거나 마칠 때)도 같은 웹 화면에서 다시 읽지 않고 웹 화면을 새로 만든다. 다시 읽기만 해서는 비워지지 않을 때가 있다:
+  /// 시험기에서 2안은 다시 읽은 첫 화면이 싸우며 쓰던 470MB 를 그대로 쥐고 있었다(갓 켰을 때는 49MB). 새로 만들면 앞의 과정이 통째로 사라진다.
+  /// 떠나는 쪽에는 다시 읽을 때처럼 떠난다고 알리고(그때 저장하는 게임이 있다), 이어 갈 자리를 적어 둔 보따리(sessionStorage)를 받아 새 웹 화면에 넘긴다(plant). 2초 안에 답이 없으면 그냥 연다
+  private func afresh(_ v: WKWebView, _ url: String) {
+    v.evaluateJavaScript(GameViewController.farewell) { [weak self, weak v] r, _ in self?.leave(v, url, r as? String) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak v] in self?.leave(v, url, nil) }
+  }
+  private func leave(_ old: WKWebView?, _ url: String, _ carry: String?) {
+    DispatchQueue.main.async { [weak self, weak old] in               // soon 과 같은 까닭으로 조금 뒤에
+      guard let me = self, let v = old, me.web === v else { return }  // 그 사이에 이미 새로 열었다
+      Log.say("게임이 스스로 다시 엶: 웹 화면을 새로 만듦")
+      me.go(url, carry)
+    }
+  }
+  private static let farewell = "(function(){try{dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}))}catch(e){}var o={};try{for(var i=0;i<sessionStorage.length;i++){var k=sessionStorage.key(i);o[k]=sessionStorage.getItem(k)}}catch(e){}return JSON.stringify(o)})()"
 
   /// 화면 과정이 죽었을 때 가볍게 다시 열 주소: 그림 품질을 낮추라는 표시(q=low)를 붙인다
   static func lighter(_ url: String) -> String {
@@ -295,9 +315,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
       let to = url.absoluteString, other = part(to) != part(at)
       if other && !hub { Log.say("담기지 않은 쪽으로 가는 링크: 그대로 있음 " + url.path); return .cancel }      // 게임 하나만 담은 앱
       if other || navigationAction.targetFrame == nil { soon(to); return .cancel }      // 다른 게임으로 갈 때는 웹 화면을 새로 연다
+      if shown && part(at) != "hub" && (url.fragment == nil || navigationAction.navigationType == .reload) { afresh(webView, to); return .cancel }      // 게임이 스스로를 다시 열 때도. 같은 쪽 안에서 자리만 옮기는 것(#)은 그대로 둔다
       phone.gone = gone
       phone.read()
-      plant(webView.configuration.userContentController)             // 같은 게임을 다시 읽을 때: 다리에 지금 값을 다시 심는다
+      plant(webView.configuration.userContentController)             // 새 웹 화면이 처음 읽을 때, 그리고 대문이 다시 읽을 때: 다리에 지금 값을 다시 심는다
       return .allow
     }
     if !whole { return scheme == "about" || scheme == "blob" || scheme == "data" ? .allow : .cancel }
@@ -314,6 +335,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
   func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
     guard webView === web, let u = webView.url?.absoluteString, u.hasPrefix(GameViewController.root) else { return }
     at = u
+    shown = true
+    bag = nil                                                         // 게임이 받았다(문서가 만들어질 때 심어졌다)
     push()
   }
 
