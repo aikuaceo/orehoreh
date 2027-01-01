@@ -68,14 +68,14 @@ let stop = false; const txt = el('span', '', '점검을 시작합니다'), pill 
 try { batt = await navigator.getBattery?.() } catch {} await awake(true); pace.hold(true); if (pace.app) for (let i = 0; i < 12 && !pace.read()?.temp && !pace.phone?.os; i++) await wait(500);
 try { window.OrehPhone?.checking?.(true) } catch {}
 S = {game: id, min, next, door: AT.get('check') ? 1 : 0, at: new Date().toISOString().slice(0, 16), t: 0, rows: [], five: [], from: phone(), dpr: devicePixelRatio, size: innerWidth + 'x' + innerHeight, ua: (pace.phone?.os ? 'iOS ' + pace.phone.os : '') || (navigator.userAgent.match(/Android [\d.]+|OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [''])[0], model: pace.phone?.model || '', web: pace.phone?.web || (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || ''}; put(RUN, S);
-let cut = false; const gone = e => { S.away = e.type === 'pagehide' || document.hidden; if (!S.away) cut = true; put(RUN, S) };
+let cut = false; const gone = e => { S.away = e.type === 'pagehide' || document.hidden; if (!S.away) { cut = true; awake(true) } put(RUN, S) };
 document.addEventListener('visibilitychange', gone); addEventListener('pagehide', gone);
 let last = now(), box5 = null; const fresh = () => ({n: 0, f: 0, low: 999, gap: 0, temp: 0}), roll = () => { if (!box5?.n) return; const p = phone(); S.five.push({t: Math.round(S.t), fps: Math.round(box5.f / box5.n), low: box5.low, gap: Math.round(box5.gap), temp: box5.temp, bat: p.bat, mem: p.mem, heap: p.heap, avail: p.avail}); box5 = fresh() }; box5 = fresh(); let quiet = true, saved = 0;
 const tick = setInterval(() => { const t = now(), d = Math.min(3, (t - last) / 1000); last = t; if (document.hidden) return; S.t += d; const p = phone(); if (!quiet) { box5.n++; box5.f += pace.fps; box5.low = Math.min(box5.low, pace.fps); box5.gap = Math.max(box5.gap, pace.worst) } box5.temp = Math.max(box5.temp, p.temp);
 if (Math.floor(S.t / 300) > S.five.length) roll(); if (S.t - saved > 10) { saved = S.t; S.slip = slid(); put(RUN, S) } if (!stop) txt.textContent = `점검 ${clock(min * 60 - S.t)} 남음 · 1초에 ${pace.fps}장` + (p.temp ? ` · ${p.temp.toFixed(1)}도` : '') + (p.bat ? ` · 배터리 ${p.bat}%` : '') }, 1000);
 try {
 for (let n = 0; !stop && S.t < min * 60; n++) {
-const b = g.list[n % g.list.length], t0 = S.t, before = {f: 0, n: 0, low: 999, gap: 0}; quiet = true; await Promise.race([Promise.resolve(g.open(b)).catch(e => console.warn('점검', e)), wait(45000)]); await wait(2500); quiet = cut = false;
+const b = g.list[n % g.list.length], t0 = S.t, before = {f: 0, n: 0, low: 999, gap: 0}; quiet = true; cut = false; await Promise.race([Promise.resolve(g.open(b)).catch(e => console.warn('점검', e)), wait(45000)]); await wait(2500); quiet = false;
 while (!stop && !cut && S.t < min * 60 && S.t - t0 < LEN && (document.hidden || !g.over())) { await wait(1000); if (!document.hidden) { before.f += pace.fps; before.n++; before.low = Math.min(before.low, pace.fps); before.gap = Math.max(before.gap, pace.worst) } try { g.poke() } catch {} }
 quiet = true; const p = phone(); if (before.n && !cut) S.rows.push({b, n: Math.floor(n / g.list.length) + 1, sec: Math.round(S.t - t0), fps: Math.round(before.f / before.n), low: before.low, gap: Math.round(before.gap), ...p}); put(RUN, S); await wait(1500); await Promise.race([Promise.resolve(G().goto(g.rest)).catch(() => 0), wait(8000)]); await wait(2500);
 }

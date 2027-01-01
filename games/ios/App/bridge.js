@@ -6,6 +6,7 @@
 //   ④ 글씨가 저절로 커지거나, 길게 눌러 그림 저장 창이나 글 고르는 손잡이가 뜨거나, 두 손가락으로 대문이 커지지 않게 한다(안드로이드 앱의 setTextZoom(100), 길게 누르기 막기, 확대 막기와 같은 일)
 //   ⑤ 캔버스에 그려 둔 그림이 날아갔는지 살펴 앱에 알린다. 앱은 같은 게임을 가볍게 다시 연다
 //   ⑥ 알림 센터나 제어 센터, 전화 화면이 위를 덮은 동안 게임이 스스로 멈추게 한다
+//   ⑦ 놀던 기록을 앱 쪽에도 곧바로 한 벌 더 적는다. 적자마자 앱이 죽어도 남게
 (function () {
   'use strict';
   var H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.orehPhone;
@@ -20,7 +21,13 @@
     awake: function (on) { post('awake', !!on); },
     checking: function (on) { post('checking', !!on); },
     share: function (text) { post('share', String(text == null ? '' : text)); },
-    buzz: function (pattern) { post('buzz', String(pattern == null ? '[]' : pattern)); }
+    buzz: function (pattern) { post('buzz', String(pattern == null ? '[]' : pattern)); },
+    // ── ⑦ 기록. 부르는 것은 shared/kept.js 이고, 안드로이드의 Phone.java 와 같은 꼴이다. 앱 쪽은 App/Kept.swift
+    //    적는 것(keep, drop)은 던지고 간다. 앱은 게임이 보낸 차례대로 받아 그 자리에서 디스크에 적는다
+    //    읽는 것(kept)은 게임이 저장을 읽기 전에 바로 답을 받아야 한다. 그래서 쪽이 열릴 때 한 번만 답을 기다리는 길로 묻는다. 받지 못하면 {}: 게임은 웹 화면의 것을 그대로 쓰고 앱 쪽에 다시 옮겨 적는다
+    kept: function () { try { var x = new window.XMLHttpRequest(); x.open('GET', '/kept?' + Date.now(), false); x.send(); if (x.status === 200 && x.responseText.charAt(0) === '{') return x.responseText; } catch (e) {} return '{}'; },
+    keep: function (k, v) { post('keep', [String(k), String(v)]); },
+    drop: function (k) { post('drop', String(k)); }
   };
   if (first === 'hub') P.home = function () { post('home', null); };
   Object.defineProperty(window, 'OrehPhone', {value: Object.freeze(P)});

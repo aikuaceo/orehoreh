@@ -1,6 +1,6 @@
-// 설치 앱(안드로이드)에서 방금 이긴 기록을 잃지 않게 한다. pace.js 와 대문이 맨 먼저 불러온다(게임이 저장을 읽기 전이어야 한다).
-// 안드로이드의 웹 화면은 localStorage 에 적은 것을 5초에서 길게는 1분까지 모았다가 디스크에 적는다. 그 사이에 앱을 밀어 닫거나 전화기가 앱을 닫으면 그동안의 기록이 사라진다.
-// 그래서 적을 때마다 앱 쪽(Phone.java 의 keep)에도 곧바로 적어 두고, 켤 때 앱 쪽의 것으로 맞춘다. 웹과 아이폰에는 keep 이 없으므로 아무 일도 하지 않는다.
+// 설치 앱에서 방금 이긴 기록을 잃지 않게 한다. pace.js 와 대문이 맨 먼저 불러온다(게임이 저장을 읽기 전이어야 한다).
+// 안드로이드의 웹 화면은 localStorage 에 적은 것을 5초에서 길게는 1분까지, 아이폰의 것은 0.5초쯤 모았다가 디스크에 적는다. 그 사이에 앱을 밀어 닫거나 전화기가 앱을 닫으면 그동안의 기록이 사라진다.
+// 그래서 적을 때마다 앱 쪽(안드로이드는 Phone.java 의 keep, 아이폰은 App/Kept.swift)에도 곧바로 적어 두고, 켤 때 앱 쪽의 것으로 맞춘다. 웹에는 keep 이 없으므로 아무 일도 하지 않는다.
 const P = globalThis.OrehPhone, MARK = 'oreh.kept';
 if (P?.keep) try {
   const L = localStorage, S = Storage.prototype, set = S.setItem, del = S.removeItem, K = JSON.parse(P.kept() || '{}');

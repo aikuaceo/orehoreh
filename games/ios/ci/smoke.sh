@@ -464,14 +464,15 @@ part_deaths() {
 
 # 위가 덮인 동안, 그리고 적자마자 꺼졌을 때: cover <g>
 #   <g>-cover   알림 센터나 제어 센터가 위를 덮은 동안 싸움이 서 있고, 벗겨져도 멈춤 창에서 기다리다가, '이어서'를 누르면 이어지는가(App/bridge.js 의 ⑥). 시험기에서는 알림 센터를 내릴 길이 없다. 그래서 아이폰이 그때 앱에 하는 말(앞에서 물러남, 앞에 있음)을 시험용 앱이 스스로 되풀이한다
-#   <g>-saved   저장을 적은 바로 그 순간에 앱이 죽어도 다시 켜면 남아 있는가. 이긴 직후에 앱을 밀어 닫는 것보다 더 모진 일이다
+#   <g>-saved   저장을 적은 바로 그 순간에 앱이 죽어도 다시 켜면 남아 있는가. 이긴 직후에 앱을 밀어 닫는 것보다 더 모진 일이다. 웹 화면의 기록만 믿으면 가끔 사라진다(0.5초쯤 모았다가 적는다)
+#   <g>-mirror  웹 화면의 기록을 통째로 지워도, 앱 쪽에 적어 둔 것(App/Kept.swift)으로 되살아나는가
 CLOCK='(function(){var s=window.__game.state||{},b=s.battle&&typeof s.battle==="object"?s.battle:s.field&&typeof s.field==="object"?s.field:s,go=[].filter.call(document.querySelectorAll("button"),function(e){return /이어서|이어 하기|이어하기/.test(e.textContent)&&e.getBoundingClientRect().width>0})[0];'
 clock() { ask "${CLOCK}return \"t=\"+Number(b.t||0).toFixed(2)+\" hidden=\"+document.hidden+\" window=\"+!!go})()" 30 && fresh | grep -F '시킨 일의 답: ' | tail -1 | sed 's/.*시킨 일의 답: //'; }      # 싸움의 시계, 게임이 가려진 줄 아는지, 멈춤 창이 떠 있는지
 press() { ask "${CLOCK}if(!go)return \"none\";var r=go.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,pointerId:7,pointerType:\"touch\",isPrimary:true,button:0,clientX:r.x+r.width/2,clientY:r.y+r.height/2};go.dispatchEvent(new PointerEvent(\"pointerdown\",o));setTimeout(function(){go.dispatchEvent(new PointerEvent(\"pointerup\",o));go.click()},150);return \"pressed\"})()" 30 && said pressed; }
 bared() { tail -n +"$(($1 + 1))" "$LOG" | grep -qF '앞에 있음'; }
 dead() { ! lives "$1"; }
 part_cover() {
-  local g="$1" to a b c d m s p; case "$g" in g1) to=battle:chuncheon ;; g2) to=mission:chuncheon ;; *) to=field:chuncheon ;; esac
+  local g="$1" to a b c d m s p n; case "$g" in g1) to=battle:chuncheon ;; g2) to=mission:chuncheon ;; *) to=field:chuncheon ;; esac
   quit; BID="$ID.$g.test"; calm 60; within 660
   if ! { launch "53-$g-cover" '' && titled "$g/index.html" && fight "$g" "$to"; }; then shot "53-$g-cover" 1; note "$g-cover" FAIL "싸움이 열리지 않아 해 보지 못함: $(probe)"; return; fi
   ask 'document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));"touched"' 30
@@ -486,6 +487,12 @@ part_cover() {
   if [ -n "$p" ] && till 30 dead "$p" && sleep 1 && launch "54-$g-after-die" '' && titled "$g/index.html" && ask '"smoke="+localStorage.getItem("oreh.smoke")' 30; then
     if said "smoke=$s"; then note "$g-saved" PASS "저장을 적자마자(같은 순간에) 앱을 죽였는데도, 다시 켜니 남아 있음"; else note "$g-saved" FAIL "적자마자 죽이니 저장이 사라짐: $(tell '시킨 일의 답') (적은 것 $s)"; fi
   else note "$g-saved" FAIL "죽였다가 다시 켜지 못함(앱 과정 ${p:-없음}): $(fresh | tail -3 | cut -c1-240 | tr '\n' ' ')"; fi
+  quit; a=$(sim 30 get_app_container "$DEV" "$BID" data 2> /dev/null); n=0
+  if [ -n "$a" ] && [ -d "$a/Library/WebKit" ]; then n=$(find "$a/Library/WebKit" -type f -iname '*localstorage*' | grep -c ''); find "$a/Library/WebKit" -type f -iname '*localstorage*' | sed 's/.*WebKit/   지움: WebKit/' | cut -c1-200; find "$a/Library/WebKit" -type f -iname '*localstorage*' -delete; fi
+  if [ "$n" = 0 ]; then note "$g-mirror" LOOK "웹 화면이 기록을 적은 파일을 찾지 못해 해 보지 못함: $(ls "$a/Library/WebKit" 2> /dev/null | tr '\n' ' ')"
+  elif launch "55-$g-mirror" '' && titled "$g/index.html" && ask '"smoke="+localStorage.getItem("oreh.smoke")' 30; then
+    if said "smoke=$s"; then note "$g-mirror" PASS "웹 화면의 기록(파일 ${n}개)을 통째로 지우고 켜도 앱 쪽에 적어 둔 것으로 되살아남. $(grep -F '앱 쪽에 적어 둔 기록' "$LOG" | tail -1 | cut -c8-60)"; else note "$g-mirror" FAIL "웹 화면의 기록을 지우니 사라짐: $(tell '시킨 일의 답') $(grep -F '앱 쪽' "$LOG" | tail -3 | cut -c8-120 | tr '\n' ' ')"; fi
+  else note "$g-mirror" FAIL "웹 화면의 기록을 지우고 나서 다시 켜지 못함: $(fresh | tail -3 | cut -c1-240 | tr '\n' ' ')"; fi
 }
 
 # 점검하던 도중에 앱이 통째로 꺼진다(전화기가 메모리를 거두어 갔을 때와 같은 일): cut <g>.  다시 켜면 그 게임의 첫 화면 위에 그때까지 적은 점검표가 뜨고, '쓰는 중에 꺼짐'이 적혀 있어야 한다

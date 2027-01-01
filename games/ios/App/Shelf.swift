@@ -10,6 +10,8 @@ final class Shelf {
 
   /// 없는 파일을 달라고 했을 때 (점검표에 적는다)
   var missing: ((String) -> Void)?
+  /// 놀던 기록(Kept). 파일이 아니라, 게임이 /kept 를 물을 때 그 자리에서 만들어 준다(App/bridge.js 의 ⑦)
+  var records: (() -> Data)?
   var count: Int { return names.count }
   /// 앱을 켜면 열 쪽: 대문이 들어 있으면 hub, 게임 하나만 담은 앱(build.mjs --only)이면 그 게임(g1, g2, g3). files.txt 에 무엇이 적혔는지 보고 안다
   private(set) var home = "hub"
@@ -37,6 +39,7 @@ final class Shelf {
     live.insert(id)
     guard let url = request.url else { live.remove(id); task.didFailWithError(URLError(.badURL)); return }
     let path = url.path, head = request.httpMethod == "HEAD", range = request.value(forHTTPHeaderField: "Range")
+    if url.host == Shelf.host, path == "/kept", let d = records?() { answer(task, id, url, 200, "application/json; charset=utf-8", d, nil, head, fresh: true); return }
     guard url.host == Shelf.host, let root = root, let name = self.name(path), let real = names[name] else {
       if path != "/favicon.ico" { missing?(path) }
       answer(task, id, url, 404, "text/plain; charset=utf-8", Data(), nil, head)
@@ -56,9 +59,9 @@ final class Shelf {
   /// 웹 화면이 그만두라고 한 요청. 이 뒤로는 답하면 안 된다(답하면 앱이 죽는다)
   func stop(_ task: WKURLSchemeTask) { live.remove(ObjectIdentifier(task)) }
 
-  private func answer(_ task: WKURLSchemeTask, _ id: ObjectIdentifier, _ url: URL, _ status: Int, _ type: String, _ body: Data, _ range: String?, _ head: Bool) {
+  private func answer(_ task: WKURLSchemeTask, _ id: ObjectIdentifier, _ url: URL, _ status: Int, _ type: String, _ body: Data, _ range: String?, _ head: Bool, fresh: Bool = false) {
     guard live.remove(id) != nil else { return }
-    var h = ["Content-Type": type, "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=31536000, immutable", "Accept-Ranges": "bytes"]
+    var h = ["Content-Type": type, "Access-Control-Allow-Origin": "*", "Cache-Control": fresh ? "no-store" : "public, max-age=31536000, immutable", "Accept-Ranges": "bytes"]
     var code = status, out = body
     if status == 200, let r = range, let s = Shelf.span(r, body.count) {      // 영상이나 소리를 조각으로 달라고 할 때
       code = 206; out = body.subdata(in: s.from ..< (s.to + 1)); h["Content-Range"] = "bytes \(s.from)-\(s.to)/\(body.count)"

@@ -17,6 +17,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
   private let shelf = Shelf()
   private let phone = Phone()
+  private let kept = Kept()                                           // 놀던 기록을 앱 쪽에도 한 벌 더
   private var web: WKWebView?
   private lazy var at: String = self.home
   private var first: String?
@@ -57,6 +58,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     super.viewDidLoad()
     view.backgroundColor = base
     shelf.missing = { [weak self] path in Log.say("없는 파일 " + path); self?.phone.error("없는 파일 " + path) }
+    shelf.records = { [weak self] in self?.kept.json() ?? Data("{}".utf8) }
     let n = NotificationCenter.default
     n.addObserver(self, selector: #selector(memoryLow), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
     n.addObserver(self, selector: #selector(changed), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
@@ -66,6 +68,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     if hub && traitCollection.userInterfaceIdiom == .phone { turning = true; UIDevice.current.beginGeneratingDeviceOrientationNotifications() }      // 대문으로 돌아올 때 전화기를 어떻게 들고 있는지 본다(turn)
     touched()
     Log.say("선반: 이름 \(shelf.count)개, 켜면 여는 쪽 \(shelf.home), 이름표 \(Bundle.main.bundleIdentifier ?? "?"), 홈 화면 이름 \(Phone.name())")
+    Log.say("앱 쪽에 적어 둔 기록 \(kept.count)개")
     #if DEBUG
     GameViewController.rooms.add(self)
     #endif
@@ -424,6 +427,8 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKUIDele
     case "share": if let s = m["v"] as? String { share(s) }
     case "home": if hub { soon(home) }
     case "buzz": if let s = m["v"] as? String { phone.buzz(s); hear("진동 " + s) }
+    case "keep": if let p = m["v"] as? [String], p.count == 2 { kept.keep(p[0], p[1]) }
+    case "drop": if let k = m["v"] as? String { kept.drop(k) }
     case "error": if let s = m["v"] as? String { phone.error(s); Log.say("화면 오류: " + s) }
     case "blank": if let v = message.webView { let back = (m["v"] as? Bool) ?? false; DispatchQueue.main.async { [weak self] in self?.blank(v, back) } }      // 부르고 있는 웹 화면을 그 자리에서 버리지 않으려고 조금 뒤에
     #if DEBUG
