@@ -5,6 +5,9 @@ import {load, store} from './save.js';
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const slow = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const won = n => Number(n).toLocaleString('ko-KR');
+// 정식으로 내는 앱인가: 묶는 도구(android·ios 의 build.mjs)가 --release 일 때만 index.html 에 <meta name="store" content="play" 또는 "apple"> 을 넣는다.
+// 그때는 아직 시연뿐인 '함께하기'를 어디에서도 열지 않는다: 이긴 뒤에 권하지 않고, 기록관의 단추도 없고, openGiving 도 바로 '다음으로'를 돌려준다
+export const STORE = document.querySelector('meta[name="store"]')?.content || '';
 
 // ───────────── 요소 만들기: h('button',{class:'a',onclick(){}},'글',[자식…])
 export function h(tag, attrs, ...kids) {

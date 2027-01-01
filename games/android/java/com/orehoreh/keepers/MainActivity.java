@@ -143,10 +143,11 @@ public final class MainActivity extends Activity {
       if (!front && !d.didCrash()) { later = true; return true; }                // 뒤로 가 있는 동안 전화기가 자리를 비운 것이다: 지금 다시 열면 모자란 메모리를 또 쓴다. 앞으로 돌아올 때 품질을 낮추지 않고 연다
       gone++; long t = SystemClock.elapsedRealtime(); boolean again = goneAt > 0 && t - goneAt < 60_000; goneAt = t; row = again ? row + 1 : 1; phone.error(d.didCrash() ? "화면 과정이 오류로 죽음" : "화면 과정이 메모리 때문에 닫힘");
       if (!hub && row > 2) { at = home; sorry("게임이 자꾸 멈춥니다.\n다른 앱을 닫거나 전화기를 잠시 식힌 뒤 화면을 눌러 주세요. 다시 엽니다.\n지난 싸움까지의 기록은 그대로입니다.", () -> go(lighter(home))); return true; }
-      go(!again && !part(at).equals("hub") ? lighter(at) : hub ? home : lighter(home)); say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : "게임이 멈춰서 그림을 조금 가볍게 하고 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다."); return true;
+      go(!again && !part(at).equals("hub") ? lighter(first()) : hub ? home : lighter(home)); say(again ? "게임이 두 번 멈춰 처음 화면으로 왔습니다." : "게임이 멈춰서 그림을 조금 가볍게 하고 다시 열었습니다. 지난 싸움까지의 기록은 그대로입니다."); return true;
     }
   }
-  static String lighter(String url) { Uri u = Uri.parse(url); Uri.Builder b = u.buildUpon().clearQuery().fragment(null); for (String k : u.getQueryParameterNames()) if (!k.equals("q")) b.appendQueryParameter(k, u.getQueryParameter(k)); return b.appendQueryParameter("q", "low").toString(); }
+  /** 가볍게 다시 열 주소. 첫 화면의 주소만 받는다: 붙어 있던 '점검 시작'(check=30)까지 다시 열면, 이미 끝난 점검이 놀던 중에 저절로 또 시작된다. 하던 점검은 게임이 스스로 알고 그때까지의 결과를 보여 준다(shared/check.js 의 boot) */
+  static String lighter(String first) { return first + "?q=low"; }
 
   private final class Around extends WebChromeClient {
     @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) phone.error(m.message() + " (" + Uri.parse(String.valueOf(m.sourceId())).getPath() + ":" + m.lineNumber() + ")"); return false; }

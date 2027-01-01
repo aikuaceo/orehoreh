@@ -2,7 +2,7 @@ import {HEROES, recordsFor, alliesOf, outside, heroById, groupById, josa, TOGETH
 import {PHASES, BATTLES, byId} from './campaign.js';
 import {NATIONS, nationOf, storiesOf} from './nations.js';
 import {audio} from './audio.js';
-import {h, clamp, won, icon, mind, remembered, mount, tap, head, sheet} from './record_ui.js';
+import {h, clamp, won, icon, mind, remembered, mount, tap, head, sheet, STORE} from './record_ui.js';
 import {pagesOf, battleMap, flagBox, nameOf, when, full} from './record_pages.js';
 import {tally, tallyHeight, film} from './record_scenes.js';
 export {remembered};
@@ -166,7 +166,7 @@ if (!box.alive) return res;
 await silence(box, b);
 if (!box.alive) return res;
 audio.music('memorial', {fade: 3, vol: .85});
-const invite = win && o.giving !== false && session.shown < 2 && !session.quiet;
+const invite = win && !STORE && o.giving !== false && session.shown < 2 && !session.quiet;
 const r = await book(box, recordsFor(b.id), {last: invite ? '다음으로' : '마치기'});
 res.skipped = r === 'close'; res.remembered = remembered();
 if (r === 'end' && invite && box.alive) {
@@ -269,6 +269,7 @@ box.onesc = go;
 export function openGiving(o = {}) {
 const id = o.battleId ?? o.battle, asked = o.from === 'win' || o.auto, last = session.last;
 const now = r => { o.onClose?.(r); return Object.assign(Promise.resolve(r), {close() {}}); };
+if (STORE) return now({choice: 'next', declined: true, shown: false});
 if (last && last.id === id && performance.now() - last.at < 5000) { session.last = null; return now(last.giving); }
 if (asked && (session.quiet || session.shown >= 2)) return now({choice: 'next', declined: true, shown: false});
 let box;
@@ -310,7 +311,7 @@ const off = box.size(edge); chips.addEventListener('scroll', edge, {passive: tru
 const pick = (id, start) => { off(); top = list.scrollTop; box.onesc = null; done(id ? [id, start] : null); };
 const tabs = [['time', '전투'], ['nation', '나라'], ['mind', '기억한 이름']].map(([k, t]) => tap('tab', t, () => { tab = k; top = 0; draw(); }, {role: 'tab', 'data-k': k}));
 box.onesc = () => pick(null); box.atEnd(() => done(null));
-box.set(h('div', {class: 'rec-arch'}, head(box, [h('b', {}, '기록관')], [o.door ? tap('quiet', '함께하기', () => pick('give')) : null, tap('quiet', '닫기', () => pick(null))]),
+box.set(h('div', {class: 'rec-arch'}, head(box, [h('b', {}, '기록관')], [o.door && !STORE ? tap('quiet', '함께하기', () => pick('give')) : null, tap('quiet', '닫기', () => pick(null))]),
 h('div', {class: 'a-side'}, h('div', {class: 'a-lead'}, h('h2', {class: 'rec-title'}, '이름이 있는 곳'), h('p', {class: 'rec-note'}, '1950년 6월 25일부터 1953년 7월 27일까지, 마흔다섯 전투의 기록입니다.')), map),
 h('div', {class: 'a-main'}, h('div', {class: 'rec-tabs', role: 'tablist', 'aria-label': '고르는 방법'}, tabs), chips, list)));
 const show = b => {

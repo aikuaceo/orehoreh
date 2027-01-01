@@ -1019,7 +1019,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .ld-in .ld-bad p{color:#f8dccb;opacity:1;margin-bottom:calc(9*var(--u))}
 .loader.bad .ld-bar,.loader.bad .ld-seal{opacity:.35;animation:none}
 .loader.bad .ld-tip{display:none}
-.ld-in{position:absolute;left:calc(44*var(--u));top:50%;transform:translateY(-50%);z-index:2;width:calc(380*var(--u))}
+.ld-in{position:absolute;left:calc(44*var(--u) + var(--sl));top:50%;transform:translateY(-50%);z-index:2;width:calc(380*var(--u))}
 .ld-in small{font:400 calc(16*var(--t))/1 var(--ft);color:#e7b9a8}
 .ld-in b{display:block;font:400 calc(62*var(--t))/1.12 var(--fw);letter-spacing:.03em;margin:calc(4*var(--u)) 0 calc(2*var(--u))}
 .ld-in span{font:400 calc(14.5*var(--t))/1.4 var(--fb);opacity:.9}
@@ -1027,7 +1027,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .ld-in .ld-one{width:calc(330*var(--u));margin:calc(9*var(--u)) 0 0;padding-left:calc(10*var(--u));border-left:calc(1.2*var(--u)) solid rgba(177,41,27,.8);font:400 calc(13.5*var(--t))/1.62 var(--fb);opacity:.94;word-break:keep-all}
 .ld-bar{height:calc(9*var(--u));width:calc(250*var(--u));margin:calc(14*var(--u)) 0 calc(8*var(--u));position:relative;background:rgba(244,234,214,.22);-webkit-mask:url(../assets/ui/line_a.webp) left/100% 100% no-repeat;mask:url(../assets/ui/line_a.webp) left/100% 100% no-repeat}
 .ld-bar i{position:absolute;inset:0;background:var(--redl);transform-origin:left;transform:scaleX(0);transition:transform .3s}
-.ld-tip{position:absolute;z-index:2;left:calc(44*var(--u));right:calc(44*var(--u));bottom:calc(18*var(--u));display:flex;align-items:center;gap:calc(9*var(--u));font:400 calc(13*var(--t))/1.5 var(--fb);color:#e9dec8}
+.ld-tip{position:absolute;z-index:2;left:calc(44*var(--u) + var(--sl));right:calc(44*var(--u) + var(--sr));bottom:calc(18*var(--u));display:flex;align-items:center;gap:calc(9*var(--u));font:400 calc(13*var(--t))/1.5 var(--fb);color:#e9dec8}
 
 /* 여는 장면: '시작'에서 첫 싸움까지 (ui/opening.js) */
 .opn{position:absolute;inset:0;overflow:hidden;background:#0e0c0a;pointer-events:auto;color:#f8efdc}

@@ -3,6 +3,7 @@ import {load, store} from './save.js';
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const slow = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const won = n => Number(n).toLocaleString('ko-KR');
+export const STORE = document.querySelector('meta[name="store"]')?.content || '';
 export function h(tag, attrs, ...kids) {
 const e = document.createElement(tag);
 for (const [k, v] of Object.entries(attrs || {})) {

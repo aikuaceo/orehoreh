@@ -90,7 +90,7 @@ export class Atlas {
     this.packer = new Packer(); this.missing = new Set();
     this._units = new Map(); this._veh = new Map(); this._props = new Map(); this._fx = new Map(); this._variant = ''; this._vmap = new Map();
     this.index = {units: {}, vehicles: {}, props: {}, fx: {}, portraits: {}, icons: {}, map: {}, ground: {}};
-    this._gl = null; this._loading = new Map();
+    this._gl = null; this._loading = new Map(); this._wait = new Map(); this._own = null;
     this.cuts = new Map(); this._nrm = null; /* depth: 그림 장 → [장 안의 x,y,w,h, 쪽, 쪽 안의 x,y] … (법선 장을 같은 자리에 담으려고) */
   }
   get pages() { return this.packer.pages; }
@@ -99,8 +99,13 @@ export class Atlas {
   renew(want, keep = 3) {
     if (this.pages.length <= keep || want && want.units.every(k => this._units.has(k)) && want.vehicles.every(k => this._veh.has(k)) && want.props.every(k => this._props.has(k))) return false;
     const G = this._gl; if (G && !G.gl.isContextLost()) G.gl.deleteTexture(G.tex); this._nrm?.drop(); for (const p of this.pages) p.canvas.width = p.canvas.height = 1;
-    this.packer = new Packer(); this._gl = this._nrm = this._empty = null; for (const m of [this._units, this._veh, this._props, this._fx, this._loading, this.cuts, this._psame]) m?.clear(); return true;
+    this.packer = new Packer(); this._gl = this._nrm = this._empty = this._own = null; for (const m of [this._units, this._veh, this._props, this._fx, this._loading, this._wait, this.cuts, this._psame]) m?.clear(); return true;
   }
+  // 엔진이 스스로 그리는 작은 그림들(render/extra.js: 그림자, 고리, 연기, 눈…)은 창고에 한 벌만 담아 두고 전투마다 다시 쓴다.
+  // 창고를 비우면 함께 사라지므로 꼭 renew 다음에 부른다. 먼저 불러 두면 비운 뒤에 엉뚱한 자리를 가리킨다(둘째 전투부터 눈이 총알로, 포격 표시가 병사로 보이던 까닭)
+  own(make) { return this._own ||= make(this); }
+  /** 그림이 왔는가 */
+  ready(id) { return this._units.has(id) || this._veh.has(id); }
 
   // ── 불러오기 ── want = {units:[…], vehicles:[…], props:'all'|[…], fx:'all'|[…]}
   async add(want = {}) {
@@ -114,17 +119,18 @@ export class Atlas {
     jobs.push(this._loadFx(list(want.fx, I.fx)));
     await Promise.all(jobs); return this;
   }
-  _once(key, fn) { if (!this._loading.has(key)) this._loading.set(key, fn()); return this._loading.get(key); }
+  _once(key, fn) { if (!this._loading.has(key)) { const L = this._loading, p = fn(); L.set(key, p); p.catch(() => { if (L.get(key) === p) L.delete(key); }); } return this._loading.get(key); }      // 받다가 어긋난 것은 잊어, 다음에 다시 받는다
 
   // 그림 한 칸을 잘라 쪽에 담고 스프라이트로 만든다. src = {img, u32, w}
   _cut(src, x, y, w, h, ax, ay) {
     const b = src.u32 ? trimBox(src.u32, src.w, x, y, w, h) : [0, 0, w, h];
-    if (!b) return this._empty ||= this._mk(this.packer.place(1, 1), 1, 1, 0, 0);
+    if (!b) return this._none();
     const p = this.packer.place(b[2], b[3]);
     if (src.path) { let L = this.cuts.get(src.path); if (!L) { this.cuts.set(src.path, L = []); L.done = 0; } L.push(x + b[0], y + b[1], b[2], b[3], p.page.index, p.x, p.y); } /* depth */
     p.page.ctx.drawImage(src.img, x + b[0], y + b[1], b[2], b[3], p.x, p.y, b[2], b[3]);
     return this._mk(p, b[2], b[3], ax - b[0], ay - b[1]);
   }
+  _none() { if (!this._empty) { this._empty = this._mk(this.packer.place(1, 1), 1, 1, 0, 0); this._empty.none = true; } return this._empty; }      // 아무것도 없는 칸
   _mk(p, w, h, ax, ay) {
     return {tex: p.page, u0: p.x / PAGE, v0: p.y / PAGE, u1: (p.x + w) / PAGE, v1: (p.y + h) / PAGE, w, h, ax, ay, flip: false, done: false, x: p.x, y: p.y};
   }
@@ -132,12 +138,12 @@ export class Atlas {
     const m = this._shared ||= new Map(); let p = m.get(path);
     if (!p) { m.set(path, p = this._read(path)); p.then(s => setTimeout(() => { m.delete(path); free(s?.img); })); } return p;
   }
-  async _read(path) {                                       // 그림과 픽셀 읽기
+  async _read(path, n = 0) {                                // 그림과 픽셀 읽기
     const img = await getImage(path); if (!img) return null;
     try {
       const w = img.width, h = img.height, c = canvasOf(w, h), g = ctxOf(c, true); g.drawImage(img, 0, 0);
       const u32 = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer); c.width = c.height = 1; return {img, w, h, u32, path /* depth */};
-    } catch { free(img); return null; }
+    } catch (e) { free(img); if (e?.name !== 'InvalidStateError' || n > 2) return null; await new Promise(r => setTimeout(r, 700)); return this._read(path, n + 1); }      // 아이폰은 그림을 맡는 과정이 새로 켜지는 사이에는 읽지 못한다: 잠깐 뒤에 다시 읽는다
   }
 
   // ── 병사 ──
@@ -145,7 +151,7 @@ export class Atlas {
     for (const k of this.kin(id)) if (k !== id) this._once('u:' + k, () => this._loadUnit(k));      // 같은 병과의 다른 사람들도 함께(그림이 오면 그때부터 섞인다)
     const d = this.index.units[id], src = d && await this._source(d.png);
     if (!src) { this.missing.add('unit:' + id); this._units.set(id, this._unitFrom(...standInUnit(id))); return; }
-    this._units.set(id, this._unitFrom(d, src));
+    this._units.set(id, this._unitFrom(d, src)); this._wait.delete(id);
   }
   _unitFrom(d, src) {
     const [cw, ch] = d.cell, [ax, ay] = d.anchor, U = {anims: {}, def: d};
@@ -171,11 +177,14 @@ export class Atlas {
     if (u._lu !== u.uid || u._la !== u.art) { u._lu = u.uid; u._la = u.art; u._lk = null; const L = this.kin(u.art); if (L.length > 1 && !(u.leader >= 0) && !u.actor && u.uid !== undefined) { let h = 7; for (const c of String(u.uid)) h = Math.imul(h ^ c.charCodeAt(0), 0x9E3779B1) >>> 0; h ^= h >>> 15; u._lk = L[(h >>> 3) % L.length]; } }
     return u._lk && this._units.has(u._lk) ? u._lk : u.art;
   }
+  // 아직 그림이 오지 않은 병사: 뒤에서 불러오고, 그동안은 동작의 길이만 맞는 빈 칸을 준다. 이름이 목록에 없을 때만 임시 그림을 만든다.
+  // (임시 그림은 칸이 370개라, 부를 때마다 그리면 아이폰의 그림 메모리가 몇 초 동안 1GB 가까이 뛰고 화면도 멈칫한다)
   _unitOf(id) {
-    let U = this._units.get(id);
-    if (!U) { U = this._unitFrom(...standInUnit(id)); this._units.set(id, U); this.add({units: [id]}); }    // 아직 안 부른 병사: 임시 그림을 쓰면서 뒤에서 불러온다
-    return U;
+    let U = this._units.get(id) || this._wait.get(id); if (U) return U;
+    const d = this.index.units[id]; if (d) this._wait.set(id, U = this._blankUnit(d)); else this._units.set(id, U = this._unitFrom(...standInUnit(id)));
+    this.add({units: [id]}); return U;
   }
+  _blankUnit(d) { const no = this._none(), end = {...no, done: true}, U = {anims: {}, def: d}; for (const [k, a] of Object.entries(d.anims)) U.anims[k] = {n: a.n, fps: a.fps || 8, loop: !!a.loop, spr: new Array(8 * a.n).fill(no), end: new Array(8).fill(end)}; U.first = U.anims.idle || Object.values(U.anims)[0]; return U; }
   _anim(id, name) { const U = this._unitOf(id); let n = name; for (let i = 0; i < 6 && n && !U.anims[n]; i++) n = FALLBACK[n]; return U.anims[n] || U.first; }
   unit(id, anim, d = 0, t = 0) {
     const a = this._anim(id, anim); let f = Math.floor(t * a.fps); d &= 7;
@@ -188,7 +197,7 @@ export class Atlas {
   async _loadVehicle(id) {
     const d = this.index.vehicles[id], src = d && await this._source(d.png);
     if (!src) this.missing.add('vehicle:' + id);
-    this._veh.set(id, src ? this._vehFrom(d, src) : this._vehFrom(...standInVehicle(id)));
+    this._veh.set(id, src ? this._vehFrom(d, src) : this._vehFrom(...standInVehicle(id))); this._wait.delete(id);
   }
   _vehFrom(d, src) {
     const [cw, ch] = d.cell, [ax, ay] = d.anchor, [x0, y0] = d.at || [0, 0], V = {parts: {}, def: d, dirs: d.dirs || 32};
@@ -202,7 +211,12 @@ export class Atlas {
     }
     return V;
   }
-  _vehOf(id) { let V = this._veh.get(id); if (!V) { V = this._vehFrom(...standInVehicle(id)); this._veh.set(id, V); this.add({vehicles: [id]}); } return V; }
+  _vehOf(id) {                                              // 병사와 같다: 오기 전에는 빈 칸
+    let V = this._veh.get(id) || this._wait.get(id); if (V) return V;
+    const d = this.index.vehicles[id]; if (d) this._wait.set(id, V = this._blankVeh(d)); else this._veh.set(id, V = this._vehFrom(...standInVehicle(id)));
+    this.add({vehicles: [id]}); return V;
+  }
+  _blankVeh(d) { const no = {...this._none(), mx: 0, my: 0}, V = {parts: {}, def: d, dirs: d.dirs || 32}; for (const [k, p] of Object.entries(d.parts)) V.parts[k] = new Array(p.dirs || V.dirs).fill(no); return V; }
   vehicle(id, part = 'hull', angle = Math.PI / 2) {
     const V = this._vehOf(id), P = V.parts[part] || (part === 'shadow' || part === 'turret' ? null : V.parts.hull); if (!P) return null;
     const n = P.length, k = Math.round((angle - Math.PI / 2) / (TAU / n)); return P[((k % n) + n) % n];
@@ -285,7 +299,7 @@ export class Atlas {
 
   // ── 2D 캔버스에 그리기 ──
   draw(ctx, s, x, y, k = 1, alpha = 1) {
-    if (!s) return; const a0 = ctx.globalAlpha; if (alpha !== 1) ctx.globalAlpha = a0 * alpha; ctx.imageSmoothingEnabled = false;
+    if (!s || s.none) return; const a0 = ctx.globalAlpha; if (alpha !== 1) ctx.globalAlpha = a0 * alpha; ctx.imageSmoothingEnabled = false;
     if (s.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(s.tex.canvas, s.x, s.y, s.w, s.h, -s.ax * k, y - s.ay * k, s.w * k, s.h * k); ctx.restore(); }
     else ctx.drawImage(s.tex.canvas, s.x, s.y, s.w, s.h, x - s.ax * k, y - s.ay * k, s.w * k, s.h * k);
     ctx.globalAlpha = a0;

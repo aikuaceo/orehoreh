@@ -32,6 +32,8 @@ odd = [x for x in names if re.search(r'(^|/)(ref|refs|bak|node_modules|\.git)/|\
 # 발열 점검 단추(trial.js): 게임 하나만 담은 시험 앱에만 있어야 한다
 page = lambda g: z.read(f'assets/{g}/index.html') if f'assets/{g}/index.html' in names else b''; want = bool(one and test); has = [g for g in ('hub', 'g1', 'g2', 'g3') if f'assets/{g}/trial.js' in names or b'trial.js' in page(g)]; both = bool(one) and f'assets/{one}/trial.js' in names and b'src="./trial.js"' in page(one); ok = both if want else not has
 print('발열 점검 단추', '있음' if both else has or '없음', '(게임 하나만 담은 시험 앱이므로 있어야 한다)' if want else '(없어야 한다: ' + ('정식 앱' if one else '모두 담은 앱은 대문에서 점검한다') + ')'); wrong += ['발열 점검 단추'] * (not ok)
+# 정식으로 내는 앱이라는 표: 있어야 아직 시연뿐인 '함께하기'가 열리지 않는다(shared/record_ui.js 의 STORE). 시험 앱에는 없어야 한다
+mark = [g for g in ('hub', 'g1', 'g2', 'g3') if b'<meta name="store" content="play">' in page(g)]; fit = mark == ([one] if one and not test else []); print('정식이라는 표', mark or '없음', '(시연뿐인 함께하기를 닫는다)' if mark else ''); wrong += ['정식이라는 표'] * (not fit)
 # 여러 앱을 함께 깔 때 부딪치는 것: 이름표 말고도 자료 창구(provider)와 새로 만든 권한의 이름은 전화기 안에서 하나뿐이어야 하고, 한 사용자로 묶는 표시(sharedUserId)는 없어야 한다
 clash = [f'{t} {a[k]}' for t, k in (('provider', 'authorities'), ('permission', 'name'), ('permission-group', 'name'), ('permission-tree', 'name')) for q, a in T if q == t and not str(a.get(k)).startswith(id + '.')] + [f'sharedUserId {a["sharedUserId"]}' for q, a in T if 'sharedUserId' in a]
 pics = {q: os.path.join(HERE, 'only', one, 'drawable-nodpi', q) if one else os.path.join(HERE, 'res/drawable-nodpi', q) for q in ('ic_back.webp', 'ic_front.webp')}; differ = [q for q, s in pics.items() if [z.read(x) for x in names if re.fullmatch(r'res/drawable-nodpi[^/]*/' + re.escape(q), x)] != [open(s, 'rb').read()]]

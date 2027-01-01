@@ -3,7 +3,7 @@ import {BATTLES, byId} from './campaign.js';
 import {COAST_LOW, svgPath, project, frontAt} from './korea.js';
 import {NATIONS, nationOf} from './nations.js';
 import {audio} from './audio.js';
-import {h, svg, tap, sheet, mind, remember} from './record_ui.js';
+import {h, svg, tap, sheet, mind, remember, STORE} from './record_ui.js';
 export const when = b => b.date.label.replace(/~/g, '–');
 export const full = b => b.id === 'armistice' ? '정전' : b.name;
 export const nameOf = id => nationOf(id)?.name || id;
@@ -67,7 +67,7 @@ h('ul', {class: 'rec-links'}, list.map(s => h('li', {}, h('b', {}, s.name), s.ur
 h('div', {class: 'rec-srcnote'},
 h('p', {}, `${dateWords(checked)}에 확인했습니다. 계급과 소속은 기록에 적힌 대로입니다. 옛 기록을 옮긴 것이라 사실과 다를 수 있습니다.`),
 h('p', {}, '기록이 사실과 다르거나 유족께서 이름을 내리기를 바라시면, 확인해서 고친 새 판을 냅니다.'),
-h('p', {class: 'sm'}, '까닭은 적지 않으셔도 됩니다. 시연판이라 알려 주실 곳이 아직 없고, 정식판에서 여기에 적습니다.'))], 'src');
+h('p', {class: 'sm'}, '까닭은 적지 않으셔도 됩니다. ' + ({play: '구글 플레이의 이 앱 소개에 적힌 개발자 연락처로 알려 주실 수 있습니다.', apple: '앱스토어의 이 앱 소개에 있는 ‘앱 지원’에서 알려 주실 수 있습니다.'}[STORE] || '시연판이라 알려 주실 곳이 아직 없고, 정식판에서 여기에 적습니다.')))], 'src');
 return h('div', {class: 'rec-src'},
 tap('text', '', open, {'aria-label': '출처와 바로잡기 안내 보기, ' + names.join(', '), kids: [h('span', {class: 'k'}, '출처'), h('span', {class: 'v'}, brief(names)), h('span', {class: 'go', 'aria-hidden': 'true'})]}));
 }

@@ -147,6 +147,8 @@ part_boot() {
   done
   note boot PASS "시험기가 $((SECONDS - t0))초 만에 켜짐"
   hush 75; calm 60                                                              # 처음 켜진 시험기는 한동안 뒤에서 제 일을 한다
+  # 맥이 몹시 밀려 있으면 내보내라는 말이 닿기도 전에 시간이 다 된다(79개 가운데 하나도 내보내지 못한 날, 그 갈래 내내 부담이 200~300 이어서 싸우는 그림을 찍지 못했다). 반도 나가지 않았으면 숨을 돌린 뒤 한 번 더 한다
+  if [ $(($(grep -c '^나감' "$LOGS/hush.txt") * 2)) -lt "$(grep -c '' "$LOGS/quiet.txt")" ]; then say "맥이 밀려 거의 내보내지 못함. 한 번 더 함"; calm 90; hush 120; calm 60; fi
   t0=$SECONDS
   for k in "$APPS"/*/Keepers.app; do
     if ! sim 240 install "$DEV" "$k" > "$LOGS/install.txt" 2>&1; then note install FAIL "$k: $(tail -3 "$LOGS/install.txt" | tr '\n' ' ')"; return; fi

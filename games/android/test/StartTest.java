@@ -127,13 +127,13 @@ public class StartTest {
 
   @Test public void 화면_과정이_죽어도_앱은_산다() {
     onlyHub("두 번 죽으면 갈 대문이 없는 앱이다. 대신 '하나만_화면_과정이_죽어도_그_게임으로'가 본다"); to("g2/index.html?check=10&next=g3"); WebView one = web(); assertTrue(one.getWebViewClient().onRenderProcessGone(one, died(true))); idle(); assertNotSame(one, web()); assertTrue(shadowOf(one).wasDestroyCalled());
-    String u = shadowOf(web()).getLastLoadedUrl(); assertTrue(u, u.contains("/g2/") && u.contains("q=low") && u.contains("next=g3")); assertEquals(1, a.gone()); WebView two = web(); two.getWebViewClient().onRenderProcessGone(two, died(false)); idle(); assertTrue("1분 안에 또 죽으면 대문으로", shadowOf(web()).getLastLoadedUrl().endsWith("/hub/index.html")); assertFalse(a.isFinishing());
+    String u = shadowOf(web()).getLastLoadedUrl(); assertTrue("점검 시작은 다시 하지 않는다 " + u, u.endsWith("/g2/index.html?q=low")); assertEquals(1, a.gone()); WebView two = web(); two.getWebViewClient().onRenderProcessGone(two, died(false)); idle(); assertTrue("1분 안에 또 죽으면 대문으로", shadowOf(web()).getLastLoadedUrl().endsWith("/hub/index.html")); assertFalse(a.isFinishing());
     to("g1/index.html"); c.pause().stop(); WebView bg = web(); bg.getWebViewClient().onRenderProcessGone(bg, died(false)); idle(); assertNull("뒤에 있는 동안에는 다시 열지 않는다", web()); c.restart().start().resume(); idle(); String v = shadowOf(web()).getLastLoadedUrl(); assertTrue("뒤에 있을 때 비운 것은 품질을 낮추지 않는다 " + v, v.endsWith("/g1/index.html"));
   }
 
   @Test public void 하나만_화면_과정이_죽어도_그_게임으로() {
     onlyOne("모두 담은 앱이다. 대신 '화면_과정이_죽어도_앱은_산다'가 본다"); String first = ROOT + one + "/index.html"; web().getWebViewClient().onPageStarted(web(), first + "?check=30&first=1", null);
-    die(true); assertTrue("점검하던 게임을 가볍게 다시 연다 " + last(), last().startsWith(first + "?") && last().contains("check=30") && last().contains("q=low")); assertEquals(1, a.gone());
+    die(true); assertEquals("그 게임을 가볍게 다시 연다. 주소에 남아 있던 점검은 다시 시작하지 않는다", first + "?q=low", last()); assertEquals(1, a.gone());
     die(false); assertEquals("1분 안에 또 죽으면 그 게임의 첫 화면을 가볍게", first + "?q=low", last()); assertEquals(2, a.gone());
     die(false); assertNull("세 번 이어서 죽으면 저절로 다시 열지 않는다", web()); assertEquals("글 한 장만 있다", 1, frame().getChildCount()); assertFalse(a.isFinishing()); TextView t = (TextView) frame().getChildAt(0); assertTrue(t.getText().toString().contains("화면을 눌러 주세요"));
     c.pause().stop(); c.restart().start().resume(); idle(); assertTrue(t.performClick()); idle(); assertEquals("누르면 다시 연다", first + "?q=low", last()); assertEquals(1, frame().getChildCount());

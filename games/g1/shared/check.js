@@ -74,7 +74,7 @@ let batt = null; const phone = () => { const p = pace.phone || {}, m = performan
 export async function start(min, next = []) {
   const LEN = min <= 12 ? 55 : 105, id = which(), g = GAMES[id], data = {}; for (const k of Object.keys(localStorage)) if (k.startsWith(g.like)) data[k] = localStorage.getItem(k); put(KEEP, {like: g.like, data});
   try { batt = await navigator.getBattery?.() } catch {} await awake(true); pace.hold(true); if (pace.app) for (let i = 0; i < 12 && !pace.read()?.temp; i++) await wait(500); try { window.OrehPhone?.checking?.(true) } catch {}
-  S = {game: id, min, next, at: new Date().toISOString().slice(0, 16), t: 0, rows: [], five: [], from: phone(), dpr: devicePixelRatio, size: innerWidth + 'x' + innerHeight, ua: (navigator.userAgent.match(/Android [\d.]+|OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [''])[0], model: pace.phone?.model || '', web: pace.phone?.web || (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || ''}; put(RUN, S);
+  S = {game: id, min, next, at: new Date().toISOString().slice(0, 16), t: 0, rows: [], five: [], from: phone(), dpr: devicePixelRatio, size: innerWidth + 'x' + innerHeight, ua: pace.phone?.os || (navigator.userAgent.match(/Android [\d.]+|OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [''])[0], model: pace.phone?.model || '', web: pace.phone?.web || (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || ''}; put(RUN, S);
   let cut = false; const gone = e => { S.away = e.type === 'pagehide' || document.hidden; if (!S.away) cut = true; put(RUN, S) };      // 전화나 화면 끄기로 끊긴 싸움은 멈춤 창에서 기다리게 되므로 세지 않고 다음 싸움으로 넘어간다
   document.addEventListener('visibilitychange', gone); addEventListener('pagehide', gone);
   let stop = false; const txt = el('span', '', '점검을 시작합니다'), pill = el('div', 'pill', txt, btn('그만하기', () => { stop = true })); pill.style.pointerEvents = 'auto'; show(pill);
@@ -107,7 +107,7 @@ export function verdict(S) {
     if (!pair.length) add(null, `쓰는 메모리가 첫 싸움 뒤 ${m0}MB, 마지막 싸움 뒤 ${m1}MB입니다. 쌓이는지 보려면 20분이 넘게 해 보아야 합니다.`);
     else add(!ok ? false : less > 150 ? null : true, `같은 싸움을 다시 했을 때 ${key === 'mem' ? '앱' : '게임'}이 쓰는 메모리가 ${up > 0 ? up + 'MB 늘었습니다.' : '늘지 않았습니다.'}` + (!ok ? ' 쌓이고 있습니다.' : less > 150 ? '' : ' 쌓이지 않습니다.')) }
   if (less > 150) add(less > 500 ? false : null, `전화기에 남은 메모리가 같은 싸움에서 ${less}MB 줄었습니다.` + (less > 500 ? '' : ' 게임 때문인지 다른 앱 때문인지는 여기서 알 수 없습니다.'));
-  const T = [S.from?.temp, ...S.five.map(r => r.temp), ...R.map(r => r.temp)].filter(Boolean); if (T.length) { const hi = Math.max(...T); add(hi < 42 ? true : false, `온도가 처음 ${(S.from.temp || T[0]).toFixed(1)}도, 가장 높을 때 ${hi.toFixed(1)}도입니다.`) } else add(null, '온도는 인터넷 창에서 읽을 수 없습니다. 뒷면이 얼마나 따뜻한지 함께 적어 주세요.');
+  const T = [S.from?.temp, ...S.five.map(r => r.temp), ...R.map(r => r.temp)].filter(Boolean); if (T.length) { const hi = Math.max(...T); add(hi < 42 ? true : false, `온도가 처음 ${(S.from.temp || T[0]).toFixed(1)}도, 가장 높을 때 ${hi.toFixed(1)}도입니다.`) } else add(null, pace.app ? '이 전화기는 온도를 알려 주지 않습니다. 뒷면이 얼마나 따뜻한지 함께 적어 주세요.' : '온도는 인터넷 창에서 읽을 수 없습니다. 뒷면이 얼마나 따뜻한지 함께 적어 주세요.');
   const cooled = R.filter(r => r.heat).length; if (cooled) add(null, `전화기가 뜨거워져 게임이 스스로 그림을 덜 곱게, 또는 덜 자주 그린 싸움이 ${cooled}판입니다.`);
   if (S.from?.plug || R.some(r => r.plug)) add(null, '충전기를 꽂은 채로 점검한 때가 있습니다. 온도와 배터리는 빼고 잴 때와 다르게 나옵니다.');
   if (S.from?.bat && S.to?.bat) add(null, `배터리가 ${S.from.bat}%에서 ${S.to.bat}%가 됐습니다.`); if (low < 28 && !V.some(v => v[0] === false)) add(null, `가장 느렸던 싸움은 1초에 ${low}장이었습니다.`); if (gap > 400) add(null, `가장 길게 멈칫한 것은 ${(gap / 1000).toFixed(1)}초입니다.`); return V;

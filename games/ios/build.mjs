@@ -2,7 +2,7 @@
 //   node ios/build.mjs [나올 폴더]                                대문과 세 게임을 모두 담은 앱
 //   node ios/build.mjs [나올 폴더] --only g1|g2|g3 [--release]    게임 하나만 담은 앱: 대문 없이 켜자마자 그 게임이 열린다. 이름표(id), 홈 화면의 이름, 아이콘이 게임마다 따로여서 모두 함께 깔아 둘 수 있다
 //     그냥 만들면 시험 앱이다: 이름 끝에 '시험'이 붙고 제목 화면에 '발열 점검' 단추(android/trial.js)가 있다. --release 를 주면 둘 다 빠지고 이름표 끝의 .test 도 빠진다(안드로이드의 build.mjs 와 같다).
-//     --release 는 아직 시연뿐인 '함께하기'(후원 영상, 마음 보태기) 화면도 뺀다. 안드로이드의 --release 는 아직 빼지 않는다
+//     --release 는 아직 시연뿐인 '함께하기'(후원 영상, 마음 보태기)도 닫는다. 안드로이드의 --release 와 같다
 //   나올 폴더를 주지 않으면 ios/build/web. 폴더의 이름은 web 이어야 한다. Xcode 는 ios/build 만 보므로, 다른 곳에 묶는 것은 살펴볼 때뿐이다. 먼저 묶어 둔 것은 지우고 새로 묶지만, 이 도구가 만들지 않은 것이 그 자리에 있으면 지우지 않고 멈춘다
 //   ① tools/pack_hub.mjs 로 대문을, tools/assemble.mjs 로 게임을 묶는다
 //   ② 여러 게임에 똑같이 든 파일은 한 벌만 담는다(안드로이드의 assets/same.txt 와 같은 일)
@@ -53,12 +53,12 @@ if (trial) { const page = path.join(stage, only, 'index.html'), js = path.join(s
   s = swap(s, 'position:fixed;right:8px;top:8px;', 'position:fixed;right:' + corner + ';top:' + corner + ';', 'trial.js 의 단추 자리');
   fs.writeFileSync(js, s); fs.writeFileSync(page, swap(fs.readFileSync(page, 'utf8'), main, main + '\n<script type="module" src="./trial.js"></script>', only + ' 의 index.html')); }
 
-// 정식 출시용: 아직 시연뿐인 '함께하기' 화면(후원 영상 자리, 결제하지 않는 마음 보태기)을 뺀다. 앱스토어는 시연이라고 적힌 화면이나 움직이지 않는 결제 화면이 든 앱을 돌려보내고(심사 지침 2.1), 놀이하는 사람에게도 헛된 부탁이 된다.
-// 게임 속 기록 화면(shared/record.js)은 '조용히'로 시작하면 이긴 뒤에 권하지 않는다. 기록관의 단추 하나와, 시연판이라고 적은 글 하나도 바꾼다. 바꿀 자리를 찾지 못하면 멈추므로, 게임 쪽이 바뀌면 여기서 바로 드러난다
-if (release) { const file = n => path.join(stage, only, 'shared', n), edit = (n, list) => fs.writeFileSync(file(n), list.reduce((t, [from, to, what]) => swap(t, from, to, `${only}/shared/${n} 의 ${what}`), fs.readFileSync(file(n), 'utf8')));
-  edit('record.js', [['const session = {shown: 0, quiet: false, last: null};', 'const session = {shown: 0, quiet: true, last: null};', "'함께하기' 권하기"], ["o.door ? tap('quiet', '함께하기', () => pick('give')) : null", 'null', "기록관의 '함께하기' 단추"]]);
-  edit('record_pages.js', [['시연판이라 알려 주실 곳이 아직 없고, 정식판에서 여기에 적습니다.', '앱스토어의 이 앱 소개에 있는 ‘앱 지원’에서 알려 주실 수 있습니다.', '바로잡기 안내 글']]);
-  console.log("정식 출시용: 시연뿐인 '함께하기' 화면을 뺌"); }
+// 정식 출시용: 아직 시연뿐인 '함께하기'(후원 영상 자리, 결제하지 않는 마음 보태기)를 닫는다. 앱스토어는 시연이라고 적힌 화면이나 움직이지 않는 결제 화면이 든 앱을 돌려보내고(심사 지침 2.1), 놀이하는 사람에게도 헛된 부탁이 된다.
+// index.html 에 '정식으로 내는 앱'이라는 표를 한 줄 넣으면 기록 화면(shared/record_ui.js 의 STORE)이 그것을 보고 열지 않는다. 안드로이드(android/build.mjs)도 같은 표를 쓴다
+if (release) { const page = path.join(stage, only, 'index.html'), main = '<script type="module" src="./js/main.js"></script>', file = n => fs.readFileSync(path.join(stage, only, 'shared', n), 'utf8');
+  fs.writeFileSync(page, swap(fs.readFileSync(page, 'utf8'), main, '<meta name="store" content="apple">\n' + main, only + ' 의 index.html'));
+  if (!file('record_ui.js').includes('meta[name="store"]') || !file('record.js').includes('STORE')) die('기록 화면이 정식이라는 표를 보지 않습니다. shared/record_ui.js 의 STORE 를 살펴 주세요.');      // 표만 있고 보는 쪽이 없으면 시연 화면이 그대로 나간다
+  console.log("정식 출시용: 시연뿐인 '함께하기'를 닫는 표를 넣음"); }
 
 // ── ②③ 한 벌만 담기, 이름 적기
 const walk = (d, pre = '') => fs.readdirSync(d, {withFileTypes: true}).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : e.isFile() && !e.name.startsWith('.') ? [pre + e.name] : []);

@@ -103,7 +103,7 @@ export function spawnAlly(w, a) {
   if (Z) { if (!a.chute) moveOrder(w, g, Z.x, Z.y, {run: true}); g.hx = Z.x; g.hy = Z.y; } else { g.hx = fx; g.hy = fy; } hello(w, a, g, fx, fy);
 }
 function hello(w, a, g, fx, fy) {
-  w.out('ally', {nation: a.nation, name: g.name, greet: a.greet?.native || '', ko: a.greet?.ko || '', uid: g.units[0]?.uid}); w.emit('allyin', fx, fy, 0, 0, 0, 0, g.units[0]);
+  w.out('ally', {nation: a.nation, art: g.units.find(u => !u.veh)?.art || a.art || nationArt(a.nation, 'rifle', {season: w.M.season, uniform: a.uniform || w.stage.uniform}), name: g.name, greet: a.greet?.native || '', ko: a.greet?.ko || '', uid: g.units[0]?.uid}); w.emit('allyin', fx, fy, 0, 0, 0, 0, g.units[0]);
 }
 
 // ── 호송 ── 길을 따라 움직인다. 적이 가까우면 멈춰 웅크린다. 피란민은 맞지 않는다. 여러 줄(배열)과 늦게 떠나는 칸(units[i].at)도 된다.

@@ -394,7 +394,8 @@ def inside(path, which, store):
     one, test = which != 'all', which != 'all' and not store
     parts, trial = sorted({n.split('/')[0] for n in names}), [n for n in names if n.endswith('/trial.js')]
     way = [x.replace('UIInterfaceOrientation', '') for x in p.get('UISupportedInterfaceOrientations', [])]
-    give = [f'{g} {w}' for g in parts if g != 'hub' for n, w in (('record.js', "pick('give')"), ('record.js', 'quiet: false'), ('record_pages.js', '시연판')) if w in text(f'{g}/shared/{n}')]      # 시연뿐인 '함께하기' 화면으로 가는 길(build.mjs 가 --release 에서 뺀다)
+    # 시연뿐인 '함께하기'가 열리는 게임: index.html 에 정식이라는 표가 없거나, 기록 화면이 그 표를 보지 않으면 열린다(build.mjs 가 --release 에서만 표를 넣는다)
+    give = [g for g in parts if g != 'hub' and not ('<meta name="store" content="apple">' in text(f'{g}/index.html') and 'meta[name="store"]' in text(f'{g}/shared/record_ui.js') and text(f'{g}/shared/record.js').count('STORE') > 3)]
     icon = ((p.get('CFBundleIcons') or {}).get('CFBundlePrimaryIcon') or {}).get('CFBundleIconName')
     want = {'이름표': (p.get('CFBundleIdentifier'), ID + (f'.{which}' if one else '') + ('.test' if test else '')),
             '이름': (p.get('CFBundleDisplayName'), (NAME[which] + (' 시험' if test else '')) if one else '지켜낸 사람들'),
