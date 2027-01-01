@@ -1,4 +1,5 @@
 // 그림 다리: 아틀라스(병사·소품)와 큰 상반신 그림을 화면 요소에 붙여 준다.
+import {CPU_PAGES} from '../atlas.js';
 import {BSHEET, GLYPH, SHEET, glyph} from './glyph.js';
 import {LEADERS} from '../data/roster.js';
 import {FACE_COLS, FACE_ROWS} from './faces.js';
@@ -18,12 +19,12 @@ export class Art {
   // 전신 한 장면을 배경 그림으로(작은 캔버스에 한 번 그려 둔다)
   stillURL(id, anim = 'idle', d = 1, t = 0, pad = 0) {
     const k = [id, anim, d, t].join(); if (this.still.has(k)) return this.still.get(k); const A = this.A; if (!A) return ''; const ready = A.ready ? A.ready(id) : true;
-    const s = A.unit(id, anim, d, t), c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d', {willReadFrequently: true}); g.imageSmoothingEnabled = false; A.draw(g, s, 32, 56, 1); const u = c.toDataURL(); if (ready) this.still.set(k, u); return u;
+    const s = A.unit(id, anim, d, t), c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d', {willReadFrequently: CPU_PAGES}); g.imageSmoothingEnabled = false; A.draw(g, s, 32, 56, 1); const u = c.toDataURL(); if (ready) this.still.set(k, u); return u;
   }
   unitStill(el, id, anim = 'idle', d = 1) { const set = () => { el.style.backgroundImage = `url(${this.stillURL(id, anim, d)})`; el.style.backgroundSize = '100% 100%'; }; set(); this.A?.add?.({units: [id]}).then(() => { this.still.delete([id, anim, d, 0].join()); set(); }).catch(() => {}); return el; }
   // 탈것 한 장면(도감). 칸에 맞게 줄여 가운데에
   vehStill(el, id, ang = .5) {
-    const set = () => { const k = 'v' + id + ang; let u = this.still.get(k); if (!u) { const A = this.A; if (!A) return; const L = ['hull', 'turret'].map(p => A.vehicle(id, p, ang)).filter(Boolean); if (!L.length) return; const s = L[0], S = Math.max(s.w, s.h, 40) + 6, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', {willReadFrequently: true}); g.imageSmoothingEnabled = false; const ox = Math.round(S / 2 - s.w / 2 + (s.flip ? s.w - s.ax : s.ax)), oy = Math.round(S / 2 - s.h / 2 + s.ay); /* 반 칸에 걸리면 점 한 줄이 밀린다 */ for (const q of L) A.draw(g, q, ox, oy, 1); u = c.toDataURL(); if (!A.ready || A.ready(id)) this.still.set(k, u); } el.style.backgroundImage = `url(${u})`; el.style.backgroundSize = 'contain'; el.style.backgroundPosition = '50% 60%'; el.style.backgroundRepeat = 'no-repeat'; };
+    const set = () => { const k = 'v' + id + ang; let u = this.still.get(k); if (!u) { const A = this.A; if (!A) return; const L = ['hull', 'turret'].map(p => A.vehicle(id, p, ang)).filter(Boolean); if (!L.length) return; const s = L[0], S = Math.max(s.w, s.h, 40) + 6, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', {willReadFrequently: CPU_PAGES}); g.imageSmoothingEnabled = false; const ox = Math.round(S / 2 - s.w / 2 + (s.flip ? s.w - s.ax : s.ax)), oy = Math.round(S / 2 - s.h / 2 + s.ay); /* 반 칸에 걸리면 점 한 줄이 밀린다 */ for (const q of L) A.draw(g, q, ox, oy, 1); u = c.toDataURL(); if (!A.ready || A.ready(id)) this.still.set(k, u); } el.style.backgroundImage = `url(${u})`; el.style.backgroundSize = 'contain'; el.style.backgroundPosition = '50% 60%'; el.style.backgroundRepeat = 'no-repeat'; };
     set(); this.A?.add?.({vehicles: [id]}).then(() => { this.still.delete('v' + id + ang); set(); }).catch(() => {}); return el;
   }
   // 얼굴 둘레만 크게(큰 상반신이 없는 사람)

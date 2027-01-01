@@ -1,3 +1,4 @@
+import './kept.js';
 const mem={};
 export function load(key, fallback=null){ try{ const s=localStorage.getItem('jikyeo.'+key); if(s) return JSON.parse(s) }catch{} return mem[key] ?? fallback }
 export function store(key, value){ mem[key]=value; try{ localStorage.setItem('jikyeo.'+key, JSON.stringify(value)) }catch{} }

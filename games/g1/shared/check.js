@@ -84,7 +84,7 @@ export async function start(min, next = []) {
   try { batt = await navigator.getBattery?.() } catch {} await awake(true); pace.hold(true); if (pace.app) for (let i = 0; i < 12 && !pace.read()?.temp && !pace.phone?.os; i++) await wait(500);      // 첫 온도를 기다린다. 아이폰(os 를 알려 준다)은 몇 도인지 주지 않으므로 기다리지 않는다
   try { window.OrehPhone?.checking?.(true) } catch {}
   S = {game: id, min, next, door: AT.get('check') ? 1 : 0, at: new Date().toISOString().slice(0, 16), t: 0, rows: [], five: [], from: phone(), dpr: devicePixelRatio, size: innerWidth + 'x' + innerHeight, ua: (pace.phone?.os ? 'iOS ' + pace.phone.os : '') || (navigator.userAgent.match(/Android [\d.]+|OS [\d_]+|Windows NT [\d.]+|Mac OS X [\d_]+/) || [''])[0], model: pace.phone?.model || '', web: pace.phone?.web || (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || ''}; put(RUN, S);
-  let cut = false; const gone = e => { S.away = e.type === 'pagehide' || document.hidden; if (!S.away) cut = true; put(RUN, S) };      // 전화나 화면 끄기로 끊긴 싸움은 멈춤 창에서 기다리게 되므로 세지 않고 다음 싸움으로 넘어간다
+  let cut = false; const gone = e => { S.away = e.type === 'pagehide' || document.hidden; if (!S.away) cut = true; put(RUN, S) };      // 전화나 화면 끄기로 끊긴 싸움은 멈춤 창에서 기다리게 되므로 세지 않고 다음 싸움으로 넘어간다. 가려져 있는 동안에는 넘어가지 않고 기다린다: 3안은 가려지는 순간 멈춤 창이 열려 끝난 것처럼 보인다
   document.addEventListener('visibilitychange', gone); addEventListener('pagehide', gone);
   // 1초마다: 남은 시간을 줄이고, 5분마다 한 줄로 모은다. 화면이 가려진 동안은 세지 않는다
   let last = now(), box5 = null; const fresh = () => ({n: 0, f: 0, low: 999, gap: 0, temp: 0}), roll = () => { if (!box5?.n) return; const p = phone(); S.five.push({t: Math.round(S.t), fps: Math.round(box5.f / box5.n), low: box5.low, gap: Math.round(box5.gap), temp: box5.temp, bat: p.bat, mem: p.mem, heap: p.heap, avail: p.avail}); box5 = fresh() }; box5 = fresh(); let quiet = true, saved = 0;
@@ -93,7 +93,7 @@ export async function start(min, next = []) {
   try {
     for (let n = 0; !stop && S.t < min * 60; n++) {
       const b = g.list[n % g.list.length], t0 = S.t, before = {f: 0, n: 0, low: 999, gap: 0}; quiet = true; await Promise.race([Promise.resolve(g.open(b)).catch(e => console.warn('점검', e)), wait(45000)]); await wait(2500); quiet = cut = false;
-      while (!stop && !cut && S.t < min * 60 && S.t - t0 < LEN && !g.over()) { await wait(1000); if (!document.hidden) { before.f += pace.fps; before.n++; before.low = Math.min(before.low, pace.fps); before.gap = Math.max(before.gap, pace.worst) } try { g.poke() } catch {} }
+      while (!stop && !cut && S.t < min * 60 && S.t - t0 < LEN && (document.hidden || !g.over())) { await wait(1000); if (!document.hidden) { before.f += pace.fps; before.n++; before.low = Math.min(before.low, pace.fps); before.gap = Math.max(before.gap, pace.worst) } try { g.poke() } catch {} }
       quiet = true; const p = phone(); if (before.n && !cut) S.rows.push({b, n: Math.floor(n / g.list.length) + 1, sec: Math.round(S.t - t0), fps: Math.round(before.f / before.n), low: before.low, gap: Math.round(before.gap), ...p}); put(RUN, S); await wait(1500); await Promise.race([Promise.resolve(G().goto(g.rest)).catch(() => 0), wait(8000)]); await wait(2500);
     }
   } catch (e) { S.err = String(e?.message || e).slice(0, 120) }

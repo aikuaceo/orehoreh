@@ -30,6 +30,9 @@ const FALLBACK = {run: 'walk', walk: 'idle', aim: 'idle', fire: 'aim', reload: '
   throw: 'melee', hit: 'idle', air: 'hit', fall: 'hit', down: 'fall', getup: 'crouch', dig: 'crouch', heal: 'crouch', blow: 'idle', cheer: 'idle', salute: 'idle'};
 
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+// 쪽을 이쪽(셈틀) 메모리에 두는 것은 크롬 계열, 곧 안드로이드의 앱 화면과 브라우저에서만 한다. 아이폰은 그림을 맡는 과정이 따로 있어서, 거기 풀어 둔 그림판에서 이쪽에 있는 쪽으로 한 칸을 자를 때마다
+// 판을 통째로 읽어 온다. 전투마다 만 칸 안팎을 자르므로 전투를 여는 데 세 배가 걸렸다(모의 기계에서 5~10초이던 것이 14~27초)
+export const CPU_PAGES = /Chrome\//.test(globalThis.navigator?.userAgent || '');
 const ctxOf = (c, read) => { const x = c.getContext('2d', read ? {willReadFrequently: true} : undefined); x.imageSmoothingEnabled = false; return x; };
 
 const jsonCache = new Map(), blobCache = new Map();
@@ -59,12 +62,12 @@ async function getImage(path, n = 0) {                      // 실패하면 null
 }
 
 // ───────────────────────── 쪽 채우기: 높이가 비슷한 그림끼리 한 줄(선반)에 놓는다
-// 쪽은 꼭 셈틀 메모리에 둔다(ctxOf 의 true). 그래픽 쪽에 두면 15~28MB 짜리 그림판을 장마다 통째로 올려야 하고, 싸움 화면에 쓸 때는 쪽을 다시 읽어 내렸다가 또 올린다:
+// 안드로이드에서는 쪽을 셈틀 메모리에 둔다(CPU_PAGES). 그래픽 쪽에 두면 15~28MB 짜리 그림판을 장마다 통째로 올려야 하고, 싸움 화면에 쓸 때는 쪽을 다시 읽어 내렸다가 또 올린다:
 // 안드로이드에서 나르는 그릇만 330MB 가 되고, 전투를 여는 동안 한 번에 100ms 넘게 멎었다. 그래픽을 맡는 과정이 죽어도 여기 담은 그림은 남는다
 class Packer {
   constructor(back) { this.pages = []; this.shelves = []; this.back = back; }
   newPage() {
-    const canvas = canvasOf(PAGE, PAGE), p = {index: this.pages.length, canvas, ctx: ctxOf(canvas, true), w: PAGE, h: PAGE, version: 0, top: 0};
+    const canvas = canvasOf(PAGE, PAGE), p = {index: this.pages.length, canvas, ctx: ctxOf(canvas, CPU_PAGES), w: PAGE, h: PAGE, version: 0, top: 0};
     canvas.addEventListener?.('contextrestored', () => this.back?.()); this.pages.push(p); return p;
   }
   place(w, h) {

@@ -76,7 +76,7 @@ if (Math.floor(S.t / 300) > S.five.length) roll(); if (S.t - saved > 10) { saved
 try {
 for (let n = 0; !stop && S.t < min * 60; n++) {
 const b = g.list[n % g.list.length], t0 = S.t, before = {f: 0, n: 0, low: 999, gap: 0}; quiet = true; await Promise.race([Promise.resolve(g.open(b)).catch(e => console.warn('점검', e)), wait(45000)]); await wait(2500); quiet = cut = false;
-while (!stop && !cut && S.t < min * 60 && S.t - t0 < LEN && !g.over()) { await wait(1000); if (!document.hidden) { before.f += pace.fps; before.n++; before.low = Math.min(before.low, pace.fps); before.gap = Math.max(before.gap, pace.worst) } try { g.poke() } catch {} }
+while (!stop && !cut && S.t < min * 60 && S.t - t0 < LEN && (document.hidden || !g.over())) { await wait(1000); if (!document.hidden) { before.f += pace.fps; before.n++; before.low = Math.min(before.low, pace.fps); before.gap = Math.max(before.gap, pace.worst) } try { g.poke() } catch {} }
 quiet = true; const p = phone(); if (before.n && !cut) S.rows.push({b, n: Math.floor(n / g.list.length) + 1, sec: Math.round(S.t - t0), fps: Math.round(before.f / before.n), low: before.low, gap: Math.round(before.gap), ...p}); put(RUN, S); await wait(1500); await Promise.race([Promise.resolve(G().goto(g.rest)).catch(() => 0), wait(8000)]); await wait(2500);
 }
 } catch (e) { S.err = String(e?.message || e).slice(0, 120) }

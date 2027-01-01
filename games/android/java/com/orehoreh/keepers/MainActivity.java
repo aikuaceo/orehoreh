@@ -167,7 +167,8 @@ public final class MainActivity extends Activity {
 
   // ── 접고 펴기, 돌리기: 창을 새로 만들지 않고 크기만 바뀐다(AndroidManifest 의 configChanges)
   @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); turn(); bars(); }
-  @Override public void onMultiWindowModeChanged(boolean on, Configuration c) { super.onMultiWindowModeChanged(on, c); turn(); }
+  /** 화면을 둘로 나누면 방향을 풀고, 덮여서 세워 두었던 게임을 깨운다(옆 앱이 손을 쥐고 있으면 깨울 기회가 달리 없다). 나누기를 그만둘 때는 곧 onConfigurationChanged 가 새 크기를 들고 온다: 여기서 방향을 정하면 아직 좁은 칸의 크기를 보고 한순간 묶어 버린다 */
+  @Override public void onMultiWindowModeChanged(boolean on, Configuration c) { super.onMultiWindowModeChanged(on, c); if (on) { turn(); if (front && ask == null && web != null) web.onResume(); } }
   @Override public void onWindowFocusChanged(boolean on) { super.onWindowFocusChanged(on); ui.removeCallbacks(covered); if (on) { bars(); if (front && ask == null && web != null) web.onResume(); } else ui.postDelayed(covered, 400); }
   /** 알림창 같은 것이 게임을 덮고 있으면 싸움을 세운다: 보이지 않는 동안 지지 않게, 헛되이 뜨거워지지 않게. 화면을 나눠 쓸 때는 옆 앱을 쓰는 동안에도 이어 가고, 점검은 건드리지 않는다.
    *  아직 손을 대지 않았으면(처음 켤 때 안드로이드가 띄우는 '전체 화면' 안내) 게임이 열리는 것을 막지 않는다 */

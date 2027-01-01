@@ -11,6 +11,7 @@
     read.py foot <웹 화면/그림>        두 과정(번호)이 지금 쥔 메모리(MB)를 띄어 적는다
     read.py peak <웹 화면/그림> <기록> <줄> <초>        기록의 그 줄 뒤에서 ci/again.js 가 끝날 때까지 두 과정의 메모리를 쉬지 않고 재어, 가장 많을 때를 적는다. 도중에 멈췄거나 끝나지 않으면 1
     read.py again <기록> <줄>          그 줄 뒤에서 ci/again.js 가 전투를 마치고 쉴 때마다의 메모리. 두 전투를 한 바퀴 더 돌아도 60MB 넘게 늘지 않았으면 0, 늘었으면 2, 다 재지 못했으면 1
+    read.py opening <g1|g2|g3> <기록> <줄>   그 줄 뒤에서 ci/again.js 가 전투를 하나 여는 데 걸린 시간들(싸움의 시계로 흐른 만큼은 뺀다). 평균이 그 게임의 여느 때를 크게 넘지 않았으면 0, 넘었으면 2, 재지 못했으면 1
     read.py long <기록> <줄>           그 줄 뒤에서 서로 다른 전투 넷을 세 바퀴 이어 한 메모리(smoke.sh long). 마지막 바퀴의 평균이 둘째 바퀴보다 50MB 넘게 늘지 않았으면 0, 늘었으면 2, 다 재지 못했으면 1
     read.py rest <기록> <줄>           그 줄 뒤의 마지막 살핌 셋에서 가장 작을 때의 메모리: 웹 화면과 그림(MB)을 띄어 적는다
     read.py stands <g1|g2|g3> <기록>   게임이 눕지 않고 바로 서 있는가, 그 게임이 그릴 줄 아는 꼴의 자리를 받았는가. 맞으면 0
@@ -305,6 +306,21 @@ def again(path, mark):
     return 2 if max(more) > 60 else 0
 
 
+# 전투를 여는 데 걸린 시간. 그림 메모리를 아끼려던 고침이 아이폰에서만 방어선의 전투를 세 배 늦게 열리게 한 적이 있는데(여느 때 5~10초, 그때 14~27초), 메모리만 보던 시험은 그대로 통과했다
+# 맥이 힘들 때를 헤아려 여느 때의 평균(7초, 19초, 7초)에 넉넉히 더한 값을 넘을 때만 사람이 보게 한다
+SLOW = {'g1': 13, 'g2': 32, 'g3': 15}
+
+
+def opening(game, path, mark):
+    T = [int(m[2]) - float(m[1]) for m in (re.search(r'화면 경고: 되풀이 \d+번째 전투를 마침 .*싸움 시계 ([\d.]+)초까지 \((\d+)초 걸림\)', x) for x in after(path, mark)) if m]
+    if not T:
+        print('재지 못함')
+        return 1
+    mean = sum(T) / len(T)
+    print(f"전투를 하나 여는 데 평균 {mean:.0f}초 ({', '.join(f'{t:.0f}' for t in T)}초)" + (f' - 여느 때보다 크게 느림({SLOW[game]}초를 넘음)' if mean > SLOW[game] else ''))
+    return 2 if mean > SLOW[game] else 0
+
+
 # 오래 이어 하기: 서로 다른 전투 넷을 세 바퀴. 판마다 버린 것을 치우게 한 뒤의 값이라, 바퀴끼리 견주면 쌓이는지가 보인다. 첫 바퀴는 한 번 읽어 두고 계속 쓰는 것이 차는 동안이므로 견주지 않는다
 def long(path, mark):
     near, R = [], []
@@ -484,7 +500,7 @@ def apps(listing, *want):
 if __name__ == '__main__':
     what, a = sys.argv[1], sys.argv[2:]
     try:
-        rc = {'app': app, 'apps': apps, 'look': look, 'differ': differ, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'again': again, 'long': long, 'rest': rest, 'stands': stands, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a)
+        rc = {'app': app, 'apps': apps, 'look': look, 'differ': differ, 'battle': battle, 'fighting': fighting, 'last': last, 'swaps': swaps, 'lost': lost, 'foot': foot, 'peak': peak, 'again': again, 'opening': opening, 'long': long, 'rest': rest, 'stands': stands, 'load': load, 'crash': crash}[what](*a) if what != 'pages' else pages(a)
     except Exception as e:
         print(f'read.py {what} 가 멈춤: {type(e).__name__} {e}', file=sys.stderr)
         rc = 3

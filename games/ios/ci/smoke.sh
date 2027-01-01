@@ -281,6 +281,7 @@ play() {
 #   <g>-renew   게임이 여덟 판마다 스스로를 다시 여는 일(shared/pace.js 의 renew)을 지금 시킨다. 하던 자리에서 이어지고 앞의 과정은 사라져야 한다(App/GameViewController.swift 의 afresh).
 #               점검 결과를 닫는 것도 스스로를 다시 여는 일이므로, 그렇게 돌아온 첫 화면은 갓 켠 때만큼 가벼워야 한다
 # 전투를 여는 동안 어디까지 커지는지도 쉬지 않고 잰다(맥이 세어 주는 값이고, 아이폰이 앱을 끌 때 보는 것과 같은 값이다). 그림이 600MB 를 넘으면 메모리가 작은 아이폰에서 위험하므로 사람이 보게 한다(LOOK)
+# 여는 데 걸린 시간도 잰다(<g>-open). 여느 때보다 크게 늦으면 사람이 보게 한다
 again() {
   local g="$1" p q m k n r s to on f w0 x0 w1=0 x1=0 a0=0 b0=0 top bad="" new=""; within 600
   f=$(python3 "$HERE/read.py" last mem "$LOGS/20-$g-title.err" | cut -d/ -f2-); f="${f:-0/0}"; read -r w0 x0 <<< "$(rested)"; p="$(webpid)/$(gpupid)"
@@ -296,6 +297,7 @@ again() {
   r="두 전투를 번갈아 이어 열었다 닫음: $(echo "$r" | tr '\n' ' ')(과정 $p → $(webpid)/$(gpupid)) $(tail -n +"$((m + 1))" "$LOG" | grep -F '되풀이 멈춤' | cut -c8-200)"
   if [ -z "$bad" ]; then note "$g-memory" PASS "$r"; else note "$g-memory" FAIL "$r"; fi
   r=$(echo "$top" | sed -n 's/.*그림 \([0-9]*\)MB (.*/\1/p'); if [ "${r:-9999}" -gt 600 ]; then note "$g-peak" LOOK "전투를 여는 동안 메모리가 크게 부풂: ${top:-재지 못함}"; else note "$g-peak" PASS "전투를 여는 동안에도 메모리가 크게 부풀지 않음: $top"; fi
+  if r=$(python3 "$HERE/read.py" opening "$g" "$LOG" "$m"); then note "$g-open" PASS "$r"; else note "$g-open" LOOK "${r:-재지 못함}"; fi
 
   case "$g" in g1) to='{screen:"map",params:{}}'; on=map ;; g2) to='{name:"map",params:{}}'; on=map ;; *) to='{id:"dabudong",story:false,then:"scroll"}'; on=scroll ;; esac      # 지금 있는 자리 그대로(3안은 다부동의 싸움터 위에 펼친 두루마리)
   bad=""; q=$(webpid); read -r a0 b0 <<< "$(python3 "$HERE/read.py" last mem "$LOG" | cut -d/ -f2- | tr / ' ')"

@@ -83,11 +83,11 @@ public class StartTest {
   /** 게임이 부를 수 있는 것들의 이름 */
   private String bridge() { TreeSet<String> n = new TreeSet<>(); for (java.lang.reflect.Method m : shadowOf(web()).getJavascriptInterface("OrehPhone").getClass().getMethods()) if (m.isAnnotationPresent(JavascriptInterface.class)) n.add(m.getName()); return String.join(" ", n); }
 
-  @Test public void 켜면_대문이_열린다() { onlyHub("대문이 없는 앱이다. 대신 '하나만_켜면_그_게임이_열린다'가 본다"); opened("hub", "지켜낸 사람들"); assertEquals("awake buzz checking home share status", bridge()); }
+  @Test public void 켜면_대문이_열린다() { onlyHub("대문이 없는 앱이다. 대신 '하나만_켜면_그_게임이_열린다'가 본다"); opened("hub", "지켜낸 사람들"); assertEquals("awake buzz checking drop home keep kept share status", bridge()); }
 
   @Test public void 하나만_켜면_그_게임이_열린다() throws Exception {
     onlyOne("모두 담은 앱이다. 대신 '켜면_대문이_열린다'가 본다"); opened(one, GAMES.split(" ")[one.charAt(1) - '1'] + (test ? " 시험" : "")); assertEquals("들자마자 그 게임의 방향", one.equals("g2") ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, a.getRequestedOrientation());
-    assertEquals("다리에 '게임 고르는 화면으로'가 없어야 게임이 '게임 고르기'를 띄우지 않는다", "awake buzz checking share status", bridge());
+    assertEquals("다리에 '게임 고르는 화면으로'가 없어야 게임이 '게임 고르기'를 띄우지 않는다", "awake buzz checking drop keep kept share status", bridge());
     assertEquals("발열 점검 단추는 시험 앱에만", test ? 200 : 404, get(one + "/trial.js").getStatusCode()); try (java.util.Scanner s = new java.util.Scanner(get(one + "/index.html").getData(), "UTF-8").useDelimiter("\\A")) { assertEquals(test, s.next().contains("./trial.js")); }
   }
 
@@ -165,6 +165,23 @@ public class StartTest {
     p.error("시험"); p.awake(true); p.checking(true); idle(); p.share("결과"); idle(); Intent s = shadowOf(a).getNextStartedActivity(); assertEquals(Intent.ACTION_CHOOSER, s.getAction()); assertEquals("「" + a.getApplicationInfo().loadLabel(a.getPackageManager()) + "」 점검 결과", ((Intent) s.getParcelableExtra(Intent.EXTRA_INTENT)).getStringExtra(Intent.EXTRA_SUBJECT));
     if (one == null) { to("g1/index.html"); ((Phone.WithHub) p).home(); idle(); assertTrue(at().endsWith("/hub/index.html")); }
     a.awake(false); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(11)); assertEquals("10분 동안 손대지 않으면 화면이 꺼질 수 있다", 0, a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  }
+
+  /** 저장: 게임이 적은 것은 그 자리에서 앱 쪽에도 남는다. 지운 것은 지워지고, 앱을 통째로 새로 켜도 글자 하나 다르지 않게 읽힌다 */
+  @Test public void 기록을_앱_쪽에도_적는다() throws Exception {
+    Phone p = (Phone) in(a, "phone"); assertEquals("처음에는 비어 있다", "{}", p.kept()); String v = "{\"이름\":\"가나다\",\"글\":\"첫 줄\\n둘째 \\\"줄\\\" \u2028 </script>\"}";
+    p.keep("기록", "옛것"); p.keep("기록", v); p.keep("oreh.kept", "1"); p.keep("지울 것", "x"); p.drop("지울 것"); p.drop("없던 것"); JSONObject o = new JSONObject(p.kept()); assertEquals(o.toString(), 2, o.length()); assertEquals(v, o.getString("기록"));
+    c.pause().stop().destroy(); ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).create().start().resume(); assertEquals("앱을 새로 켜도 남아 있다", v, new JSONObject(((Phone) in(again.get(), "phone")).kept()).getString("기록")); again.pause().stop().destroy();
+  }
+
+  /** 알림창 따위가 덮으면 게임을 세운다. 켜고 나서 아직 한 번도 손대지 않았을 때와 점검하는 동안에는 세우지 않는다 */
+  @Test public void 덮이면_멈춘다() {
+    WebView v = web(); Runnable cover = () -> { c.windowFocusChanged(false); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)); }; forget(v); cover.run(); assertFalse("처음 켤 때 안드로이드가 띄우는 안내가 덮은 것이면 그대로 읽어 들인다", shadowOf(v).wasOnPauseCalled()); c.windowFocusChanged(true); idle();
+    long t = android.os.SystemClock.uptimeMillis(); frame().dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, 5, 5, 0)); forget(v); c.windowFocusChanged(false); idle(); c.windowFocusChanged(true); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)); assertFalse("스치듯 덮였다 걷히면 세우지 않는다", shadowOf(v).wasOnPauseCalled());
+    forget(v); cover.run(); assertTrue("덮이면 선다", shadowOf(v).wasOnPauseCalled()); assertFalse(shadowOf(v).wasOnResumeCalled()); c.windowFocusChanged(true); idle(); assertTrue("걷히면 깬다", shadowOf(v).wasOnResumeCalled());
+    a.awake(true); forget(v); cover.run(); assertFalse("점검하는 동안에는 덮여도 세우지 않는다", shadowOf(v).wasOnPauseCalled()); c.windowFocusChanged(true); idle(); a.awake(false);
+    forget(v); cover.run(); assertTrue(shadowOf(v).wasOnPauseCalled()); assertFalse(shadowOf(v).wasOnResumeCalled()); a.onMultiWindowModeChanged(true, a.getResources().getConfiguration()); idle(); assertTrue("덮인 채로 화면을 나누면 깬다: 옆 앱을 쓰는 동안에도 이어 간다", shadowOf(v).wasOnResumeCalled()); c.windowFocusChanged(true); idle();
+    forget(v); int o = a.getRequestedOrientation(); cover.run(); a.onMultiWindowModeChanged(false, a.getResources().getConfiguration()); idle(); assertFalse("나누기를 그만두는 것만으로는 깨우지 않는다", shadowOf(v).wasOnResumeCalled()); assertEquals(o, a.getRequestedOrientation()); c.windowFocusChanged(true); idle();
   }
 
   /** 필살기 진동: 게임이 준 무늬로 울리고, 빈 무늬에 멈추고, 엉터리 무늬에는 아무 일도 없어야 한다 */
