@@ -24,5 +24,5 @@ export async function openDojang(place=PLACE[0][0],was=null){ if(app.busy?.()) r
   const stop=()=>{ demo=0; clearTimeout(capT); clearTimeout(cstT); el.remove(); hud.classList.remove('doj'); try{ f.sandbox(false) }catch(e){ console.warn(e) } };
   async function leave(){ stop(); D=app.dojang=null; giveBack(keep,back); hud.classList.toggle('man',!P.set.auto); save(); if(back.field) app.goField(back.cur,{story:false}); else app.showTitle() }
   if(!P.prog.seen.dojang){ P.prog.seen.dojang=1; touch('set'); setTimeout(()=>{ if(el.isConnected&&!demo) cast('mumyeonggeom') },1100) } /* 처음 들어온 때만 네 신이 한 번 내려온다 */
-  D={stop,back,keep,leave,cast,S,setF}; app.dojang=D; return D }
+  D={stop,back,keep,leave,cast,S,setF,drop(){ stop(); D=app.dojang=null; giveBack(keep,back); hud.classList.toggle('man',!P.set.auto); save() }}; app.dojang=D; return D }
 if(KIT.id==='muin') app.openDojang=openDojang;

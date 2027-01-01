@@ -139,7 +139,7 @@ function unload(M) {
   for (const v of M.vehicles.list) {
     if (v.side !== 'enemy' || v.tank || v.ship || v.gone || v.dead || v.speed > .4 || v.t < 3 || M.flags['drop_' + v.id] || !v.crew.length) continue;
     M.flags['drop_' + v.id] = 1;
-    v.crew.forEach((a, i) => M.after(.3 + i * .35, () => { if (a.alive && a.seat) { a.leaveSeat(); a.startle('near', null, .1) } }));
+    v.crew.forEach((a, i) => M.after(.3 + i * .35, () => { if (a.alive && a.seat) { a.leaveSeat(); a.startle('near', null, .1) } }, true));
   }
 }
 
@@ -304,7 +304,7 @@ const HANGANG = {
     tick('ferry', ferryman), tick('oars', oars), tick('sky', hangangSky),
     {when: {t: 0}, do: 'call', fn: M => launch(M, 'b1', 'raft_m', 1.35, 5, .24)},
     {when: {t: 1.2}, do: 'radio', text: '노 젓는 병사를 먼저 봐. 노가 멎으면 배가 선다.', mark: ['노 젓는 병사', '배가 선다']},
-    {when: {t: 9}, do: 'spawn', group: {id: 'gun1', type: 'nk_mg', n: 1, spot: 'mg:m0', ai: 'gunner', alarmed: true, special: true, label: '다리 끝 기관총', delay: 2.5}},
+    {when: {t: 11.5}, do: 'spawn', group: {id: 'gun1', type: 'nk_mg', n: 1, spot: 'mg:m0', ai: 'gunner', alarmed: true, special: true, label: '다리 끝 기관총'}},
     {when: {t: 10.5}, do: 'radio', text: '끊어진 다리 끝에 총구. 나룻배를 노린다.', mark: ['다리 끝']},
     {when: {t: 14}, do: 'call', fn: M => launch(M, 'b2', 'raft_l', 1.35, 5, .2)},
     {when: {t: 16}, do: 'spawn', group: {id: 'bank', type: ['nk_rifle', 'nk_rifle', 'nk_smg'], n: 3, spot: 'stand', spotFrom: 0, ai: 'guard', alarmed: true, skill: .6}},
@@ -346,7 +346,7 @@ function trucks(M) {
   const T = M.fightT, wreck = Math.min(...M.vehicles.list.filter(v => v.tank && (v.dead || v.bailed) && v.s > 430).map(v => v.s), 500), len = M.pathOf('road').len;
   say(M, '트럭이다. 끝이 안 보여. 소총으로 바꿨다.', ['트럭', '소총']);
   [0, 1, 2].forEach(i => M.addVehicle({id: 'z' + i, type: 'zis_truck', path: 'road', s: 398 - i * 17, at: T + .2, speed: 8.5, stopAt: (wreck - 13 - i * 15) / len, crew: 1, troops: i ? 3 : 4, troopType: 'nk_rifle', hp: 60}));
-  const g = (id, path, n, from, delay, type = ['nk_rifle', 'nk_smg', 'nk_rifle']) => M.after(delay, () => M.spawnGroup({id, side: 'enemy', type, n, path, from, cols: 2, colGap: 3.4, gap: 5, ai: 'assault', alarmed: true, skill: .7}));
+  const g = (id, path, n, from, delay, type = ['nk_rifle', 'nk_smg', 'nk_rifle']) => M.pending.push({k: 'g', d: {id, side: 'enemy', type, n, path, from, delay: T + delay, cols: 2, colGap: 3.4, gap: 5, ai: 'assault', alarmed: true, skill: .7}});      // M.after 로 부르면 되감을 때 사라진다
   g('fr', 'right', 5, .34, 4); g('fl', 'left', 5, .36, 11); g('fm', 'mid', 5, .4, 19); g('fr2', 'right', 4, .34, 30); g('fl2', 'left', 3, .36, 40);
 }
 // 연락장교가 앞장서고 한 사람씩 뒤따른다. 논 가운데 기관총이 살아 있으면 모두 엎드린다.
@@ -508,7 +508,7 @@ function nightRoad(M) {
   // 첫닭이 울 무렵 하늘이 조금씩 밝아 온다
   const k = clamp((T - 78) / 16, 0, 1), G = M.gfx?.grade;
   if (G && M.exp0 == null) M.exp0 = G.exposure;
-  if (k > 0 && G) { M.env.setTime?.(k); G.exposure = M.exp0 * (1 + .7 * k); M.gfx.applyGrade?.() }
+  if (k > 0 && G) { M.env.setTime?.(k); M.gfx.grade.exposure = M.exp0 * (1 + .7 * k); M.gfx.applyGrade?.() }
 }
 const shadows = (id, path, n, from, t, o = {}) => ({when: {t}, do: 'spawn', group: {id, type: ['nk_rifle', 'nk_smg', 'nk_rifle'], n, path, from, gap: 4.6, cols: 1, jitter: 2, ai: 'assault', skill: .7, ...o}});
 const HAMAN = {
@@ -660,8 +660,7 @@ function hangBell(M) {
     S.seen.add(r.id); ring(M, true);
   };
   const done = M.shotDone;
-  M.shotDone = r => { test(r, r.end); return done.call(M, r) };
-  eachFrame(M, 'bell', m => { for (const r of m.shots?.live || []) test(r, r.round.p) });
+  M.shotDone = r => { const f = r.from, e = r.end, L = e ? Math.hypot(e[0] - f[0], e[1] - f[1], e[2] - f[2]) : 0; if (f && r.dir) test(r, r.dir.map((x, i) => f[i] + x * L)); return done.call(M, r) };
 }
 function ring(M, mine) {
   const F = M.flags;
@@ -673,7 +672,7 @@ function ring(M, mine) {
   if (mine) { M.tally.heavyHits++; M.emit('hit', {part: 'bell', dist: Math.round(Math.hypot(...B)), time: 0, chain: 1, special: true, kind: 'stopped', text: '종이 울렸습니다 ' + F.rings + '/3', id: 'bell'}) }
   // 종소리를 들은 학생들이 책상 뒤에서 일어나 돌아온다
   const L = living(M, STU).filter(a => a.ai === 'hold').slice(0, F.rings === 3 ? 3 : 2);
-  L.forEach((a, i) => M.after(.7 + i * .8, () => { a.ai = 'withdraw'; a.path = M.pathOf('home'); a.ps = a.path.near(a.pos.x, a.pos.z); a.po = (M.R() - .5) * 1.4; a.target = null; def(a, {v: 3.3}) }));
+  L.forEach((a, i) => M.after(.7 + i * .8, () => { a.ai = 'withdraw'; a.path = M.pathOf('home'); a.ps = a.path.near(a.pos.x, a.pos.z); a.po = (M.R() - .5) * 1.4; a.target = null; def(a, {v: 3.3}) }, true));
   const T = [['한 번. 앞줄이 일어섰다.', ['한 번']], ['두 번. 들었어, 돌아오고 있다.', ['두 번']], ['세 번! 모두 뒷문으로. 문 앞까지만 봐 주자.', ['세 번', '뒷문']]][F.rings - 1];
   say(M, ...T);
 }

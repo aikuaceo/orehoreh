@@ -44,7 +44,7 @@ export const Support = {
       || this.vehicles.list.some(v => v.side === 'ally' && !v.dead && !v.gone && Math.hypot(v.pos.x - q[0], v.pos.z - q[2]) < r);
   },
   // 그 자리가 물(깊이 30cm 넘게)인가. p = [x, y, z]
-  wetAt(p) { const w = this.waterAt(p[0], p[2]); return w != null && this.env.heightAt(p[0], p[2]) < w - .3 },
+  wetAt(p) { const w = this.waterAt(p[0], p[2]); return w != null && (this.env.heightAt(p[0], p[2]) < w - .3 || this.env.materialAt?.(p[0], p[2]) === 'water') },
   // 물이 있으면 물 높이, 없으면 땅 높이
   surfaceAt(x, z) { const h = this.env.heightAt(x, z), w = this.waterAt(x, z); return w != null && w > h ? w : h },
 
@@ -117,14 +117,14 @@ export const Support = {
     let v;
     try { v = await this.vehicles.make(s.type || 'f51') } catch { return }
     if (this.dead) return v.dispose?.();
-    this.scene.add(v.group); v.setSpin?.(140);
+    this.scene.add(v.group); v.setSpin?.(140); (this.flying ||= new Set()).add(v);
     const c = new THREE.Vector3(), n = new THREE.Vector3(); let t = 0;
     const at = (k, o) => o.set(x + Math.sin(k * 2.2 - 1.1) * 26 * dir, y - Math.sin(k * Math.PI) * 26, lerp(190, -460, k));
     const fly = () => {
       t += 1 / 60;
       const k = t / T;
-      if (this.dead) return;
-      if (k >= 1) { v.group.removeFromParent(); v.dispose?.(); return }
+      if (!this.flying.has(v)) return;
+      if (k >= 1) return this.clearSky(v);
       at(k, c); at(Math.min(1, k + .01), n);
       v.group.position.copy(c); v.group.lookAt(c.x * 2 - n.x, c.y * 2 - n.y, c.z * 2 - n.z);   // 앞이 -Z
       v.group.rotateZ(Math.sin(k * 5) * .22 * dir);
@@ -133,6 +133,9 @@ export const Support = {
     };
     fly();
   },
+
+  // 하늘의 비행기를 치운다: 다 지나갔을 때(그 하나), 되감을 때와 임무를 떠날 때(모두. 예약이 비워져 멈춘 채 하늘에 걸려 있었다)
+  clearSky(one) { for (const v of one ? [one] : [...(this.flying || [])]) { this.flying.delete(v); v.group.removeFromParent(); v.dispose?.() } },
 
   // ---------- 장소에 늘 있는 연기와 불 ---------- env.smoke[] 와 env.fires[] ({pos, size, dark})
   attachAmbience() {
@@ -145,6 +148,4 @@ export const Support = {
     const P = this.player.pos;
     return clamp(-Math.sin(Math.atan2(-(p.x - P.x), -(p.z - P.z)) - this.player.yaw), -1, 1);
   },
-  // 사선 위에 벽이 있는가
-  clearTo(p) { const e = this.player.pos; return !this.phys.blocked([e.x, e.y, e.z], p, L.STATIC) },
 };

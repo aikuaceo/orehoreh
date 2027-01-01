@@ -31,14 +31,14 @@ const NIGHTISH = pack(38, 36, 62), shade = (c, k) => k < 1 ? mix(mul(c, k), NIGH
 let TEX = null;
 const FLAT = {grass_summer: '#4c6954', grass_spring: '#658159', grass_autumn: '#776e4b', grass_winter: '#7a7762', dirt: '#776550', sand: '#928262', mud: '#594a3b', snow: '#cbd5df', ice: '#9dbccb', rock: '#74706a', city: '#827c72', cobble: '#7b756a', beach: '#bfab82', trench: '#574534', gravel: '#6b655b', ash: '#4a4440', soil: '#65523e', paddy_wet: '#587873', paddy_dry: '#88764a', paddy_ice: '#b0c5ce', water0: '#3c6f86'};
 async function loadTex() {                                   // 땅 무늬 한 장 → 이름별 픽셀 배열(못 읽으면 단색)
-  if (TEX) return TEX; const out = {};
-  try {
+  if (TEX) return TEX; const out = {}; let ok = false;
+  for (let n = 0; n < 7 && !ok; n++) try {
     const idx = await (await fetch(new URL('index.json', URL0))).json(), im = await createImageBitmap(await (await fetch(new URL('tex.png', URL0))).blob(), {colorSpaceConversion: 'none'});
-    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0);
-    for (const [k, d] of Object.entries(idx)) if (d.rect) out[k] = {px: new Uint32Array(g.getImageData(...d.rect).data.buffer.slice(0)), pal: d.pal.map(hx)};
-  } catch { /* 아래 기본값 */ }
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0); im.close?.();
+    for (const [k, d] of Object.entries(idx)) if (d.rect) out[k] = {px: new Uint32Array(g.getImageData(...d.rect).data.buffer.slice(0)), pal: d.pal.map(hx)}; ok = true;
+  } catch (e) { if (e?.name !== 'InvalidStateError' || n > 5) break; await new Promise(r => setTimeout(r, 700)); }      // 아이폰에서 그림을 맡는 과정이 새로 켜지는 사이면 잠깐 뒤에 다시. 그래도 안 되면 아래 기본값(단색)
   for (const [k, v] of Object.entries(FLAT)) out[k] ||= {px: new Uint32Array(N * N).fill(hx(v)), pal: [mul(hx(v), .88), hx(v), mul(hx(v), 1.08), mul(hx(v), 1.18), mul(hx(v), .95)]};
-  return TEX = out;
+  if (ok) TEX = out; return out;      // 못 읽은 단색은 붙잡아 두지 않는다: 다음 전투에서 다시 읽는다
 }
 // 가장자리를 손으로 그린 듯 흔드는 64x64 표: 풀(위아래로 뾰족)과 흙(부드러움)
 const J = 64, JG = new Float32Array(J * J), JS = new Float32Array(J * J);

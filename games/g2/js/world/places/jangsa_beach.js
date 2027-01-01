@@ -3,6 +3,7 @@ import { clamp, lerp, smooth } from '../kit/kit.js';
 import { mood, breakables, poleLine, haze, farBags, alias, rock } from '../kit/kit_g2env_d.js';
 import { plumes, skyZoom } from '../kit/kit_g2env_b.js';
 import { deckNest } from '../kit/kit_g2env_d_nest.js';
+import { hooks } from '../kit/kit_g2env_e.js';
 import { lst } from '../kit/kit_g2env_f_port.js';
 import { sea } from '../kit/sea.js';
 import { settle } from '../kit/kit_g2env_f_spots.js';
@@ -54,7 +55,7 @@ export async function build(k) {
   haze(k, [[0, .2, -68, 150, 4.5, .26], [-50, .2, -74, 120, 6, .24], [55, .2, -74, 120, 6, .24], [0, 2, -146, 220, 11, .22], [-90, 10, -250, 200, 22, .30], [100, 10, -262, 200, 22, .30], [0, 34, -330, 420, 44, .42]], { color: M.mist }); (k.fireSpots ||= []).push({ pos: [-70, gy(-70, -236) + 1, -236], size: 1.6, smoke: .3 }, { pos: [58, gy(58, -262) + 1, -262], size: 1.6, smoke: .3 }, { pos: [-43, gy(-43, -139) + .8, -139], size: 1.4, smoke: .3 });
   await k.flush({ wet: v.weather === 'clear' ? .2 : .6 }); skyZoom(k, { con: 1.6 }); B.build();
   const sway = t => ({ y: .13 * Math.sin(t * .84) + .06 * Math.sin(t * 1.43 + 1), pitch: .012 * Math.sin(t * .84 + .5) + .005 * Math.sin(t * 1.9), roll: .016 * Math.sin(t * .60 + .7) });
-  settle(k, { skip: /^(rope|students|lane|out|beach|rail|boat|ship)/ }); const env = k.finish({ player: { pos: [0, ey, 0], yaw: -.02, pitch: -.055, yawRange: [-.60, .60], pitchRange: [-.36, .26] }, photo: { pos: [-6, ey + 4, 6], look: [4, 2, -90], fov: 46 }, grade: M.grade }); rock(k, env, sway, { ey }); env.nestMaterial = 'steel'; env.seaAt = (x, z) => S.at(x, z, S.time || 0); return env;
+  settle(k, { skip: /^(rope|students|lane|out|beach|rail|boat|ship)/ }); const env = k.finish({ player: { pos: [0, ey, 0], yaw: -.02, pitch: -.055, yawRange: [-.60, .60], pitchRange: [-.36, .26] }, photo: { pos: [-6, ey + 4, 6], look: [4, 2, -90], fov: 46 }, grade: M.grade, ...hooks(k) }); rock(k, env, sway, { ey }); env.nestMaterial = 'steel'; env.seaAt = (x, z) => S.at(x, z, S.time || 0); return env;
 }
 // 그물 말리는 덕: 말뚝 여섯에 그물을 걸쳐 둔 어촌 물건
 function net(k, x, z, yaw) {

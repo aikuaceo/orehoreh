@@ -82,8 +82,8 @@ export function march(w, g) {
 
 // ── 부대 상태 갱신(4틱마다) ──
 export function updateGroup(w, g) {
-  let x = 0, y = 0, n = 0, hp = 0, mh = 0, lag = 0, ln = 0, sp = 1e9, armor = 0, br = 0; const U = g.units;
-  for (let k = U.length - 1; k >= 0; k--) { const u = U[k]; if (!u.live) { if (u.st === S.GONE) U.splice(k, 1); continue; } if (u.st === S.WOUND) continue; x += u.x; y += u.y; n++; hp += u.hp; mh += u.maxHp; br += u.veh ? 1 : u.breath; const v = u.veh ? u.veh.def.spd : u.def.walk * u.spdMul; if (v < sp && !(u.veh && u.veh.def.still)) sp = v; if (u.veh) armor++; else if (g.moving) { const dx = u.gx - u.x, dy = u.gy - u.y; lag += Math.sqrt(dx * dx + dy * dy); ln++; } }
+  let x = 0, y = 0, n = 0, hp = 0, mh = 0, lag = 0, ln = 0, sp = 1e9, armor = 0, br = 0, ld = 0; const U = g.units;
+  for (let k = U.length - 1; k >= 0; k--) { const u = U[k]; if (!u.live) { if (u.st === S.GONE) U.splice(k, 1); continue; } if (u.st === S.WOUND) continue; x += u.x; y += u.y; n++; hp += u.hp; mh += u.maxHp; br += u.veh ? 1 : u.breath; if (u.leader >= 0) ld = .1; const v = u.veh ? u.veh.def.spd : u.def.walk * u.spdMul; if (v < sp && !(u.veh && u.veh.def.still)) sp = v; if (u.veh) armor++; else if (g.moving) { const dx = u.gx - u.x, dy = u.gy - u.y; lag += Math.sqrt(dx * dx + dy * dy); ln++; } }
   g.lost = Math.max(0, g.lastN - n); g.lastN = n; g.n = n; g.hp = hp; g.maxHp = mh || 1; g.armor = armor; g.lag = ln ? lag / ln : 0; if (!n) { if (!U.length && !(g.due > 0)) g.gone = true; return; } // 지침: 적을 앞에 두고 공격 모드로 20초 넘게 몰아붙이면 소대가 지친다(때리는 힘은 줄고 더 다친다). 방어 모드로 서면 몇 초 만에 풀린다
   if (g.side === 0 && !g.ally && g.kind !== 'convoy') { const q = DT * 4; g.fat = g.mode !== 'attack' ? Math.max(0, (g.fat || 0) - q * 3.5) : g.thd < 240 ? Math.min(50, (g.fat || 0) + q) : Math.max(0, (g.fat || 0) - q * .5); g.tired = clamp((g.fat - 20) / 25, 0, 1) * w.tireK; }
   g.breath = br / n * (1 - .62 * (g.tired || 0)); if (g.side === 0 && !g.ally && g.breath < .42 && g.mode === 'attack' && w.t > (g.pantT || 0)) { g.pantT = w.t + 24; const u = U.find(u => u.live && !u.veh && u.st === S.FREE); w.say(u, 'defend', 1, '숨 좀 고릅시다!'); w.out('tired', {squad: g.name, breath: g.breath}); } g.cx = x / n; g.cy = y / n; g.spd = sp < 1e8 ? sp * 1.12 : 50;
@@ -91,7 +91,7 @@ export function updateGroup(w, g) {
   const L = w.live[1 - g.side], m = w.liveN[1 - g.side]; let bd = 1e18, bv = 1e18, bu = null, tx = 0, ty = 0, tn = 0; const seek = g.side === 1 && g.kind === 'wave' && g.order !== 'hold'; for (let k = 0; k < m; k++) { const t = L[k]; if (t.civ) continue; const dx = t.x - g.cx, dy = t.y - g.cy, d2 = dx * dx + dy * dy; let v = d2; if (seek && d2 > 14400 && t.g && t.g.n > 3 && (t.st === S.WOUND || (t.x - t.g.cx) * (t.x - t.g.cx) + (t.y - t.g.cy) * (t.y - t.g.cy) > 40000)) v = d2 * 4 + 90000;   /* 물결은 길 위의 한 사람보다 무리를 찾아간다 */ if (v < bv) { bv = v; bd = d2; bu = t; } if (d2 < 230400) { const q = 1 / (40 + Math.sqrt(d2)); tx += dx * q; ty += dy * q; tn++; } }
   g.thd = Math.sqrt(bd); g.thu = bu; g.thn = tn; if (tn) { const l = Math.hypot(tx, ty) || 1; g.thx = tx / l; g.thy = ty / l; }
   // 사기: 잃으면 떨어지고, 지휘관·나팔·시간이 올린다
-  if (g.lost) g.morale -= g.lost * (g.side ? 26 : 15) / Math.sqrt(Math.max(4, g.max)); g.morale = clamp(g.morale + (g.mode === 'defend' ? .26 : .1) + (g.bugle > 0 ? .8 : 0), 0, 100); if (g.bugle > 0) g.bugle -= DT * 4;
+  if (g.lost) g.morale -= g.lost * (g.side ? 26 : 15) / Math.sqrt(Math.max(4, g.max)); g.morale = clamp(g.morale + (g.mode === 'defend' ? .26 : .1) + ld + (g.bugle > 0 ? .8 : 0), 0, 100); if (g.bugle > 0) g.bugle -= DT * 4;
   if (g.broken > 0) { g.broken -= DT * 4; if (g.broken <= 0) { g.morale = Math.max(g.morale, 46); g.moving = false; g.ph = 0; g.phT = 0; } } else if (g.side === 1 && !g.fanatic && !armor && g.morale < 13 && g.n >= 2 && g.n < g.max * .62 && !w.stage.noRout) rout(w, g);
   if (g.dirty) layout(g); if (g.side === 1 || g.ally) foeOrder(w, g); else ownOrder(w, g);
   // 앞쪽: 위협이 있으면 그쪽을 천천히 바라본다

@@ -2,7 +2,7 @@
 //   node ios/build.mjs [나올 폴더]                                대문과 세 게임을 모두 담은 앱
 //   node ios/build.mjs [나올 폴더] --only g1|g2|g3 [--release]    게임 하나만 담은 앱: 대문 없이 켜자마자 그 게임이 열린다. 이름표(id), 홈 화면의 이름, 아이콘이 게임마다 따로여서 모두 함께 깔아 둘 수 있다
 //     그냥 만들면 시험 앱이다: 이름 끝에 '시험'이 붙고 제목 화면에 '발열 점검' 단추(android/trial.js)가 있다. --release 를 주면 둘 다 빠지고 이름표 끝의 .test 도 빠진다(안드로이드의 build.mjs 와 같다).
-//     --release 는 아직 시연뿐인 '함께하기'(후원 영상, 마음 보태기)도 닫는다. 안드로이드의 --release 와 같다
+//     --release 는 아직 시연뿐인 '함께하기'(후원 영상, 마음 보태기)도 뺀다: 여는 길을 모두 닫고 그 파일(shared/record_give.js)을 담지 않는다. 안드로이드의 --release 와 같다
 //   나올 폴더를 주지 않으면 ios/build/web. 폴더의 이름은 web 이어야 한다. Xcode 는 ios/build 만 보므로, 다른 곳에 묶는 것은 살펴볼 때뿐이다. 먼저 묶어 둔 것은 지우고 새로 묶지만, 이 도구가 만들지 않은 것이 그 자리에 있으면 지우지 않고 멈춘다
 //   ① tools/pack_hub.mjs 로 대문을, tools/assemble.mjs 로 게임을 묶는다
 //   ② 여러 게임에 똑같이 든 파일은 한 벌만 담는다(안드로이드의 assets/same.txt 와 같은 일)
@@ -53,12 +53,14 @@ if (trial) { const page = path.join(stage, only, 'index.html'), js = path.join(s
   s = swap(s, 'position:fixed;right:8px;top:8px;', 'position:fixed;right:' + corner + ';top:' + corner + ';', 'trial.js 의 단추 자리');
   fs.writeFileSync(js, s); fs.writeFileSync(page, swap(fs.readFileSync(page, 'utf8'), main, main + '\n<script type="module" src="./trial.js"></script>', only + ' 의 index.html')); }
 
-// 정식 출시용: 아직 시연뿐인 '함께하기'(후원 영상 자리, 결제하지 않는 마음 보태기)를 닫는다. 앱스토어는 시연이라고 적힌 화면이나 움직이지 않는 결제 화면이 든 앱을 돌려보내고(심사 지침 2.1), 놀이하는 사람에게도 헛된 부탁이 된다.
-// index.html 에 '정식으로 내는 앱'이라는 표를 한 줄 넣으면 기록 화면(shared/record_ui.js 의 STORE)이 그것을 보고 열지 않는다. 안드로이드(android/build.mjs)도 같은 표를 쓴다
+// 정식 출시용: 아직 시연뿐인 '함께하기'(후원 영상 자리, 결제하지 않는 마음 보태기)를 뺀다. 앱스토어는 시연이라고 적힌 화면이나 움직이지 않는 결제 화면이 든 앱을 돌려보내고(심사 지침 2.1), 숨겨 두기만 한 기능도 받지 않는다(2.3.1). 놀이하는 사람에게도 헛된 부탁이 된다.
+// index.html 에 '정식으로 내는 앱'이라는 표를 한 줄 넣으면 기록 화면(shared/record_ui.js 의 STORE)이 그것을 보고 열지 않는다. 그 화면의 파일은 지운다. 안드로이드(android/build.mjs)도 같은 표를 쓰고 같은 파일을 뺀다
 if (release) { const page = path.join(stage, only, 'index.html'), main = '<script type="module" src="./js/main.js"></script>', file = n => fs.readFileSync(path.join(stage, only, 'shared', n), 'utf8');
   fs.writeFileSync(page, swap(fs.readFileSync(page, 'utf8'), main, '<meta name="store" content="apple">\n' + main, only + ' 의 index.html'));
   if (!file('record_ui.js').includes('meta[name="store"]') || !file('record.js').includes('STORE')) die('기록 화면이 정식이라는 표를 보지 않습니다. shared/record_ui.js 의 STORE 를 살펴 주세요.');      // 표만 있고 보는 쪽이 없으면 시연 화면이 그대로 나간다
-  console.log("정식 출시용: 시연뿐인 '함께하기'를 닫는 표를 넣음"); }
+  const js = fs.readdirSync(path.join(stage, only), {recursive: true}).map(String).filter(f => /\.m?js$/.test(f)), read = f => fs.readFileSync(path.join(stage, only, f), 'utf8'), demo = js.filter(f => /후원사 영상이 들어갈 자리입니다|결제하지 않습니다|마음 보태기|시연이라/.test(read(f))); if (demo.length !== 1) die(`시연뿐인 '함께하기'가 든 파일이 ${demo.length}개입니다(꼭 하나여야 합니다). shared/record_give.js 를 살펴 주세요.`);
+  const name = path.basename(demo[0]), tied = js.filter(f => [...read(f).matchAll(/(?:\bfrom|\bimport)\s*(["'])([^"'\n]+)\1/g)].some(m => path.posix.basename(m[2]) === name)); if (tied.length) die(`${name} 을 처음부터 부르는 파일이 있어 뺄 수 없습니다: ${tied.join(' ')}. 나중에 부르게(import()) 해 주세요.`);      // 처음부터 함께 불리는 파일을 빼면 게임이 열리지 않는다
+  fs.rmSync(path.join(stage, only, demo[0])); console.log(`정식 출시용: 시연뿐인 '함께하기'를 닫는 표를 넣고 그 파일(${demo[0]})을 뺌`); }
 
 // ── ②③ 한 벌만 담기, 이름 적기
 const walk = (d, pre = '') => fs.readdirSync(d, {withFileTypes: true}).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : e.isFile() && !e.name.startsWith('.') ? [pre + e.name] : []);

@@ -396,6 +396,7 @@ def inside(path, which, store):
     way = [x.replace('UIInterfaceOrientation', '') for x in p.get('UISupportedInterfaceOrientations', [])]
     # 시연뿐인 '함께하기'가 열리는 게임: index.html 에 정식이라는 표가 없거나, 기록 화면이 그 표를 보지 않으면 열린다(build.mjs 가 --release 에서만 표를 넣는다)
     give = [g for g in parts if g != 'hub' and not ('<meta name="store" content="apple">' in text(f'{g}/index.html') and 'meta[name="store"]' in text(f'{g}/shared/record_ui.js') and text(f'{g}/shared/record.js').count('STORE') > 3)]
+    code = [g for g in parts if any(re.search('후원사 영상이 들어갈 자리입니다|결제하지 않습니다|마음 보태기|시연이라', text(n)) for n in names if n.startswith(g + '/') and re.search(r'\.m?js$', n))]      # 그 화면의 코드(shared/record_give.js)가 담긴 곳. 정식 출시용에는 아예 없어야 한다
     icon = ((p.get('CFBundleIcons') or {}).get('CFBundlePrimaryIcon') or {}).get('CFBundleIconName')
     want = {'이름표': (p.get('CFBundleIdentifier'), ID + (f'.{which}' if one else '') + ('.test' if test else '')),
             '이름': (p.get('CFBundleDisplayName'), (NAME[which] + (' 시험' if test else '')) if one else '지켜낸 사람들'),
@@ -405,7 +406,8 @@ def inside(path, which, store):
             '돌아올 자리의 이름표': (p.get('NSUserActivityTypes'), [f"{p.get('CFBundleIdentifier')}.at"]),
             '담긴 것': (parts, [which] if one else ['g1', 'g2', 'g3', 'hub']),
             '발열 점검': (trial, [f'{which}/trial.js'] if test else []),
-            "시연뿐인 '함께하기'": (bool(give), not store)}
+            "시연뿐인 '함께하기'": (bool(give), not store),
+            '그 화면의 코드': (code, [] if store else parts)}
     bad = [f'{k} {a}(바라던 것 {b})' for k, (a, b) in want.items() if a != b]
     if one:
         if ('trial.js' in text(f'{which}/index.html')) != test:

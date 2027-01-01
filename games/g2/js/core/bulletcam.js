@@ -7,7 +7,7 @@ const ROOM=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[.7,0,.7],[-.7,0,.7],[.7,0,-.7],[-
 const LEAD=6, TAIL=6;                                                     // 느리게 보여 주는 첫 구간·마지막 구간(m)
 export class BulletCam{
   constructor(M){ this.M=M; this.eye=V(); this.dim=0; this.on=false; this.used=false; this.last=-9; this.k=0; this.build() }
-  reset(){ this.on=false; this.shot=null; this.hit=null; this.who=null; this.M.fxv.zoom=0; this.M.fxv.dof=0; this.M.fxv.exposure=1 }
+  reset(){ this.on=false; this.last=-9; this.shot=null; this.hit=null; this.who=null; this.M.fxv.zoom=0; this.M.fxv.dof=0; this.M.fxv.exposure=1 }
   dispose(){ this.scene.traverse(o=>{ o.geometry?.dispose(); o.material?.dispose?.() }); this.mat.map?.dispose() }
   build(){ const s=this.scene=new THREE.Scene(), cam=this.cam=new THREE.PerspectiveCamera(46,.46,.01,30); this.sun=new THREE.DirectionalLight(0xffffff,3); this.hemi=new THREE.HemisphereLight(0xcfdde6,0x5a4a38,.9); s.add(this.sun,this.sun.target,this.hemi);
     const cv=document.createElement('canvas'); cv.width=128; cv.height=256; const x=cv.getContext('2d'); const g=x.createLinearGradient(0,0,0,256); g.addColorStop(0,'#d79460'); g.addColorStop(.5,'#c8804a'); g.addColorStop(1,'#a8683a'); x.fillStyle=g; x.fillRect(0,0,128,256); for(let i=0;i<220;i++){ x.fillStyle=`rgba(${i%2?255:60},${i%2?215:35},${i%2?170:15},${.03+Math.random()*.05})`; x.fillRect(0,Math.random()*256,128,1) } // 강선 자국

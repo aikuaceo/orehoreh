@@ -12,7 +12,7 @@ export function dawnTime(k, { grade, moon = null, stars = null, dir = [.80, .15,
     U.uSkyGain.value = g0 * lerp(1, 1 + (gain - 1) * kk, Math.pow(s, 1.25)); U.uSkyTint.value.fromArray(mix(t0, tint, s)); U.uHazeC.value.fromArray(mix(h0, hazeColor, s * (hook ? 1 : .5))); U.uDawn.value.z = smooth(.06, .85, q) * (hook ? 1 : .4);
     if (moon) { moon.userData.U.uC.value.copy(m0).multiplyScalar(lerp(1, .32, s)); moon.userData.U.uH.value = mh * (1 - s) } if (stars) stars.userData.U.uK.value = s0 * (1 - smooth(.04, .45, q));
     const up = q > .42, w = smooth(.42, .95, q), I = up ? lerp(p0 * .3, power, w) : lerp(p0, p0 * .3, q / .42), C = up ? mix(c0, color, smooth(.42, .62, q)) : c0, dd = up ? D : d0;
-    S.color.fromArray(C); S.intensity = I; S.position.set(dd[0], dd[1], dd[2]).multiplyScalar(150); k.light.dir?.set?.(dd[0], dd[1], dd[2]); H.intensity = i0 * lerp(1, hemi, s); H.color.fromArray(mix(hc0, hemiSky, s));
+    S.color.fromArray(C); S.intensity = I; S.position.set(dd[0], dd[1], dd[2]).multiplyScalar(150); k.light.dir?.set?.(dd[0], dd[1], dd[2]); H.intensity = k._h0 = i0 * lerp(1, hemi, s); H.color.fromArray(k._hc = mix(hc0, hemiSky, s));
     const ei = e0 * lerp(1, 1 + (env - 1) * kk, s), g = E?.grade; if (k.group.parent) k.group.parent.environmentIntensity = ei; k.light.envIntensity = ei;
     if (g) { g.exposure = lerp(G0.exposure ?? 1, exposure, s); g.sat = lerp(G0.sat ?? 1, sat, s); if (g.fog) { g.fog.color = mix(F0.color, fogColor, s); if (F0.sun) g.fog.sun = mix(F0.sun, fogSun, s); if (F0.lowColor) g.fog.lowColor = mix(F0.lowColor, fogColor.map(v => v * 1.35), s) } }
     hook?.({ dir: dd, color: C, intensity: I, envIntensity: ei, grade: g });

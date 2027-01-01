@@ -18,14 +18,15 @@ export function initEvents(w) {
 }
 export function stepEvents(w) {
   for (const e of w.evList) {
-    if (e.done || (e.at !== undefined && w.t < e.at) || !whenOk(w, e.when)) continue; if (e.until && whenOk(w, e.until)) { e.done = true; continue; }   // until: 이 조건이 맞으면 더는 일어나지 않는다 if (e.delay && !e.dl) { e.dl = w.t + e.delay; e.at = e.dl; continue; }
+    if (e.done || (e.at !== undefined && w.t < e.at) || !whenOk(w, e.when)) continue; if (e.until && whenOk(w, e.until)) { e.done = true; continue; }   // until: 이 조건이 맞으면 더는 일어나지 않는다
+    if (e.delay && !e.dl) { e.dl = w.t + e.delay; e.at = e.dl; continue; }
     if (e.every && ++e.k < (e.times || 99)) e.at = w.t + e.every; else e.done = true; runEvent(w, e);
   }
 }
 // to: 'ours' = 그 순간 우리가 가장 몰려 있는 곳
 const spot = (w, e) => { if (e.to === 'ours') { const c = cluster(w, 0, 84, 3); if (c) return {x: c.x, y: c.y, r: (e.r || 2.8) * T}; } const z = typeof e.to === 'string' ? w.zones[e.to] : null; return z ? {x: z.x, y: z.y, r: z.r} : e.to ? {x: e.to[0] * T, y: e.to[1] * T, r: (e.to[2] || 4) * T} : {x: w.cam.x, y: w.cam.y, r: 160}; };
 export function runEvent(w, e) {
-  if (e.banner) w.out('banner', {title: e.banner, sub: e.sub || '', kind: e.kind || 'info'}); if (e.say) w.out('radio', {who: e.who || '중대 본부', text: e.say}); const f = DO[e.do]; if (f) f(w, e, spot(w, e)); else if (e.do) console.warn('모르는 사건', e.do);
+  if (e.banner) w.out('banner', {title: e.banner, sub: e.sub || '', kind: e.kind || 'info'}); if (e.say) w.out('radio', {who: e.who || '중대 본부', text: e.say}); if (e.sfx) w.emit(e.sfx, w.cam.x, w.cam.y); const f = DO[e.do]; if (f) f(w, e, spot(w, e)); else if (e.do) console.warn('모르는 사건', e.do);
 }
 const foeGroups = (w, e) => w.groups.filter(g => g.side === 1 && g.n && (e.wave === undefined || e.wave === 'all' || [].concat(e.wave).includes(g.wave)));
 const DO = {

@@ -93,7 +93,7 @@ export async function createFX({ THREE, scene, camera, renderer = null, quality 
     setQuality(q) { core.quality = q; core.low = q === 'low'; k.weather.refresh(); for (const s of systems) s.setQuality?.(q); },
     update(dt, timeScale = 1) {
       dt = Math.min(dt, .1); const d = dt * timeScale; core.time += d;
-      if (core.time > 900 && !casts.size) { const s = core.time; core.time = 0; for (const p of core.pools) p.shift(s); }   // 오래 켜 두어도 시각 정밀도를 지킨다
+      if (core.time > 3600 && !casts.size) { const s = core.time; core.time = 0; for (const p of core.pools) p.shift(s); }   // 오래 켜 두어도 시각 정밀도를 지킨다
       U.uTime.value = core.time; stage(); toon.seeAt(camera); k.swords.small.reset(); for (const c of [...casts]) c.tick(d); for (const s of systems) s.update?.(d, camera); k.swords.small.flush(); for (const p of core.pools) p.sweep(core.time); k.S.update(); k.screen.update(camera, dt); k.weather.update(d, camera);
     },
     // 셰이더를 미리 굽고 그림을 올려 첫 시전에서 끊기지 않게 한다

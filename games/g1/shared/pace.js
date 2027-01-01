@@ -59,6 +59,8 @@ export const pace = W.__pace = {
   // 화면 크기에 알맞은 배율: 기기의 배율과 cap 가운데 작은 것에서, 화소가 max 를 넘지 않게 줄인다
   dpr(w, h, cap = 2, max = MAXPX) { return Math.max(.75, Math.min(W.devicePixelRatio || 1, cap, Math.sqrt(max / Math.max(1, w * h)))) },
   read() { if (Phone) read(); return st },
+  // 사람이 그림 품질을 고르면, 그때부터 주소의 q(꺼진 뒤 가볍게 다시 열 때 붙는다)를 보지 않는다
+  free(Q) { if (!Q?.has('q')) return; Q.delete('q'); try { const u = new URL(location.href); u.searchParams.delete('q'); history.replaceState(history.state, '', u) } catch {} },
   // ⑤ 파일이 모두 전화기 안에 있어 1초쯤 걸린다. 점검하는 동안(hold)에는 쌓이는지를 보아야 하므로 하지 않는다. 인터넷으로 연 게임에서는 다시 받게 될 수 있어 하지 않는다
   fought() { fought++ }, get stale() { return !!Phone && !hold && (fought >= EVERY || fought > 0 && !!st && (!!st.low || st.avail > 0 && st.avail < 700)) },
   renew(state) { if (hold) return false; try { sessionStorage.setItem(AGAIN, JSON.stringify({t: Date.now(), p: location.pathname, state, bags: {...back?.bags, ...bags}}))      /* 이번에 꺼내 쓰지 않은 보따리도 다음으로 넘긴다 */ } catch { return false } location.reload(); return true },

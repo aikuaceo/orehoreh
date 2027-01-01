@@ -2,9 +2,9 @@ import {HEROES, recordsFor, alliesOf, outside, heroById, groupById, josa, TOGETH
 import {PHASES, BATTLES, byId} from './campaign.js';
 import {NATIONS, nationOf, storiesOf} from './nations.js';
 import {audio} from './audio.js';
-import {h, clamp, won, icon, mind, remembered, mount, tap, head, sheet, STORE} from './record_ui.js';
+import {h, clamp, won, icon, mind, remembered, mount, tap, head, STORE} from './record_ui.js';
 import {pagesOf, battleMap, flagBox, nameOf, when, full} from './record_pages.js';
-import {tally, tallyHeight, film} from './record_scenes.js';
+import {tally, tallyHeight} from './record_scenes.js';
 export {remembered};
 const session = {shown: 0, quiet: false, last: null};
 globalThis.__pace?.carry?.('record', session); session.last = null;
@@ -151,6 +151,7 @@ box.onkey = e => { if (['Enter', ' ', 'ArrowRight'].includes(e.key)) go(); };
 box.onesc = go; box.atEnd(go); setTimeout(go, 3900);
 });
 }
+const fell = e => console.error('기록 화면에서 잘못이 나 여기서 닫음', e);
 export function showRecord(a, more) {
 const o = typeof a === 'string' ? {...more, battleId: a} : {...a};
 const b = byId(o.battleId ?? o.battle ?? o.id), win = o.won ?? o.win ?? true;
@@ -158,6 +159,7 @@ let box;
 const run = async () => {
 const res = {remembered: [], giving: null, skipped: false};
 if (!b) return res;
+try {
 box = mount(o, `${b.name}의 기록`);
 audio.stopMusic(.9); audio.ambient('wind', {vol: .25, fade: 2});
 audio.preload(['bell']);
@@ -166,106 +168,23 @@ if (!box.alive) return res;
 await silence(box, b);
 if (!box.alive) return res;
 audio.music('memorial', {fade: 3, vol: .85});
-const invite = win && !STORE && o.giving !== false && session.shown < 2 && !session.quiet;
+const invite = win && !STORE && o.giving !== false && session.shown < 2 && !session.quiet; if (invite) giving().catch(() => {});
 const r = await book(box, recordsFor(b.id), {last: invite ? '다음으로' : '마치기'});
 res.skipped = r === 'close'; res.remembered = remembered();
 if (r === 'end' && invite && box.alive) {
 session.shown++; res.giving = await give(box);
 if (res.giving.choice === 'next') session.quiet = true;
 }
+} catch (e) { fell(e); res.skipped = true; }
 session.last = {id: b.id, at: performance.now(), giving: res.giving || {choice: 'next', declined: true, shown: false}};
 audio.stopMusic(1.4); audio.ambient(null, {fade: 1.4});
-box.close(); o.onDone?.(res);
+box?.close(); o.onDone?.(res);
 return res;
 };
 return Object.assign(run(), {close() { box?.close(); }});
 }
-const WHO = '살아 계신 참전유공자와 홀로 남은 배우자, 그리고 참전국의 참전용사와 후손에게 전합니다. 방금 본 분 개인에게 가는 돈은 아닙니다.';
-const ZERO = '오레의 몫은 0원입니다. 결제 수수료와 전달 비용은 장부에 공개합니다.';
-const TEEN = '만 19세 미만은 결제할 수 없습니다. 영상과 이름 기억하기는 할 수 있습니다.';
-const MIN = 1000, MAX = 100000, SUMS = [3000, 5000, 10000];
-const demo = () => h('span', {class: 'rec-demo'}, '시연');
-function ledger(box) {
-const rows = [['받은 돈', '0원'], ['결제 수수료', '0원'], ['전달 비용', '0원'], ['전한 돈', '0원'], ['전한 곳', '아직 없음'], ['오레의 몫', '0원']];
-sheet(box, '장부', [
-h('p', {}, demo(), ' 이 화면은 시연이라 장부가 비어 있습니다.'),
-h('table', {class: 'rec-ledger'}, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('th', {scope: 'row'}, k), h('td', {}, v))))),
-h('p', {class: 'sm'}, '정식 서비스에서는 받은 돈과 전한 돈, 그 사이에 든 비용을 달마다 이 표에 적어 누구나 볼 수 있게 합니다. 돈을 받아 전하는 단체에도 운영비가 듭니다. 그 몫도 여기에 함께 적습니다.')]);
-}
-function give(box, back = '') {
-return new Promise(done => {
-const on = back || '다음으로';
-const end = r => { box.onesc = box.onkey = null; done(r); };
-const lead = (title, ...text) => h('div', {class: 'g-lead'}, h('h2', {class: 'rec-title'}, title), text);
-const frame = (kind, ...kids) => {
-box.onkey = null;
-box.set(h('div', {class: 'rec-give ' + kind}, head(box, [h('b', {}, '함께하기'), demo()], null), h('div', {class: 'rec-give-body rec-roll'}, h('div', {class: 'g-in'}, kids)),
-h('div', {class: 'rec-give-foot'}, h('p', {}, h('b', {}, '받는 분 '), WHO), h('p', {}, ZERO, ' ', tap('text inline', '장부 보기', () => ledger(box))), h('p', {}, TEEN))));
-box.el.focus({preventScroll: true});
-};
-box.atEnd(() => end({choice: 'next'}));
-choose();
-function choose() {
-const three = [['후원 영상 보기', '15초 영상을 봅니다. 도중에 나가도 됩니다.', video], ['마음 보태기', '보낼 금액을 직접 고릅니다.', amount], [on, back ? '책꽂이로 돌아갑니다.' : '그대로 계속합니다.', () => end({choice: 'next'})]];
-box.onesc = () => end({choice: 'next'});
-frame('choose', lead('마음 가는 대로 골라 주세요', h('p', {class: 'rec-note'}, '하지 않아도 괜찮습니다. 무엇을 골라도 게임은 달라지지 않습니다.')),
-h('div', {class: 'g-three'}, three.map(([t, s, f]) => tap('choice', '', f, {'aria-label': `${t}. ${s}`, kids: [h('b', {}, t), h('span', {}, s)]}))));
-box.say('함께하기. 세 가지 가운데 고를 수 있습니다. 하지 않아도 괜찮습니다.');
-}
-function video() {
-const T = 15000, t0 = performance.now(), cv = h('canvas', {'aria-hidden': 'true'}), sec = h('span', {class: 'sec'}, '15초'), bar = h('i', {class: 'bar'});
-let left = false;
-const quit = () => { if (!left) { left = true; choose(); } };
-box.onesc = quit;
-box.set(h('div', {class: 'rec-film', role: 'group', 'aria-label': '후원 영상 자리'}, cv, h('div', {class: 'f-top'}, demo(), sec, tap('quiet', '그만 보기', quit)), h('p', {class: 'f-cap'}, '후원사 영상이 들어갈 자리입니다'), bar));
-box.say('시연 영상이 나옵니다. 15초이며 언제든 그만 볼 수 있습니다.');
-(function loop() {
-if (left || !box.alive) return;
-const t = Math.min(1, (performance.now() - t0) / T);
-film(box, cv, box.calm ? .8 : t); sec.textContent = Math.ceil((1 - t) * T / 1000) + '초'; bar.style.transform = `scaleX(${t})`;
-if (t < 1) return requestAnimationFrame(loop);
-left = true; seen();
-})();
-}
-function seen() {
-const go = () => end({choice: 'video', watched: true});
-box.onesc = go;
-frame('done', lead('영상이 끝났습니다',
-h('p', {class: 'rec-deed'}, '정식 서비스에서는 영상 한 편을 끝까지 볼 때마다, 후원사가 미리 정한 금액을 등록된 비영리단체에 직접 보냅니다. 그 돈은 오레를 거치지 않습니다.'),
-h('p', {class: 'rec-note'}, '지금은 시연이라 실제로 보내지는 돈이 없습니다.')), h('div', {class: 'g-go'}, tap('main', on, go, {}, 'ui_confirm')));
-}
-function amount() {
-let val = null, own = false, typed = '';
-const ok = tap('main', '계속', () => paid(val), {disabled: true}, 'ui_confirm'), show = h('output', {class: 'g-show'}), note = h('p', {class: 'g-msg', 'aria-live': 'polite'});
-const sums = [...SUMS.map(c => tap('sum', won(c) + '원', () => { own = false; val = c; paint(); })), tap('sum', '직접 입력', () => { own = true; typed = ''; paint(); })];
-const put = k => {
-if (k === '지움') typed = typed.slice(0, -1);
-else if (!(typed === '' && /^0+$/.test(k))) typed = (typed + k).slice(0, 6);
-paint();
-};
-const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '지움'].map(k => tap('key', k, () => put(k), k === '지움' ? {'aria-label': '한 자리 지우기'} : {}));
-const pad = h('div', {class: 'g-pad'}, show, h('div', {class: 'g-keys'}, keys));
-function paint() {
-if (own) { const n = +typed || 0; show.textContent = won(n) + '원'; val = n >= MIN && n <= MAX ? n : null; }
-sums[SUMS.length].textContent = own && typed ? won(+typed) + '원' : '직접 입력';
-sums.forEach((s, i) => { const on = i < SUMS.length ? !own && val === SUMS[i] : own; s.setAttribute('aria-pressed', on); s.classList.toggle('on', on); });
-pad.hidden = !own; ok.disabled = !val;
-note.textContent = val ? `${won(val)}원을 골랐습니다.` : own ? `${won(MIN)}원부터 ${won(MAX)}원까지 적을 수 있습니다.` : '금액을 고르면 계속할 수 있습니다.';
-}
-frame('sums', lead('마음 보태기', h('p', {class: 'rec-note'}, '얼마든 괜찮습니다. 이 화면은 시연이라 결제하지 않습니다.')),
-h('div', {class: 'g-pick'}, h('div', {class: 'g-sum', role: 'group', 'aria-label': '보낼 금액'}, sums), pad), h('div', {class: 'g-go'}, note, h('div', {class: 'g-two'}, tap('line', '뒤로', choose), ok)));
-box.onesc = choose;
-box.onkey = e => { if (!own) return; if (/^\d$/.test(e.key)) put(e.key); else if (e.key === 'Backspace') put('지움'); };
-paint();
-}
-function paid(val) {
-const go = () => end({choice: 'amount', amount: val});
-frame('done', lead('시연이라 결제하지 않습니다', h('p', {class: 'rec-deed'}, `고른 금액은 ${won(val)}원입니다. 정식 서비스에서는 이 자리에서 어른인지 확인하고 결제합니다. 받은 돈과 전한 돈은 모두 장부에 적습니다.`)),
-h('div', {class: 'g-go'}, h('div', {class: 'g-two'}, tap('line', '장부 보기', () => ledger(box)), tap('main', on, go, {}, 'ui_confirm'))));
-box.onesc = go;
-}
-});
-}
+const giving = () => import('./record_give.js');
+const give = (box, back) => giving().then(m => box.alive ? m.give(box, back) : {choice: 'next'}, e => { console.warn(e); return {choice: 'next'}; });
 export function openGiving(o = {}) {
 const id = o.battleId ?? o.battle, asked = o.from === 'win' || o.auto, last = session.last;
 const now = r => { o.onClose?.(r); return Object.assign(Promise.resolve(r), {close() {}}); };
@@ -274,11 +193,10 @@ if (last && last.id === id && performance.now() - last.at < 5000) { session.last
 if (asked && (session.quiet || session.shown >= 2)) return now({choice: 'next', declined: true, shown: false});
 let box;
 const run = async () => {
-box = mount(o, '함께하기');
-if (asked) session.shown++;
-const r = await give(box);
+let r = {choice: 'next'};
+try { box = mount(o, '함께하기'); if (asked) session.shown++; r = await give(box); } catch (e) { fell(e); }
 if (r.choice === 'next') { r.declined = true; if (asked) session.quiet = true; }
-box.close(); o.onClose?.(r);
+box?.close(); o.onClose?.(r);
 return r;
 };
 return Object.assign(run(), {close() { box?.close(); }});
@@ -292,17 +210,20 @@ return {title: '이 게임에 담지 못한 싸움터에도 사람이 있었습�
 battle: {id: 'outside', name: OUT_NAME, date: {label, from: '1950-06-25', key: '1950-06-25'}, place: '하늘과 바다, 이름 모를 고지'}};
 }
 export function openArchive(o = {}) {
-let box, tab = 'time', part = 0, nation = null, top = 0;
+let box, tab = 'time', part = 0, nation = null, top = 0, once = false;
 const back = o.person ? '닫기' : '기록관으로', read = (id, start) => book(box, id === 'outside' ? outsideRecord() : recordsFor(id, {all: true}), {last: back, skip: back, start});
 const run = async () => {
+try {
 box = mount(o, '기록관');
 const who = String(o.person || ''), p = who.startsWith('g:') ? groupById(who.slice(2)) : heroById(who), first = o.battleId ?? o.battle;
-if (p) { await read(p.battles.includes(first) ? first : p.battles.find(byId) || 'outside', p.together || who); box.close(); o.onClose?.(); return; }
-if (first && byId(first)) await read(first);
+if (p) { once = true; await read(p.battles.includes(first) ? first : p.battles.find(byId) || 'outside', p.together || who); }
+else if (first && byId(first)) await read(first);
 if (NATIONS.some(n => n.id === o.nation)) { tab = 'nation'; nation = o.nation; }
-while (box.alive) { const pick = await shelf(); if (!pick || !box.alive) break; if (pick[0] === 'give') await give(box, '기록관으로'); else await read(...pick); }
-box.close(); o.onClose?.();
+while (box.alive && !once) { const pick = await shelf(); if (!pick || !box.alive) break; if (pick[0] === 'give') await give(box, '기록관으로'); else await read(...pick); }
+} catch (e) { fell(e); }
+end();
 };
+const end = () => { box?.close(); o.onClose?.(); };
 function shelf() {
 return new Promise(done => {
 const list = h('div', {class: 'rec-list rec-roll'}), chips = h('div', {class: 'rec-chips rec-side'}), map = h('div', {class: 'a-map'});

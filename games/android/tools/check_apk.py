@@ -25,6 +25,7 @@ for i in z.infolist():
 names = set(z.namelist()); base = ['AndroidManifest.xml', 'classes.dex', 'resources.arsc', 'assets/same.txt']; T = tags(z.read('AndroidManifest.xml')); id = T[0][1]['package']; who = re.fullmatch(r'com\.orehoreh\.keepers(?:\.(g[123]))?(\.test)?', id); one = who and who[1]; test = bool(who and who[2])
 label = ({'g1': '방어선', 'g2': '저격수', 'g3': '무명'}[one] + ' 시험' * test) if one else '지켜낸 사람들'; words = pool(z.read('resources.arsc'), 12); seen = [w for w in words if not w.startswith('res/')]
 print('앱 이름표', id, '| 이름', ' · '.join(seen), '|', f'게임 하나만({one})' if one else '모두 담은 앱', '| 시험용' if test else '| 정식용'); wrong += [f'모르는 앱 이름표 {id}'] * (not who) + [f'이름이 {label} 이어야 함'] * (label not in seen)
+edition = T[0][1].get('versionName'); print('판 이름', edition); wrong += [f"정식용의 판 이름에 시험이라는 말이 있음: {edition}"] * bool(one and not test and re.search('시험|시연', str(edition)))      # 전화기의 앱 정보와 장터에 그대로 보인다
 if one: print('건너뜀: 대문과 나머지 두 게임이 들어 있는지는 보지 않는다. 게임 하나만 담은 앱이다(대신 섞여 들지 않았는지 본다)')
 need = base + [f'assets/{g}/index.html' for g in ([one] if one else ['hub', 'g1', 'g2', 'g3'])]; gone = [x for x in need if x not in names]; broken = z.testzip()
 print('파일', n, '| 자리 어긋남', len(bad), bad[:3], '| 빠진 것', gone or '없음', '| 깨진 것', broken or '없음'); wrong += [f'자리 어긋남 {len(bad)}'] * bool(bad) + [f'빠진 것 {gone}'] * bool(gone) + [f'깨진 것 {broken}'] * bool(broken)
@@ -34,6 +35,11 @@ page = lambda g: z.read(f'assets/{g}/index.html') if f'assets/{g}/index.html' in
 print('발열 점검 단추', '있음' if both else has or '없음', '(게임 하나만 담은 시험 앱이므로 있어야 한다)' if want else '(없어야 한다: ' + ('정식 앱' if one else '모두 담은 앱은 대문에서 점검한다') + ')'); wrong += ['발열 점검 단추'] * (not ok)
 # 정식으로 내는 앱이라는 표: 있어야 아직 시연뿐인 '함께하기'가 열리지 않는다(shared/record_ui.js 의 STORE). 시험 앱에는 없어야 한다
 mark = [g for g in ('hub', 'g1', 'g2', 'g3') if b'<meta name="store" content="play">' in page(g)]; fit = mark == ([one] if one and not test else []); print('정식이라는 표', mark or '없음', '(시연뿐인 함께하기를 닫는다)' if mark else ''); wrong += ['정식이라는 표'] * (not fit)
+if one and not test:      # 표를 넣어도 기록 화면이 그것을 보지 않는 옛 묶음이면 시연이 그대로 열린다
+    code = b''.join(z.read(x) for x in names if x.startswith(f'assets/{one}/') and x.endswith('.js')); heed = b'meta[name="store"]' in code and re.search(rb'!STORE\b', code) is not None; print('그 표를 보는 기록 화면', '있음' if heed else '없음'); wrong += ['정식이라는 표를 보지 않는 묶음(시연이 그대로 열린다)'] * (not heed)
+# 그 화면의 코드(shared/record_give.js, 게임을 묶으면 c_….js): 정식 앱에는 아예 없어야 하고, 시험 앱에는 게임마다 꼭 한 벌이어야 한다
+SAY = re.compile('후원사 영상이 들어갈 자리입니다|결제하지 않습니다|마음 보태기|시연이라'.encode()); demo = collections.Counter(x.split('/')[1] for x in names if x.startswith('assets/') and re.search(r'\.m?js$', x) and SAY.search(z.read(x))); demo.update(a.split('/')[0] for a, b in same if re.search(r'\.m?js$', a) and SAY.search(z.read('assets/' + b) if 'assets/' + b in names else b''))
+ok = dict(demo) == ({} if one and not test else {g: 1 for g in ([one] if one else ['hub', 'g1', 'g2', 'g3'])}); print('함께하기 시연의 코드', dict(demo) or '없음', '' if ok else '(정식 앱에는 없어야 하고 시험 앱에는 게임마다 하나)'); wrong += ['함께하기 시연의 코드'] * (not ok)
 # 여러 앱을 함께 깔 때 부딪치는 것: 이름표 말고도 자료 창구(provider)와 새로 만든 권한의 이름은 전화기 안에서 하나뿐이어야 하고, 한 사용자로 묶는 표시(sharedUserId)는 없어야 한다
 clash = [f'{t} {a[k]}' for t, k in (('provider', 'authorities'), ('permission', 'name'), ('permission-group', 'name'), ('permission-tree', 'name')) for q, a in T if q == t and not str(a.get(k)).startswith(id + '.')] + [f'sharedUserId {a["sharedUserId"]}' for q, a in T if 'sharedUserId' in a]
 pics = {q: os.path.join(HERE, 'only', one, 'drawable-nodpi', q) if one else os.path.join(HERE, 'res/drawable-nodpi', q) for q in ('ic_back.webp', 'ic_front.webp')}; differ = [q for q, s in pics.items() if [z.read(x) for x in names if re.fullmatch(r'res/drawable-nodpi[^/]*/' + re.escape(q), x)] != [open(s, 'rb').read()]]

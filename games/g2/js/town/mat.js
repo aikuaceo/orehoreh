@@ -1,6 +1,9 @@
 // 마을 재질: 재질 스무 칸을 한 장에 담아 점마다 골라 쓴다. 조립 연출, 바람, 창불, 팔다리 움직임도 여기서 한다.
 import * as THREE from 'three';
 export const U={ uTime:{value:0}, uLive:{value:1}, uNight:{value:0}, uTex:{value:null}, uNor:{value:null} };
+// 마을은 거리만 보는 제 안개(scene.fog)를 쓴다. 임무를 한 번 열면 쪽 전체의 안개 글이 임무의 것으로 바뀌어(core/gfx.js installFog) 마지막 임무의 안개 색이 마을에 끼었다
+const FOG={'<fog_pars_vertex>':'varying float vFd;','<fog_vertex>':'vFd=-mvPosition.z;','<fog_pars_fragment>':'uniform vec3 fogColor; uniform float fogNear,fogFar; varying float vFd;','<fog_fragment>':'gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vFd));'};
+const ownFog=s=>{ for(const k in FOG) for(const w of ['vertexShader','fragmentShader']) s[w]=s[w].replace('#include '+k,()=>'#ifdef USE_FOG\n'+FOG[k]+'\n#endif') };
 const VDECL=`attribute vec4 aCol; attribute vec4 aMeta; uniform float uTime,uBuild,uSink; varying vec4 vCol; flat varying vec4 vMeta; varying vec2 vUvT;
   #ifdef FOLK
   attribute vec4 aFolk; // 위상, 걸음 크기, 빠르기, 일하는 팔
@@ -19,7 +22,7 @@ const VPOS=`vCol=aCol; vMeta=aMeta; vUvT=uv; float fl=aMeta.z, pt=aMeta.y/255.;
 export function townMaterial(THREE_,{quality='high',folk=false}={}){
   const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide,envMapIntensity:.6}); const u={uBuild:{value:1},uSink:{value:0},uLit:{value:1},uLeafy:{value:0}}; m.alphaToCoverage=!folk; m.userData.u=u; m.defines={}; if(folk) m.defines.FOLK=1; if(quality!=='low') m.defines.NRM=1;
   const patch=s=>{ s.uniforms.uTime=U.uTime; s.uniforms.uBuild=u.uBuild; s.uniforms.uSink=u.uSink; if(folk){ s.vertexShader='#define FOLK 1\n'+s.vertexShader } s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+VDECL.replace('float outB','float uvw(){ return clamp(uv.x,0.,1.); }\n  float outB')).replace('#include <begin_vertex>','#include <begin_vertex>\n'+VPOS) };
-  m.onBeforeCompile=s=>{ patch(s); s.uniforms.uTex=U.uTex; s.uniforms.uNor=U.uNor; s.uniforms.uNight=U.uNight; s.uniforms.uLit=u.uLit; s.uniforms.uLive=U.uLive; s.uniforms.uLeafy=u.uLeafy;
+  m.onBeforeCompile=s=>{ patch(s); ownFog(s); s.uniforms.uTex=U.uTex; s.uniforms.uNor=U.uNor; s.uniforms.uNight=U.uNight; s.uniforms.uLit=u.uLit; s.uniforms.uLive=U.uLive; s.uniforms.uLeafy=u.uLeafy;
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       precision highp sampler2DArray; uniform sampler2DArray uTex,uNor; uniform float uNight,uLit,uTime,uLive,uLeafy; varying vec4 vCol; flat varying vec4 vMeta; varying vec2 vUvT; float vAO; vec3 tSmp;`)
      .replace('#include <map_fragment>',`vAO=vCol.a; vec4 t4=texture(uTex,vec3(vUvT,vMeta.x)); tSmp=t4.rgb; diffuseColor.rgb=tSmp*vCol.rgb*1.6;
@@ -39,7 +42,7 @@ export function townMaterial(THREE_,{quality='high',folk=false}={}){
 // 땅: 그림 한 장 + 구역마다 폐허/복구 섞기 + 가까이 볼 때 결
 export function groundMaterial({map,mask,rect,blocks}){
   const m=new THREE.MeshStandardMaterial({roughness:.96,metalness:0,envMapIntensity:.45}), n=blocks.length, u={ uMap:{value:map}, uMask:{value:mask}, uRect:{value:new THREE.Vector4(...rect)}, uBlk:{value:blocks.map(b=>new THREE.Vector4(b[0],b[1],b[3],b[4]))}, uRot:{value:new Float32Array(blocks.map(b=>b[2]))}, uSt:{value:new Float32Array(n)}, uAll:{value:0} }; m.userData.u=u;
-  m.onBeforeCompile=s=>{ Object.assign(s.uniforms,u,{uTex:U.uTex,uNor:U.uNor,uNight:U.uNight}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=position;');
+  m.onBeforeCompile=s=>{ ownFog(s); Object.assign(s.uniforms,u,{uTex:U.uTex,uNor:U.uNor,uNight:U.uNight}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=position;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       precision highp sampler2DArray; uniform sampler2DArray uTex,uNor; uniform sampler2D uMap,uMask; uniform vec4 uRect,uBlk[${n}]; uniform float uRot[${n}],uSt[${n}],uAll,uNight; varying vec3 vWp; float gAO; vec2 gGrass;`)
      .replace('#include <map_fragment>',`vec2 w=vWp.xz; vec2 guv=vec2((w.x-uRect.x)/uRect.z,1.-(w.y-uRect.y)/uRect.w); vec3 c=texture2D(uMap,guv).rgb; vec3 mk=texture2D(uMask,guv).rgb;

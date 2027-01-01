@@ -29,8 +29,8 @@ export const whiteOf=id=>TYPES[id+'_white']?id+'_white':id;
 export const typeOf=id=>TYPES[id]||TYPES.nk_rifle;
 // 우두머리 표(행동은 core/boss.js). hpU = 체력(주인공의 그 장 기준 공격력 몇 배인가), parts[].k = 부위 체력(전체의 몇 분의 몇)
 export const BOSSES={
-  t34:{name:'T-34/85 전차',kind:'tank',hpU:430,parts:{trackL:{name:'왼쪽 궤도',k:.15},trackR:{name:'오른쪽 궤도',k:.15},turret:{name:'포탑',k:.26},engine:{name:'엔진',k:.22}},intro:'빗속을 뚫고 전차가 들어옵니다.'},
-  su76:{name:'SU-76 자주포',kind:'spg',hpU:320,parts:{trackL:{name:'왼쪽 궤도',k:.17},trackR:{name:'오른쪽 궤도',k:.17},gun:{name:'주포',k:.3}},intro:'다리 건너편에서 자주포가 포신을 돌립니다.'},
+  t34:{name:'T-34/85 전차',kind:'tank',hpU:430,parts:{trackL:{name:'왼쪽 궤도',k:.15},trackR:{name:'오른쪽 궤도',k:.15},turret:{name:'포탑',k:.26},engine:{name:'엔진',k:.22}},intro:'궤도 소리를 울리며 전차가 들어옵니다.'},
+  su76:{name:'SU-76 자주포',kind:'spg',hpU:320,parts:{trackL:{name:'왼쪽 궤도',k:.17},trackR:{name:'오른쪽 궤도',k:.17},gun:{name:'주포',k:.3}},intro:'자주포가 이쪽으로 포신을 돌립니다.'},
   battery:{name:'포병 진지',kind:'battery',hpU:360,parts:{gun1:{name:'첫째 포',k:.31},gun2:{name:'둘째 포',k:.31},gun3:{name:'셋째 포',k:.31}},intro:'언덕 뒤에서 포성이 이어집니다.'},
   train:{name:'장갑열차',kind:'train',hpU:430,parts:{gunF:{name:'앞 포탑',k:.28},gunB:{name:'뒤 포탑',k:.28},boiler:{name:'기관부',k:.36}},intro:'선로 끝에서 증기가 솟습니다.'},
   captain:{name:'돌격대장',kind:'duel',hpU:260,parts:{core:{name:'돌격대장',k:1}},intro:'돌격대의 앞줄에서 한 사람이 걸어 나옵니다.'},

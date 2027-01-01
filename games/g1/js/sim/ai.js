@@ -97,7 +97,7 @@ export function act(w, u) {
   u.thinkT -= DT; if (u.tgt && (!u.tgt.live || u.tgt.st === S.WOUND || u.tgt.st === S.FALL)) { u.tgt = null; u.thinkT = Math.min(u.thinkT, .1); } if (u.thinkT <= 0) { think(w, u); if (u.st !== S.FREE) return; }
   const T = u.tgt, defend = g && g.aggr <= 0; let spd = 0, d = 1e9; u.low = false;
   // 속도: 땅, 비탈, 제압, 물건, 구령
-  const base = (u.run ? u.def.run : u.def.walk) * u.spdMul * TERR[u.terr].spd * u.slow * (u.slope ? (u.lvT > 0 ? .62 : .88) : 1) * (1 - .4 * u.supp * (u.chargeT > 0 || u.bugleT > 0 ? .25 : 1)) * (u.chargeT > 0 ? 1.42 : 1) * (u.bugleT > 0 ? 1.16 : u.rushT > 0 ? 1.12 : 1) * (u.rallyT > 4.5 ? 1.3 : 1) * (g && g.side === 0 && g.aggr > 0 ? 1.1 : 1) * (.86 + .14 * u.breath);
+  const base = (u.run ? u.def.run : u.def.walk) * u.spdMul * TERR[u.terr].spd * u.slow * (u.slope ? (u.lvT > 0 ? .62 : .88) : 1) * (1 - .4 * u.supp * (u.chargeT > 0 || u.bugleT > 0 ? .25 : 1)) * (u.chargeT > 0 ? 1.42 : 1) * (u.bugleT > 0 ? 1.16 : u.rushT > 0 ? 1.12 : 1) * (u.rallyT > 4.5 ? 1.3 : 1) * (g && g.side === 0 && g.aggr > 0 ? 1.1 : 1) * (.86 + .14 * u.breath) * (w.perk.ford > 1 && u.side === 0 && !u.ally && (TERR[u.terr] === TERR[TI.shallow] || g && g.moving && g.thn && (u.gx - u.x) * g.thx + (u.gy - u.y) * g.thy < 0) ? w.perk.ford : 1);   /* 마지막은 나루의 덤: 얕은 물을 건널 때와 적을 등지고 물러날 때 */
   if (T) {
     const dx = T.x - u.x, dy = T.y - u.y; d = Math.sqrt(dx * dx + dy * dy) || 1; const reach = u.r + T.r + (u.mel ? u.mel.reach : 0);
     if (u.mel && d < reach && T.z < 14 && (!T.veh || T.cls === 'emp') && !(g.bl && g.moving && dx * g.hc + dy * g.hs < .4 * d)) {                     // 맞붙음: 찌르고, 계속 민다
@@ -144,7 +144,7 @@ function actTick(w, u) {
   else if (u.act === 'heal') {
     setAn(u, 'heal'); const t = u.actU; if (!t || (t.st !== S.WOUND && !t.live) || Math.hypot(t.x - u.x, t.y - u.y) > 34) { w.setSt(u, S.FREE); u.thinkT = 0; return; }
     const g = u.g; if (g && g.thd < 125 && t.st === S.WOUND) { const c = -(g.thx || 0) * 30, s = -(g.thy || 0) * 30; if (walkable(w.M, u.x + c * .7, u.y + s * .7)) { u.x += c * DT; u.y += s * DT; t.x += c * DT; t.y += s * DT; } }      // 끌어내기
-    const h = 17 * PACE * DT * (u.ammoT > 0 ? 1.4 : 1); if (t.st === S.WOUND) { t.woundT = Math.min(9.5, t.woundT + DT * .5); t.reT = (t.reT || 0) + DT; u.healed += h * .5; if (t.reT > 2) { t.reT = 0; w.revive(t, u); } } else w.heal(t, h, u);
+    const h = 17 * PACE * DT * (u.ammoT > 0 ? 1.4 : 1) * (u.side || u.ally ? 1 : w.perk.heal); if (t.st === S.WOUND) { t.woundT = Math.min(9.5, t.woundT + DT * .5); t.reT = (t.reT || 0) + DT; u.healed += h * .5; if (t.reT > 2) { t.reT = 0; w.revive(t, u); } } else w.heal(t, h, u);
   } else if (u.act === 'dig') { setAn(u, 'dig'); const p = u.actU; if (p && p.def) { if (!p.alive) { p.reT = (p.reT || 0) + DT; if (p.reT > 1.6) { p.reT = 0; w.rebuild(p); } } else p.hp = Math.min(p.maxHp, p.hp + 75 * DT); } if ((w.tick & 15) === 0) w.emit('digdust', u.actX, u.actY, 0, 0, 0, 0, u); }
   else if (u.act === 'blow') { setAn(u, 'blow'); }
   if (u.sT >= u.stDur) { w.setSt(u, S.FREE); u.thinkT = Math.min(u.thinkT, .08); }

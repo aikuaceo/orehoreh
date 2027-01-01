@@ -70,7 +70,7 @@ export const CHAPTERS_C=[
         say:[W('무선','뒤쪽 비탈입니다! 전화선도 끊겼습니다.'),W('로이','포가 필요하세요? 밤하늘은 저희가 밝히겠습니다.',{nation:'미국',orig:'Fire mission?',side:'r',delay:3.8})]},
       {name:'전화가 끊긴 밤',at:[0,8],time:36,timeLabel:'동틀 때까지',music:'battle_full',squads:[{type:'rok_rifle',n:6,at:[-8,12.4],dir:-.5},{type:'rok_rifle',n:6,at:[8.4,12.4],dir:.5}],groups:[{type:'pvas_rifle',n:26,form:'line',from:'n',loop:9,mix:PVS_O},{type:'pvas_rifle',n:20,form:'swarm',from:'w',delay:2.2,loop:10},{type:'pvas_rifle',n:20,form:'swarm',from:'e',delay:4.4,loop:10},{type:'pvas_rifle',n:16,form:'wedge',from:'sw',delay:7,loop:13},{type:'pvas_grenadier',n:8,form:'line',from:'n',delay:8,loop:12}],
         shell:{from:'ally',every:4.6,n:1,r:3.2,dmg:3},
-        on:F=>F.later(24,()=>light(F,'dawn',11)),
+        on:F=>F.later(24,()=>{ light(F,'dawn',11); const f=F.world.env.flares; if(f) f.on=false }),
         say:[W('병사','철모에 두 글자를 썼습니다. 저희끼리 한 약속입니다.'),W('무명','읽었소. 살아서 지우시오.',{delay:4.4})]},
       {name:'새벽에 온 사람들',at:[1,2],music:'battle_full',flares:null,cue:'cheer',civ:{n:34,type:'rok_rifle',label:'다시 만난 전우',path:[[-2.7,21],[-2.6,14],[-6,5],[-9.5,-7],[-14,-20]],speed:3.3,gap:1,fear:2.6},rout:true,groups:[{type:'pvas_rifle',n:28,form:'line',from:'n',delay:1.4,mix:PVS_O},{type:'pvas_rifle',n:20,form:'wedge',from:'ne',delay:2.8},{type:'pvas_line',n:9,form:'line',from:'nw',delay:4.2,ai:'line'}],
         on:F=>{ light(F,'day',14); sight(F,{at:[-2.6,18],from:[-.6,2.3,6]}) },

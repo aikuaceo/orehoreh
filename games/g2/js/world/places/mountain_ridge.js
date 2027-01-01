@@ -82,7 +82,7 @@ async function crest(k) {
   if (FB) await fumes(k, FB.fumes); else if (!wood) await fumes(k, [[30, -212, 20, 84, .8, .5, 0, 58], [-72, -296, 20, 96, .75, .5, 0, -28], [52, -140, 10, 26, .5, .6, 0, 22]]);
   k.mist([[-96, -30, -170, 120, 24, .55], [-84, -30, -250, 150, 32, .7], [-60, -30, -340, 170, 42, .75], [-70, -28, -450, 260, 60, .7], [-40, 14, -430, 260, 44, .5], [90, 30, -330, 220, 40, .35], [-110, -30, -80, 110, 20, .45], [120, -16, -120, 130, 30, .4]].map(([x, y, z, w, h, a]) => ({ x, y, z, w, h, a })), { color: m.mist });
   hew(k, { tris: 3000 }); seat(k); await k.flush({ wet: m.wet, snow: snow ? .72 : 0 }); leanShadow(k, { far: 205 }); skyZoom(k); if (nt && !snow) matte(k); nearCut(k); relight(k); lit?.(); finishBreakables(k);
-  return k.finish({ player: { pos: [0, ey, 0], yaw: .02, pitch: .045, yawRange: [-.70, .85], pitchRange: [-.42, .36] }, photo: { pos: [-7, ey + 4, 5], look: [6, 26, -130], fov: 46 }, grade: m.grade, ...hooks(k) });
+  return k.finish({ player: { pos: [0, ey, 0], yaw: .02, pitch: .045, yawRange: [-.70, .85], pitchRange: [-.42, .36] }, photo: { pos: [-7, ey + 4, 5], look: [6, 26, -130], fov: 46 }, grade: m.grade, ...hooks(k, { dawn: true }) });
 }
 
 // ================================================================ 마주 보는 바위산: 깊은 골짜기 건너 저격수를 찾는다

@@ -76,7 +76,7 @@ calm() { local t0=$SECONDS k l; while :; do k=$(ps -Axo pri,pcpu 2> /dev/null | 
 # 그림을 맡는 과정이 도중에 죽고 새로 켜졌으면, 까닭을 시험기의 기록에서 찾아 적는다
 swapped() {
   local s; s=$(python3 "$HERE/read.py" swaps "$LOG"); if [ -z "$s" ]; then return 0; fi; say "그림을 맡는 과정이 죽고 새로 켜짐: $s"
-  sim 60 spawn "$DEV" log show --last 6m --style compact --predicate 'process == "Keepers" AND eventMessage CONTAINS[c] "gpu"' 2>&1 | grep -iE 'exit|unrespons|terminat|crash|memory|invalidat' | cut -c1-320 | tail -12
+  sim 60 spawn "$DEV" log show --last 6m --style compact --predicate 'process == "Keepers" AND eventMessage CONTAINS[c] "gpu"' 2>&1 | grep -v '살핌 {' | grep -iE 'exit|unrespons|terminat|crash|memory|invalidat' | cut -c1-320 | tail -12
 }
 
 # 화면을 찍고, 텅 비었는지도 본다: shot <이름> [몇 번까지].  찍지 못했거나 비었으면 5초 뒤에 다시 찍고, 끝내 안 되면 1
@@ -280,7 +280,7 @@ play() {
 #               점검 결과를 닫는 것도 스스로를 다시 여는 일이므로, 그렇게 돌아온 첫 화면은 갓 켠 때만큼 가벼워야 한다
 # 전투를 여는 동안 어디까지 커지는지도 쉬지 않고 잰다(맥이 세어 주는 값이고, 아이폰이 앱을 끌 때 보는 것과 같은 값이다). 그림이 600MB 를 넘으면 메모리가 작은 아이폰에서 위험하므로 사람이 보게 한다(LOOK)
 again() {
-  local g="$1" p q m k n r s to on f w0 x0 w1=0 x1=0 a0=0 b0=0 top bad=""; within 600
+  local g="$1" p q m k n r s to on f w0 x0 w1=0 x1=0 a0=0 b0=0 top bad="" new=""; within 600
   f=$(python3 "$HERE/read.py" last mem "$LOGS/20-$g-title.err" | cut -d/ -f2-); f="${f:-0/0}"; read -r w0 x0 <<< "$(rested)"; p="$(webpid)/$(gpupid)"
   if ! give "$(cat "$HERE/again.js")(4,16)"; then note "$g-memory" FAIL "시키지 못함"; return; fi; m="$MARK"
   lim 400 python3 "$HERE/read.py" peak "$p" "$LOG" "$m" 380 > "$STATE/peak.txt" 2>&1 & k=$!
@@ -300,12 +300,13 @@ again() {
   if ask "window.__pace.hold(false);\"renew=\"+window.__pace.renew($to)" 30 && said 'renew=true' && seen '웹 화면을 새로 만듦' 20 && here && seen "\"ready\":true,\"screen\":\"$on\"" 150 && drawn 60; then
     read -r w1 x1 <<< "$(rested)"; if ! shot "34-$g-renewed"; then bad="${bad}화면이 비었거나 찍지 못함. "; fi
     if [ "$(webpid)" = "$q" ] || ! gone "$q"; then bad="${bad}앞의 과정이 남음. "; fi
-    if [ "$(gpupid)" != "${p#*/}" ]; then bad="${bad}그림 과정이 바뀜. "; fi
+    # 쓰던 웹 화면이 사라진 사이에 아이폰이 그림 과정까지 함께 내보내고 새로 켜기도 한다(iOS 27 에서 보임). 그림 메모리까지 통째로 비워지는 일이라 잘못이 아니다. 앱이 '그림 과정이 닫힘'이라고 적었을 때만, 곧 쓰던 중에 죽었을 때만 잘못으로 친다
+    if [ "$(gpupid)" != "${p#*/}" ]; then if tail -n +"$((m + 1))" "$LOG" | grep -q '그림 과정이 닫힘'; then bad="${bad}그림 과정이 죽음. "; else new="그림 과정도 새것으로 바뀜(${p#*/} → $(gpupid)). "; fi; fi
     if [ "${w1:-0}" -eq 0 ] || [ "$w1" -gt $((${a0:-0} + 60)) ]; then bad="${bad}새로 열고도 메모리가 줄지 않음. "; fi
   else bad="새로 열려 이어지지 않음: $(tell '시킨 일') $(probe 300) "; shot "34-$g-renewed" 1; fi
   if [ "${w0:-9999}" -gt $((${f%/*} + 100)) ] || [ "${x0:-9999}" -gt $((${f#*/} + 100)) ]; then bad="${bad}점검 뒤의 첫 화면이 무거움. "; fi
   r="웹 화면/그림: 새로 열기 앞 ${a0:-?}/${b0:-?}MB, 뒤 ${w1:-?}/${x1:-?}MB (웹 화면 과정 $q → $(webpid)). 첫 화면은 처음 켰을 때 ${f}MB, 점검 결과를 닫고 돌아왔을 때 ${w0:-?}/${x0:-?}MB"
-  if [ -z "$bad" ]; then note "$g-renew" PASS "게임이 여덟 판마다 하는 '새로 열기'를 시키니 앞의 과정이 사라지고 하던 자리($on)에서 이어짐(34-$g-renewed). $r"; else note "$g-renew" FAIL "$bad$r"; fi; swapped
+  if [ -z "$bad" ]; then note "$g-renew" PASS "게임이 여덟 판마다 하는 '새로 열기'를 시키니 앞의 과정이 사라지고 하던 자리($on)에서 이어짐(34-$g-renewed). $new$r"; else note "$g-renew" FAIL "$bad$r"; fi; swapped
 }
 turned() { fresh | grep -qE "화면 경고: 되풀이 (${1}번째 전투를 마침|끝|멈춤)"; }
 

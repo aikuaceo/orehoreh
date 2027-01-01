@@ -298,7 +298,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .bnr{position:absolute;left:50%;top:calc(106*var(--u));transform:translateX(-50%);text-align:center;white-space:nowrap;pointer-events:none}
 .bnr .in{position:relative;padding:calc(10*var(--u)) calc(74*var(--u));animation:bnr 2.1s both}
 .bnr .in::before{content:'';position:absolute;inset:0;z-index:-1;background:rgba(20,16,12,.86);-webkit-mask:url(../assets/ui/bar_b.webp) center/100% 100% no-repeat;mask:url(../assets/ui/bar_b.webp) center/100% 100% no-repeat}
-.bnr.red .in::before{background:rgba(146,29,18,.92)}
+.bnr.red{color:inherit}.bnr.red .in::before{background:rgba(146,29,18,.92)}
 .bnr b{display:block;font:400 calc(28*var(--t))/1.1 var(--ft);letter-spacing:.06em}
 .bnr small{display:block;font:400 calc(12.5*var(--t))/1.35 var(--fb);color:#e9dcc0;margin-top:calc(1*var(--u))}
 @keyframes bnr{0%{opacity:0;clip-path:inset(0 50% 0 50%)}14%{opacity:1;clip-path:inset(0 0 0 0)}84%{opacity:1;clip-path:inset(0 0 0 0)}100%{opacity:0}}
@@ -478,6 +478,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .tall .st-i>.b1,.tall .st-i>.done{position:absolute;right:calc(20*var(--u));bottom:calc(8*var(--u));z-index:2}
 .tall .st-i>small:first-child,.tall .st-i>.hint{align-self:baseline} /* 셋째 줄의 두 글을 글줄에 맞춘다(왼쪽에는 큰 숫자가 끼어 있어 줄 상자의 높이가 다르다) */
 .tall .night .st-r{position:relative;flex:1 1 0;min-height:0;right:auto;top:auto;bottom:auto;width:auto}
+.sqr .rec-chips{flex-wrap:wrap;overflow:visible;margin-right:0;-webkit-mask-image:none;mask-image:none}
 #stage.big .chart .cn{font-size:calc(1.12px*max(.07,26.88/(var(--H,390) - 44)))}
 /* 아직 밝힐 수 없는 별을 골랐을 때의 단추 글(앞의 별을 먼저 밝힙니다 …)은 까닭을 알려 주는 글이다. 밤 화면에서 흐린 바탕에 옅은 글이라 잘 읽히지 않았다 */
 .night .st-i .b1.off{color:#1b1713;opacity:1}
@@ -889,7 +890,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .se-b{display:flex;flex-direction:column;justify-content:flex-start;animation:fade .18s}
 .srow{display:grid;grid-template-columns:calc(22*var(--u)) calc(88*var(--u)) 1fr calc(34*var(--u));align-items:center;gap:calc(9*var(--u));min-height:calc(48*var(--u));border-bottom:calc(1*var(--u)) solid rgba(40,30,20,.1)}.srow:last-child{border-bottom:0}
 .srow .sn{font:400 calc(15*var(--t))/1.2 var(--fb);white-space:nowrap}.srow .sn small{display:block;font-size:calc(11*var(--t));color:var(--mut)}
-.srow.sw{grid-template-columns:calc(22*var(--u)) 1fr calc(50*var(--u))}
+.srow.sw{grid-template-columns:calc(22*var(--u)) 1fr calc(50*var(--u))}.srow.ck{grid-template-columns:calc(22*var(--u)) 1fr auto}.srow.ck .sn small{white-space:normal}
 .srow>.num{font-size:calc(13*var(--t));text-align:right}.srow.off>.num,.srow.off>.ic{opacity:.5}
 .slt{position:relative;height:calc(46*var(--u));margin:0 calc(9*var(--u));touch-action:none;cursor:pointer}
 .slt::before,.slt i{content:'';position:absolute;left:0;right:0;top:calc(19*var(--u));height:calc(9*var(--u));background:rgba(40,30,20,.2);-webkit-mask:url(../assets/ui/hp.webp) left/100% 100% no-repeat;mask:url(../assets/ui/hp.webp) left/100% 100% no-repeat}
@@ -930,9 +931,9 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .swx{pointer-events:none}
 .svig{pointer-events:none;height:calc(112*var(--u));background:linear-gradient(180deg,rgba(14,11,8,.80) 0,rgba(14,11,8,.60) 30%,rgba(14,11,8,.22) 64%,transparent)}
 .sfog{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.sfog i{position:absolute;left:-60%;width:220%;height:46%;top:44%;background:radial-gradient(ellipse 30% 50% at 22% 50%,rgba(240,238,230,.55),transparent),radial-gradient(ellipse 26% 44% at 56% 42%,rgba(240,238,230,.45),transparent),radial-gradient(ellipse 24% 46% at 84% 56%,rgba(240,238,230,.5),transparent);animation:drift 38s linear infinite alternate}
+.sfog i{position:absolute;left:-60%;width:220%;height:46%;top:44%;background:radial-gradient(ellipse 30% 50% at 22% 50%,rgba(240,238,230,.55),transparent),radial-gradient(ellipse 26% 44% at 56% 42%,rgba(240,238,230,.45),transparent),radial-gradient(ellipse 24% 46% at 84% 56%,rgba(240,238,230,.5),transparent);animation:sfg 38s linear infinite alternate}
 .sfog i+i{top:24%;opacity:.6;animation-duration:54s;animation-direction:alternate-reverse}
-@keyframes drift{from{transform:translateX(-16%)}to{transform:translateX(16%)}}
+@keyframes sfg{from{transform:translateX(-16%)}to{transform:translateX(16%)}}
 .sty.shk .sbg{animation:shk .5s}
 @keyframes shk{0%,100%{transform:none}15%{transform:translate(calc(-5*var(--u)),calc(3*var(--u)))}35%{transform:translate(calc(4*var(--u)),calc(-3*var(--u)))}55%{transform:translate(calc(-3*var(--u)),calc(-2*var(--u)))}75%{transform:translate(calc(2*var(--u)),calc(2*var(--u)))}}
 
@@ -953,8 +954,8 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .sbu.flip i{transform:scaleX(-1)}
 .sbu.on{opacity:1;transform:none}
 .sbu.on.dim{filter:brightness(.5) saturate(.6);transform:scale(.95) translateY(calc(8*var(--u)))}
-.sbu.enter i{animation:hop .42s cubic-bezier(.2,.9,.3,1.1)}
-@keyframes hop{from{opacity:0;margin-top:calc(14*var(--u))}}
+.sbu.enter i{animation:sbi .42s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes sbi{from{opacity:0;margin-top:calc(14*var(--u))}}
 .sbu.ghost.on{opacity:.46}.sbu.ghost.on i{filter:drop-shadow(0 0 calc(12*var(--u)) rgba(255,244,214,.9)) brightness(1.25)}
 
 .sbox{position:absolute;left:50%;bottom:calc(23*var(--u));width:min(calc(100% - calc(28*var(--u))),calc(690*var(--u)));min-height:calc(92*var(--u));transform:translate(-50%,calc(16*var(--u)));opacity:0;transition:opacity .2s,transform .24s;border-style:solid;border-width:calc(22*var(--u));border-image:url(../assets/ui/sheet.webp) 60 fill/calc(22*var(--u))/0 stretch;z-index:3;filter:drop-shadow(0 calc(3*var(--u)) calc(8*var(--u)) rgba(0,0,0,.45));pointer-events:none}
@@ -1064,8 +1065,8 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .op-big b+b{color:#ffd9b8}/* 폭이 좁은 화면(태블릿, 16:9): 마지막 한마디가 끝까지 화면 안에 */ .nar .op-big{left:51%;right:1%}.nar .op-w.shout.l{left:-7%}.nar .op-big b{font-size:calc(41*var(--t))}#stage.big.nar .op-big b{font-size:calc(36*var(--t))}#stage.big:not(.nar) .op-big b{font-size:calc(50*var(--t))}
 .opn.shk .op-ps{animation:shk .5s}
 .op-n{position:absolute;left:50%;bottom:calc(15*var(--u));transform:translateX(-50%);display:flex;gap:calc(7*var(--u));pointer-events:none}
-.op-n i{width:calc(30*var(--u));height:calc(2.6*var(--u));background:rgba(248,239,220,.26)}.op-n u{display:block;height:100%;background:#f3e3c4;transform-origin:left;transform:scaleX(0)}.op-n .d u{transform:none}.op-n .on u{animation:opn linear both}
-@keyframes opn{from{transform:scaleX(0)}to{transform:none}}
+.op-n i{width:calc(30*var(--u));height:calc(2.6*var(--u));background:rgba(248,239,220,.26)}.op-n u{display:block;height:100%;background:#f3e3c4;transform-origin:left;transform:scaleX(0)}.op-n .d u{transform:none}.op-n .on u{animation:opu linear both}
+@keyframes opu{from{transform:scaleX(0)}to{transform:none}}
 /* ── 기록 책(shared/record.css)의 단추: 보이는 모양은 그대로 두고 누르는 자리만 손가락 크기로 넓힌다. 책은 세 놀이가 함께 쓰므로 여기서만 덮어쓴다 */
 .rec[data-skin=scroll] .rec-btn:not(.who):not(.choice):not(.inline):not(.key){min-height:calc(45*var(--r))}
 .rec[data-skin=scroll] .rec-btn.chip{min-height:calc(36*var(--r))}.rec[data-skin=scroll] .rec-btn.chip::before{inset:calc(-5*var(--r)) calc(-3*var(--r))}

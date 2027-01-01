@@ -176,6 +176,7 @@ class Mission {
     if (hemi && !hemi.parent) this.scene.add(hemi);
     this.gradeFrom(E.grade); this.fog0 = g.grade.fog.density;
     E.onLight = s => this.relight(s);
+    if (E.setTime) { const up = E.setTime; E.setTime = k => { this.skyK = k; up.call(E, k) } }          // 되감을 때 그때의 하늘로 돌아가려면 어디까지 밝았는지 알아야 한다
     g.groundY = E.heightAt ? Math.min(-3, E.heightAt(0, -150) - 20) : -60;
     if (E.envMap) g.makeEnv(E.envMap); else if (E.sky) g.makeEnv(E.sky);
     g.scene.environmentIntensity = E.light?.envIntensity ?? .55;
@@ -687,8 +688,8 @@ class Mission {
 
   stats() { return {fps: Math.round(this.fps || 0), cpuMs: +(this.cpu || 0).toFixed(1), bodies: this.phys.list.length, rags: this.phys.rags.length, actors: this.actors.length, ...this.gfx.stats()} }
   destroy() {
-    this.dead = true; cancelAnimationFrame(this.raf); this.unguard?.(); this.detach?.(); this.vehicles?.dispose();
-    if (this.started) { audio.ambient?.(null); audio.stopMusic?.(.6) }                 // 여는 도중에 떠난 임무가 지도의 음악을 끄지 않게
+    this.dead = true; cancelAnimationFrame(this.raf); this.unguard?.(); this.detach?.(); this.clearSky(); this.vehicles?.dispose();
+    if (this.started) { audio.ambient?.(null); audio.stopMusic?.(.6); audio.muffle?.(0) }                 // 여는 도중에 떠난 임무가 지도의 음악을 끄지 않게
     for (const a of this.actors) a.leave();
     for (const f of this.gones || []) try { f() } catch (e) { console.warn('[치우기]', e.message) }
     for (const x of [this.view, this.viewStage, this.fx, this.env, this.bc, this.glints, this.phys, this.pool, this.gfx]) x?.dispose?.();

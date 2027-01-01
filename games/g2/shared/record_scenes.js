@@ -1,5 +1,5 @@
 import {clamp} from './record_ui.js';
-function fit(cv, most) {
+export function fit(cv, most) {
 const d = Math.min(most, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
 if (!W || !H) return null;
 if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
@@ -50,48 +50,4 @@ c.globalAlpha = p; c.lineWidth = w * (z / (21 * u) * .5 + .5);
 c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2 + mx, (y0 + y1) / 2 + my, x0 + (x1 - x0) * a, y0 + (y1 - y0) * a); c.stroke();
 }
 c.globalAlpha = 1;
-}
-const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), rgb = a => `rgb(${a})`;
-const PAL = {
-ink: {night: [196, 186, 166], day: [243, 234, 214], low: [214, 200, 176], glow: [232, 196, 160], far: [176, 166, 150], near: [52, 46, 44], far2: [206, 192, 170], near2: [62, 54, 50], sun: '#c9563f', roof: '#3a3330', bird: 'rgba(40,34,32,.7)', mist: .26},
-sky: {night: [17, 24, 34], day: [206, 194, 176], low: [44, 52, 64], glow: [240, 204, 160], far: [58, 70, 84], near: [14, 19, 24], far2: [150, 132, 122], near2: [40, 42, 44], sun: '#fff3da', roof: '#0d1115', bird: 'rgba(20,24,30,.75)', mist: .10},
-};
-const ridge = (k, x) => Math.sin(x * 1.3 + k * 2.1) * .5 + Math.sin(x * 2.7 + k * 4.4) * .28 + Math.sin(x * 6.1 + k) * .13 + Math.sin(x * 13.7 + k * 3) * .05;
-export function film(box, cv, t) {
-const f = fit(cv, 1.5); if (!f) return;
-const {c, W, H} = f, u = box.u, e = t * t * (3 - 2 * t), ink = box.skin === 'scroll', P = PAL[ink ? 'ink' : 'sky'];
-const sky = c.createLinearGradient(0, 0, 0, H * .8);
-sky.addColorStop(0, rgb(mix(P.night, P.day, e * .8))); sky.addColorStop(1, rgb(mix(P.low, P.glow, e)));
-c.fillStyle = sky; c.fillRect(0, 0, W, H);
-if (!ink && t < .7) for (let i = 0; i < 46; i++) {
-c.globalAlpha = (1 - t / .7) * (.25 + .5 * (i * 7 % 5) / 5); c.fillStyle = '#fff';
-c.fillRect(i * .6180339 * W * 1.7 % W, i * i * .137 * H % (H * .46), 1.3 * u, 1.3 * u);
-}
-const sx = W * .62, sy = H * (.66 - .30 * e), glow = c.createRadialGradient(sx, sy, 0, sx, sy, Math.max(W, H) * .55);
-glow.addColorStop(0, `rgba(255,236,205,${.75 * e})`); glow.addColorStop(.25, `rgba(255,214,168,${.32 * e})`); glow.addColorStop(1, 'rgba(255,214,168,0)');
-c.globalAlpha = 1; c.fillStyle = glow; c.fillRect(0, 0, W, H);
-c.globalAlpha = e; c.fillStyle = P.sun; c.beginPath(); c.arc(sx, sy, Math.min(W, H) * .075, 0, 7); c.fill(); c.globalAlpha = 1;
-const span = Math.max(W, H * 1.35);
-for (let k = 0; k < 5; k++) {
-const d = k / 4, base = H * (.56 + d * .34), tall = Math.min(H * .13, W * .2) * (1 - .23 * d), move = t * 18 * (d + .2) * u, line = x => base - ridge(k, (x + move) / span * 6.28) * tall;
-c.fillStyle = rgb(mix(mix(P.far, P.near, d), mix(P.far2, P.near2, d), e * .85));
-c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 4; x += 4) c.lineTo(x, line(x)); c.lineTo(W + 4, H); c.fill();
-const mist = c.createLinearGradient(0, base - tall * .4, 0, base + H * .16);
-mist.addColorStop(0, 'rgba(255,240,220,0)'); mist.addColorStop(1, `rgba(255,240,220,${P.mist + .12 * e * (1 - d)})`);
-c.fillStyle = mist; c.fillRect(0, base - tall * .4, W, H * .2);
-if (k === 3) village(c, W, H, line, P, clamp(1.25 - t * 1.5, 0, 1));
-}
-c.strokeStyle = P.bird; c.lineWidth = 1.3 * u;
-for (let i = 0; i < 6; i++) {
-const m = clamp((t - .28) * 1.5, 0, 1.1), x = W * (-.08 + m - i * .028), y = H * (.30 - .05 * m) + Math.abs(i - 2) * H * .02 + Math.sin(t * 9 + i) * H * .004, w = Math.min(H, W) * .018, beat = Math.sin(t * 46 + i * 1.7) * .5;
-c.beginPath(); c.moveTo(x - w, y - w * beat); c.quadraticCurveTo(x - w * .4, y - w * .35, x, y); c.quadraticCurveTo(x + w * .4, y - w * .35, x + w, y - w * beat); c.stroke();
-}
-}
-function village(c, W, H, line, P, lamp) {
-const w = Math.min(H * .021, W * .02);
-for (let i = 0; i < 7; i++) {
-const x = W * .16 + (i * 2.55 + (i % 3) * .7) * w, y = line(x) + H * .035 + (i % 2) * w * .7;
-c.fillStyle = P.roof; c.beginPath(); c.moveTo(x - w * 1.5, y); c.quadraticCurveTo(x, y - w * 1.7, x + w * 1.5, y); c.fill(); c.fillRect(x - w * 1.05, y, w * 2.1, w);
-c.fillStyle = `rgba(255,206,130,${.95 * lamp + .05})`; c.fillRect(x - w * .3, y + w * .18, w * .6, w * .55);
-}
 }

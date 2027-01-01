@@ -17,7 +17,7 @@ export const GUN = {
   pistol: {burst: [1, 3], rest: [1.4, 3], rpm: 180, acc: .02, dmg: 6, range: 80, sfx: 'pistol', tr: .3},
   none: null,
 };
-const gunOf = (type, w) => w && w in GUN ? w : /mg/.test(type) ? 'mg' : /smg/.test(type) ? 'smg' : /officer/.test(type) ? 'pistol' : /sniper/.test(type) ? 'sniper' : /civ|porter|nurse|medic|bugler/.test(type) ? 'none' : 'rifle';
+const gunOf = (type, w) => w && w in GUN ? w : /smg/.test(type) ? 'smg' : /mg/.test(type) ? 'mg' : /officer/.test(type) ? 'pistol' : /sniper/.test(type) ? 'sniper' : /civ|porter|nurse|medic|bugler/.test(type) ? 'none' : 'rifle';
 // 걷기 동작이 미끄러지지 않도록 하는 기준 빠르기(m/s)
 const PACE = {walk_patrol: 1.35, walk_carry: 1.15, run_crouch: 2.9, run: 4.2, flee: 4.4};
 const MOVERS = {withdraw: 2.9, advance: 2.9, march: 1.35, carry: 1.35, stretcher: 1.35};      // 길을 따라가는 아군의 기본 빠르기

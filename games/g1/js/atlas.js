@@ -47,17 +47,21 @@ function getBlob(path) {                                    // 줄이 잠깐 끊
   })());
   return blobCache.get(path);
 }
-async function getImage(path) {                             // 실패하면 null. 다 쓴 다음에는 꼭 free(img)
+// 아이폰은 그림을 맡는 과정이 새로 켜지는 사이에는 풀지도 읽지도 자르지도 못한다(InvalidStateError): 잠깐 뒤에 다시 한다. 6초가 넘으면 그만둔다
+const nap = () => new Promise(r => setTimeout(r, 700));
+const again = async fn => { const t0 = performance.now(); for (;;) try { return await fn(); } catch (e) { if (e?.name !== 'InvalidStateError' || performance.now() - t0 > 6000) throw e; await nap(); } };
+async function getImage(path, n = 0) {                      // 실패하면 null. 다 쓴 다음에는 꼭 free(img)
   const b = await getBlob(path); if (!b) return null; await enter();
-  try { return await createImageBitmap(b, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}); } catch { try { return await createImageBitmap(b); } catch { leave(); return null; } }
+  try { return await createImageBitmap(b, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}); } catch { try { return await createImageBitmap(b); } catch { leave(); } }
+  if (n > 4) return null; await nap(); return getImage(path, n + 1);
 }
 
 // ───────────────────────── 쪽 채우기: 높이가 비슷한 그림끼리 한 줄(선반)에 놓는다
 class Packer {
-  constructor() { this.pages = []; this.shelves = []; }
+  constructor(back) { this.pages = []; this.shelves = []; this.back = back; }
   newPage() {
     const canvas = canvasOf(PAGE, PAGE), p = {index: this.pages.length, canvas, ctx: ctxOf(canvas), w: PAGE, h: PAGE, version: 0, top: 0};
-    this.pages.push(p); return p;
+    canvas.addEventListener?.('contextrestored', () => this.back?.()); this.pages.push(p); return p;
   }
   place(w, h) {
     w += PAD; h += PAD; let best = null;
@@ -87,7 +91,7 @@ function trimBox(u32, stride, x, y, w, h) {
 
 export class Atlas {
   constructor() {
-    this.packer = new Packer(); this.missing = new Set();
+    this.packer = new Packer(() => this.refill()); this.missing = new Set();
     this._units = new Map(); this._veh = new Map(); this._props = new Map(); this._fx = new Map(); this._variant = ''; this._vmap = new Map();
     this.index = {units: {}, vehicles: {}, props: {}, fx: {}, portraits: {}, icons: {}, map: {}, ground: {}};
     this._gl = null; this._loading = new Map(); this._wait = new Map(); this._own = null;
@@ -95,15 +99,39 @@ export class Atlas {
   }
   get pages() { return this.packer.pages; }
   // 새 전투를 열기 직전에 부른다: 지난 전투들의 그림이 쌓이지 않게 창고를 비운다(한 쪽이 24MB. 비우지 않으면 전투를 옮길 때마다 늘어난다).
-  // 이번 전투에 쓸 것이 이미 다 있으면(다시 싸우기) 그대로 둔다. 잘라 담은 그림을 들고 있는 화면이 없을 때만 부른다
+  // 이번 전투에 쓸 것이 이미 다 있으면(다시 싸우기) 그대로 둔다. 다만 도감을 돌아본 뒤처럼 열 쪽이 넘게 쌓였으면 비운다(전투 하나는 많아야 일곱 쪽). 잘라 담은 그림을 들고 있는 화면이 없을 때만 부른다
   renew(want, keep = 3) {
-    if (this.pages.length <= keep || want && want.units.every(k => this._units.has(k)) && want.vehicles.every(k => this._veh.has(k)) && want.props.every(k => this._props.has(k))) return false;
+    if (!this.gone(1) && (this.pages.length <= keep || this.pages.length < 10 && want && want.units.every(k => this._units.has(k)) && want.vehicles.every(k => this._veh.has(k)) && want.props.every(k => this._props.has(k)))) return false;
     const G = this._gl; if (G && !G.gl.isContextLost()) G.gl.deleteTexture(G.tex); this._nrm?.drop(); for (const p of this.pages) p.canvas.width = p.canvas.height = 1;
-    this.packer = new Packer(); this._gl = this._nrm = this._empty = this._own = null; for (const m of [this._units, this._veh, this._props, this._fx, this._loading, this._wait, this.cuts, this._psame]) m?.clear(); return true;
+    this.packer = new Packer(() => this.refill()); this._gl = this._nrm = this._empty = this._own = null; for (const m of [this._units, this._veh, this._props, this._fx, this._loading, this._wait, this.cuts, this._psame]) m?.clear(); return true;
   }
   // 엔진이 스스로 그리는 작은 그림들(render/extra.js: 그림자, 고리, 연기, 눈…)은 창고에 한 벌만 담아 두고 전투마다 다시 쓴다.
   // 창고를 비우면 함께 사라지므로 꼭 renew 다음에 부른다. 먼저 불러 두면 비운 뒤에 엉뚱한 자리를 가리킨다(둘째 전투부터 눈이 총알로, 포격 표시가 병사로 보이던 까닭)
-  own(make) { return this._own ||= make(this); }
+  own(make) { this._make = make; return this._own ||= make(this); }
+  /** 담아 둔 그림이 사라졌는가(앞의 n쪽만 본다). 그래픽을 맡는 과정이 죽었다 살아나면 캔버스에 그려 둔 것은 모두 빈 그림이 된다(전화기 메모리가 모자랄 때, 다른 앱에 다녀올 때) */
+  gone(n = 99) {
+    const left = this.pages.map(() => 3);      // 쪽마다 칸 셋까지: 셋 다 비어 있으면 사라진 것
+    for (const L of this.cuts.values()) for (let i = 0; i < L.length; i += 7) {
+      const q = L[i + 4]; if (q >= n || !left[q]) continue; let hit = false;
+      try { const d = this.pages[q].ctx.getImageData(L[i + 5], L[i + 6], L[i + 2], L[i + 3]).data; for (let k = 3; k < d.length && !hit; k += 4) hit = d[k] > 0; } catch { /* 아직 살아나지 않음 */ }
+      if (hit) { left[q] = 0; if (!left.slice(0, n).some(v => v)) return false; } else if (!--left[q]) return true;
+    }
+    return false;
+  }
+  /** 사라졌으면 같은 자리에 다시 담는다. 자리가 그대로라 이미 나누어 준 스프라이트를 모두 그대로 쓴다. 쪽이 되살아날 때(newPage)와 view.js 가 그래픽을 되찾았을 때 부른다 */
+  refill() {
+    return this._fill ||= (async () => {
+      for (let n = 0; n < 6; n++) {
+        await new Promise(r => setTimeout(r, n ? 700 : 120)); if (!this.gone()) return;
+        const K = this.packer, X = this._own, put = (p, img, sx, sy, w, h, x, y) => { p.ctx.clearRect(x, y, w, h); p.ctx.drawImage(img, sx, sy, w, h, x, y, w, h); };
+        try {
+          if (X) { const B = new Atlas(), Y = this._make(B); for (const k in Y) put(X[k].tex, Y[k].tex.canvas, Y[k].x, Y[k].y, Y[k].w, Y[k].h, X[k].x, X[k].y); for (const p of B.pages) p.canvas.width = p.canvas.height = 1; }
+          await Promise.all([...this.cuts].map(async ([path, L]) => { const img = await getImage(path); try { if (img && K === this.packer) for (let i = 0; i < L.length; i += 7) put(K.pages[L[i + 4]], img, L[i], L[i + 1], L[i + 2], L[i + 3], L[i + 5], L[i + 6]); } finally { free(img); } }));
+        } catch { /* 아직 살아나는 중: 잠깐 뒤에 다시 */ }
+        if (K === this.packer) for (const p of K.pages) p.version++;
+      }
+    })().finally(() => { this._fill = null; });
+  }
   /** 그림이 왔는가 */
   ready(id) { return this._units.has(id) || this._veh.has(id); }
 
@@ -113,13 +141,14 @@ export class Atlas {
     await Promise.all(Object.keys(I).map(async k => { const j = await getJSON(k + '/index.json'); if (j) Object.assign(I[k], j); }));
     const list = (v, idx) => v === 'all' ? Object.keys(idx).filter(k => k[0] !== '_') : (v || []);
     const jobs = [];
-    for (const id of list(want.units, I.units)) jobs.push(this._once('u:' + id, () => this._loadUnit(id)));
-    for (const id of list(want.vehicles, I.vehicles)) jobs.push(this._once('v:' + id, () => this._loadVehicle(id)));
+    for (const id of list(want.units, I.units)) { this._retry('unit:' + id, 'u:' + id); jobs.push(this._once('u:' + id, () => this._loadUnit(id))); }
+    for (const id of list(want.vehicles, I.vehicles)) { this._retry('vehicle:' + id, 'v:' + id); jobs.push(this._once('v:' + id, () => this._loadVehicle(id))); }
     jobs.push(this._loadProps(list(want.props, I.props)));
     jobs.push(this._loadFx(list(want.fx, I.fx)));
     await Promise.all(jobs); return this;
   }
-  _once(key, fn) { if (!this._loading.has(key)) { const L = this._loading, p = fn(); L.set(key, p); p.catch(() => { if (L.get(key) === p) L.delete(key); }); } return this._loading.get(key); }      // 받다가 어긋난 것은 잊어, 다음에 다시 받는다
+  _once(key, fn) { if (!this._loading.has(key)) { const L = this._loading, p = again(fn); L.set(key, p); p.catch(() => { if (L.get(key) !== p) return; L.delete(key); setTimeout(() => { if (!L.has(key)) this._wait.delete(key.slice(2)); }, 2000); }); } return this._loading.get(key); }      // 받다가 어긋난 것은 잊어, 다음에 다시 받는다(빈 칸도 잊어야 그릴 때 다시 부른다)
+  _retry(name, key) { if (this.missing.delete(name)) this._loading.delete(key); }      // 지난번에 받지 못해 임시 그림이 선 것은 다시 받아 본다
 
   // 그림 한 칸을 잘라 쪽에 담고 스프라이트로 만든다. src = {img, u32, w}
   _cut(src, x, y, w, h, ax, ay) {
@@ -143,14 +172,14 @@ export class Atlas {
     try {
       const w = img.width, h = img.height, c = canvasOf(w, h), g = ctxOf(c, true); g.drawImage(img, 0, 0);
       const u32 = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer); c.width = c.height = 1; return {img, w, h, u32, path /* depth */};
-    } catch (e) { free(img); if (e?.name !== 'InvalidStateError' || n > 2) return null; await new Promise(r => setTimeout(r, 700)); return this._read(path, n + 1); }      // 아이폰은 그림을 맡는 과정이 새로 켜지는 사이에는 읽지 못한다: 잠깐 뒤에 다시 읽는다
+    } catch (e) { free(img); if (e?.name !== 'InvalidStateError' || n > 4) return null; await nap(); return this._read(path, n + 1); }      // 아이폰은 그림을 맡는 과정이 새로 켜지는 사이에는 읽지 못한다: 잠깐 뒤에 다시 읽는다
   }
 
   // ── 병사 ──
   async _loadUnit(id) {
     for (const k of this.kin(id)) if (k !== id) this._once('u:' + k, () => this._loadUnit(k));      // 같은 병과의 다른 사람들도 함께(그림이 오면 그때부터 섞인다)
-    const d = this.index.units[id], src = d && await this._source(d.png);
-    if (!src) { this.missing.add('unit:' + id); this._units.set(id, this._unitFrom(...standInUnit(id))); return; }
+    const K = this.packer, d = this.index.units[id], src = d && await this._source(d.png); if (K !== this.packer) return;      // 오는 사이에 창고를 비웠으면 버린다: 새 전투가 따로 부르므로 두 번 담기지 않는다
+    if (!src) { this.missing.add('unit:' + id); if (!this._units.has(id)) this._units.set(id, this._unitFrom(...standInUnit(id))); return; }
     this._units.set(id, this._unitFrom(d, src)); this._wait.delete(id);
   }
   _unitFrom(d, src) {
@@ -182,7 +211,7 @@ export class Atlas {
   _unitOf(id) {
     let U = this._units.get(id) || this._wait.get(id); if (U) return U;
     const d = this.index.units[id]; if (d) this._wait.set(id, U = this._blankUnit(d)); else this._units.set(id, U = this._unitFrom(...standInUnit(id)));
-    this.add({units: [id]}); return U;
+    this.add({units: [id]}).catch(() => {}); return U;
   }
   _blankUnit(d) { const no = this._none(), end = {...no, done: true}, U = {anims: {}, def: d}; for (const [k, a] of Object.entries(d.anims)) U.anims[k] = {n: a.n, fps: a.fps || 8, loop: !!a.loop, spr: new Array(8 * a.n).fill(no), end: new Array(8).fill(end)}; U.first = U.anims.idle || Object.values(U.anims)[0]; return U; }
   _anim(id, name) { const U = this._unitOf(id); let n = name; for (let i = 0; i < 6 && n && !U.anims[n]; i++) n = FALLBACK[n]; return U.anims[n] || U.first; }
@@ -195,9 +224,9 @@ export class Atlas {
 
   // ── 탈것 ── 방향 0 = S, 화면에서 시계 방향(S→SW→W…). 포탑 회전축이 기준점과 같아서 차체와 포탑을 같은 자리에 그리면 된다.
   async _loadVehicle(id) {
-    const d = this.index.vehicles[id], src = d && await this._source(d.png);
+    const K = this.packer, d = this.index.vehicles[id], src = d && await this._source(d.png); if (K !== this.packer) return;
     if (!src) this.missing.add('vehicle:' + id);
-    this._veh.set(id, src ? this._vehFrom(d, src) : this._vehFrom(...standInVehicle(id))); this._wait.delete(id);
+    if (src || !this._veh.has(id)) this._veh.set(id, src ? this._vehFrom(d, src) : this._vehFrom(...standInVehicle(id))); this._wait.delete(id);
   }
   _vehFrom(d, src) {
     const [cw, ch] = d.cell, [ax, ay] = d.anchor, [x0, y0] = d.at || [0, 0], V = {parts: {}, def: d, dirs: d.dirs || 32};
@@ -214,7 +243,7 @@ export class Atlas {
   _vehOf(id) {                                              // 병사와 같다: 오기 전에는 빈 칸
     let V = this._veh.get(id) || this._wait.get(id); if (V) return V;
     const d = this.index.vehicles[id]; if (d) this._wait.set(id, V = this._blankVeh(d)); else this._veh.set(id, V = this._vehFrom(...standInVehicle(id)));
-    this.add({vehicles: [id]}); return V;
+    this.add({vehicles: [id]}).catch(() => {}); return V;
   }
   _blankVeh(d) { const no = {...this._none(), mx: 0, my: 0}, V = {parts: {}, def: d, dirs: d.dirs || 32}; for (const [k, p] of Object.entries(d.parts)) V.parts[k] = new Array(p.dirs || V.dirs).fill(no); return V; }
   vehicle(id, part = 'hull', angle = Math.PI / 2) {
@@ -226,19 +255,19 @@ export class Atlas {
   // ── 소품 ──
   async _loadProps(ids) {
     const I = this.index.props, need = new Set(), seen = new Set();
-    const want = id => { if (!id || seen.has(id)) return; seen.add(id); if (!this._props.has(id)) need.add(id); const d = I[id]; if (d?.broken) want(d.broken); if (this._variant && I[id + this._variant]) want(id + this._variant); };
+    const want = id => { if (!id || seen.has(id)) return; seen.add(id); if (!this._props.has(id) || this.missing.has('prop:' + id)) need.add(id); const d = I[id]; if (d?.broken) want(d.broken); if (this._variant && I[id + this._variant]) want(id + this._variant); };
     ids.forEach(want); if (!need.size) return;
-    const by = new Map(); for (const id of need) { const k = I[id]?.png || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(id); }
-    await Promise.all([...by].map(async ([png, L]) => {
+    const K = this.packer, by = new Map(); for (const id of need) { const k = I[id]?.png || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(id); }
+    await Promise.all([...by].map(([png, L]) => again(async () => {
       const img = png ? await getImage(png) : null;
       try {
-        for (const id of L) {
-          if (this._props.has(id)) continue; const d = I[id];
-          if (!img) { this.missing.add('prop:' + id); this._props.set(id, this._propFrom(...standInProp(id))); continue; }
+        if (K === this.packer) for (const id of L) {
+          const d = I[id], no = 'prop:' + id; if (this._props.has(id) && !(img && this.missing.has(no))) continue;
+          if (!img) { this.missing.add(no); this._props.set(id, this._propFrom(...standInProp(id))); continue; } this.missing.delete(no);
           const key = d.png + d.rect, same = (this._psame ||= new Map()).get(key), P = same || this._propFrom(d, {img, path: png /* depth */}); if (!same) this._psame.set(key, P); this._props.set(id, P);      // 다른 이름(별명)은 같은 그림을 함께 쓴다
         }
       } finally { free(img); }
-    }));
+    })));
   }
   _propFrom(d, src) {
     const L = Array.isArray(d.frames) ? d.frames : null, n = L ? L.length : d.frames || 1, [x, y, w, h] = d.rect, spr = [];
@@ -256,20 +285,20 @@ export class Atlas {
   prop(id, t = 0) {
     if (this._variant) id = this._vid(id);
     let P = this._props.get(id);
-    if (!P) { P = this._propFrom(...standInProp(id)); this._props.set(id, P); const keep = P; this._late(id, keep); }
+    if (!P) { P = this._propFrom(...standInProp(id)); this._props.set(id, P); const keep = P; this._late(id, keep).catch(() => {}); }
     return P.n > 1 ? P.spr[Math.floor(Math.max(0, t) * P.fps) % P.n] : P.spr[0];
   }
-  async _late(id, keep) { if (!this.index.props[id]) return; this._props.delete(id); this._props.set(id, keep); const I = this.index.props[id], img = await getImage(I.png); if (img) { this._props.set(id, this._propFrom(I, {img, path: I.png /* depth */})); free(img); } }
+  async _late(id, keep) { if (!this.index.props[id]) return; this._props.delete(id); this._props.set(id, keep); const I = this.index.props[id]; await again(async () => { const img = await getImage(I.png); if (img) try { this._props.set(id, this._propFrom(I, {img, path: I.png /* depth */})); } finally { free(img); } }); }
   hasProp(id) { return !!this.index.props[id]; }
 
   // ── 효과 ──
   async _loadFx(ids) {
     const I = this.index.fx;
-    await Promise.all(ids.map(id => this._once('f:' + id, async () => {
-      const d = I[id], src = d && await this._source(d.png);
+    await Promise.all(ids.map(id => (this._retry('fx:' + id, 'f:' + id), this._once('f:' + id, async () => {
+      const K = this.packer, d = I[id], src = d && await this._source(d.png); if (K !== this.packer) return;
       if (!src) this.missing.add('fx:' + id);
-      this._fx.set(id, src ? this._fxFrom(d, src) : this._fxFrom(...standInFx(id)));
-    })));
+      if (src || !this._fx.has(id)) this._fx.set(id, src ? this._fxFrom(d, src) : this._fxFrom(...standInFx(id)));
+    }))));
   }
   _fxFrom(d, src) {
     const [cw, ch] = Array.isArray(d.cell) ? d.cell : [d.cell, d.cell], [ax, ay] = d.anchor || [cw / 2, ch / 2], [x0, y0] = d.at || [0, 0], spr = [], s0 = d.start || 0;

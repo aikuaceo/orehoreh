@@ -15,6 +15,9 @@ export const EQ_MAX = 10;
 export const equipCost = lv => 40 + 30 * lv + 8 * lv * lv;                                          // lv → lv+1 (소대 단위)
 export const rankOf = svc => { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if (svc >= x.at) { r = x; i = k; } }); return {...r, i}; };
 export const modsOf = (eq, rank = 0) => { const m = {hp: 1, dmg: 1, def: 1, speed: 1, sight: 1}; EQUIP.forEach((e, i) => { m[e.stat] = 1 + e.per * ((eq?.[i] || 1) - 1); }); m.hp *= 1 + .02 * rank; m.dmg *= 1 + .02 * rank; return m; };
+// 지휘관·부관의 덤: 병사 값에 곱할 것(체력·공격·방어)과 싸움 엔진이 쓸 것(기술 대기·치료·엄폐·재장전·도하와 물러남)
+export const giftMods = (m, type, ids) => { for (const id of ids) { const g = leaderOf(id)?.gift; if (g && g.k in m && (!g.of || g.of === type)) m[g.k] *= g.v; } return m; };
+export const perksOf = ids => { const p = {cd: 1, heal: 1, cover: 1, reload: 1, ford: 1}; for (const id of ids) { const g = leaderOf(id)?.gift; if (g && g.k in p) p[g.k] *= g.v; } return p; };
 export const statsOf = (type, lv, m = modsOf()) => { const T = TYPES[type] || TYPES.rifle; return {hp: Math.round(T.hp * levelHp(lv) * m.hp), dmg: Math.round(T.dmg * levelDmg(lv) * m.dmg * 10) / 10, def: Math.round((m.def - 1) * 100 + 5 + lv * .4), speed: Math.round(T.speed * m.speed), range: Math.round(T.range * (1 + (m.sight - 1) * .5))}; };
 export const powerOf = (type, lv, m = modsOf()) => Math.round(20 * (TYPES[type]?.pw || 1) * (levelHp(lv) * .5 + levelDmg(lv) * .5) * (m.hp * .3 + m.dmg * .35 + m.def * .2 + m.speed * .1 + m.sight * .05));
 export const leaderPower = lv => Math.round(90 * (1 + .07 * (lv - 1)));

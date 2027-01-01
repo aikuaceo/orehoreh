@@ -12,7 +12,7 @@ const NEAR = new Array(200), AROUND = new Array(200);
 export class Shot {
   constructor() { this.live = false; this.k = ''; this.x = 0; this.y = 0; this.z = 0; this.px = 0; this.py = 0; this.pz = 0; this.vx = 0; this.vy = 0; this.vz = 0; this.side = 0; this.by = null; this.w = null; this.dmg = 0; this.left = 0; this.t = 0; this.T = 0; this.sx = 0; this.sy = 0; this.tx = 0; this.ty = 0; this.cov = -1; this.tgt = null; this.hot = 0; this.b = 0; this.r = 0; this.rot = 0; this.ap = 0; this.far = false; this.mul = 1; this.sz = 0; }
 }
-function take(w) { const P = w.shots; for (let q = 0; q < P.length; q++) { const s = P[w.shotI = (w.shotI + 1) % P.length]; if (!s.live) { s.live = true; s.t = 0; s.cov = -1; s.tgt = null; s.b = 0; s.rot = 0; s.ap = 0; s.mul = 1; s.sz = 0; w.shotN++; return s; } } return null; }
+function take(w) { const P = w.shots; for (let q = 0; q < P.length; q++) { const s = P[w.shotI = (w.shotI + 1) % P.length]; if (!s.live) { s.live = true; s.t = 0; s.hot = 0; s.cov = -1; s.tgt = null; s.b = 0; s.rot = 0; s.ap = 0; s.mul = 1; s.sz = 0; w.shotN++; return s; } } return null; }
 
 // 밤·안개·연막에서 보이는가. 너무 가까우면 언제나 보인다
 export function canSee(w, u, t, d2) {
@@ -53,7 +53,7 @@ export function fire(w, u, T, d) {
   } else if (W.kind === 'mortar') { let ox = 0, oy = 0; if (!openAt(w, u.side, T.x, T.y, 50)) { ox = ca * 52; oy = sa * 52; } shell(w, u, W, T.x + T.vx * .9 + ox, T.y + T.vy * .9 + oy, mul); w.emit('shot', mx, my, 26, -Math.PI / 2, 3, 0, u, W); }
   else if (W.kind === 'rocket' || W.kind === 'cannon') { rocket(w, u, W, T, d, mul, mx, my, 18); w.emit('shot', mx, my, 20, a, 4, 0, u, W); if (!u.veh) { u.vx -= ca * 26; u.vy -= sa * 26; } }
   else if (W.kind === 'nade') { throwNade(w, u, T.x + T.vx * .5, T.y + T.vy * .5, W, mul); }
-  u.mag--; if (u.mag <= 0 && W.reload) { u.relT = W.reload * (u.ammoT > 0 ? .4 : 1); u.mag = W.mag; u.burst = 0; if (W.ping) w.emit('ping', u.x, u.y, 20, 0, 0, 0, u); } else if (u.burst > 0) u.cd = W.gap; else u.cd = W.pause * w.rng.range(.85, 1.18) * (u.ammoT > 0 ? .72 : 1) * (u.focusT > 0 ? .55 : 1) * (u.side && !u.veh && w.salvo.live && u.g && keeps(u.g) ? w.salvo.on ? SALVO.cdOn : SALVO.cdOff : 1);
+  u.mag--; if (u.mag <= 0 && W.reload) { u.relT = W.reload * (u.ammoT > 0 ? .4 : 1) / (u.side || u.ally ? 1 : w.perk.reload); u.mag = W.mag; u.burst = 0; if (W.ping) w.emit('ping', u.x, u.y, 20, 0, 0, 0, u); } else if (u.burst > 0) u.cd = W.gap; else u.cd = W.pause * w.rng.range(.85, 1.18) * (u.ammoT > 0 ? .72 : 1) * (u.focusT > 0 ? .55 : 1) * (u.side && !u.veh && w.salvo.live && u.g && keeps(u.g) ? w.salvo.on ? SALVO.cdOn : SALVO.cdOff : 1);
   return true;
 }
 export function shell(w, u, W, tx, ty, mul = 1, o = {}) {
@@ -93,7 +93,7 @@ function bullet(w, s, M) {
   const n = Math.max(1, Math.ceil(sp / 13)); let stop = 1.01;
   for (let k = 1; k <= n; k++) {
     const t = k / n, x = x0 + dx * t, y = y0 + dy * t, c = cell(M, x, y), hi = M.hi[c]; if (!hi && M.covAt[c] < 0) continue; const from = Math.hypot(x - s.sx, y - s.sy), q = M.covAt[c];
-    if (q >= 0 && q !== s.cov) { const p = M.props[q]; if (p.alive && propDist(p, x, y) < 7) { s.cov = q; const T = s.tgt, near = T ? Math.hypot(T.x - x, T.y - y) : 99; if (from > 30 || p.h > 30) { const pr = p.h > 30 && p.def.house ? 1 : near < 34 ? p.cover * (T && T.low ? 1.12 : .8) : p.cover * (p.h > 21 ? .85 : .3); if (w.rng.next() < pr) { hitProp(w, p, s.dmg * (s.ap ? 2 : .5), s.by, dx / sp, dy / sp); w.emit('block', x, y, Math.min(p.h, s.z), Math.atan2(-dy, -dx), 0, 0, near < 34 ? T : null, p.def.mat); stop = t; break; } } } }
+    if (q >= 0 && q !== s.cov) { const p = M.props[q]; if (p.alive && propDist(p, x, y) < 7) { s.cov = q; const T = s.tgt, near = T ? Math.hypot(T.x - x, T.y - y) : 99; if (from > 30 || p.h > 30) { const pr = p.h > 30 && p.def.house ? 1 : near < 34 ? p.cover * (T && T.low ? 1.12 : .8) * (T && !T.side && !T.ally ? w.perk.cover : 1) : p.cover * (p.h > 21 ? .85 : .3); if (w.rng.next() < pr) { hitProp(w, p, s.dmg * (s.ap ? 2 : .5), s.by, dx / sp, dy / sp); w.emit('block', x, y, Math.min(p.h, s.z), Math.atan2(-dy, -dx), 0, 0, near < 34 ? T : null, p.def.mat); stop = t; break; } } } }
     else if (q < 0 && hi > s.z && from > 14) { w.emit('block', x, y, s.z, Math.atan2(-dy, -dx), 0, 0, null, 'stone'); stop = t; break; }
   }
   // 몸: 지나온 선분에 가장 먼저 닿은 상대편
@@ -104,7 +104,7 @@ function bullet(w, s, M) {
   }
   if (best) {
     const u = best, T = w.trenchAt(u.x, u.y); s.live = false; w.shotN--; s.x = x0 + dx * bt; s.y = y0 + dy * bt; const d = Math.hypot(u.x - s.sx, u.y - s.sy);
-    if (T && d > 44 && !w.trenchAt(s.sx, s.sy) && w.rng.next() < .62) { w.emit('block', u.x - ux * 8, u.y - uy * 8, 8, Math.atan2(-dy, -dx), 0, 0, u, 'dirt'); return; }
+    if (T && d > 44 && !w.trenchAt(s.sx, s.sy) && w.rng.next() < .62 * (u.side || u.ally ? 1 : w.perk.cover)) { w.emit('block', u.x - ux * 8, u.y - uy * 8, 8, Math.atan2(-dy, -dx), 0, 0, u, 'dirt'); return; }
     if (u.level > w.M.levelAt(s.sx, s.sy) && d > 60 && w.rng.next() < .24) { w.emit('block', u.x - ux * 8, u.y - uy * 8, 6, Math.atan2(-dy, -dx), 0, 0, u, 'dirt'); return; }
     if (u.veh) { hitVehicle(w, u, s.dmg, s.ap, Math.atan2(dy, dx), s.by, s.x, s.y, s.w); return; }
     let m = counter(s.by ? s.by.cls : 'inf', u.cls) * w.rng.range(.86, 1.14); if (d > s.T * .7) m *= Math.max(.62, 1 - (d - s.T * .7) / s.T); const cr = w.rng.next() < (u.st === S.DOWN ? .02 : .075) || (s.by && s.by.role === 'mark'); if (cr) m *= 1.6;

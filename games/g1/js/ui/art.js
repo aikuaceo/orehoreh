@@ -6,6 +6,7 @@ const FACES = new URL('../../css/tex/faces.png', import.meta.url).href, SOFT = [
 // 병사마다 늘 같은 얼굴: 이름표(uid)로 열두 얼굴 가운데 하나를 고른다
 const faceOf = (uid, id) => { let n = 7; for (const c of String(uid)) n = (n * 33 + c.charCodeAt(0)) >>> 0; n = (n ^ (n >>> 9)) >>> 0; return /nurse/.test(id) ? SOFT[n % 8] : n % 12; };
 const BIG = /^(sk_|m_|eq_|res_|st_|stat_|w_)/;
+const SAME = {t_student: 't_other', t_porter: 'supply', diff: 'target', autoSkill: 'autoskill', skipSeen: 'book'};      // 기호 그림이 없는 이름은 뜻이 같은 기호로(없으면 마구잡이 네모 무늬가 나온다)
 export class Art {
   constructor(A) { this.A = A; this.still = new Map(); }
   // 병사 초상(32x32)
@@ -29,7 +30,7 @@ export class Art {
   headStill(el, id, d = 1) { const set = () => { el.style.backgroundImage = `url(${this.stillURL(id, 'idle', d)})`; el.style.backgroundSize = '200% 200%'; el.style.backgroundPosition = '50% 34%'; el.style.backgroundRepeat = 'no-repeat'; }; set(); this.A?.add?.({units: [id]}).then(() => { this.still.delete([id, 'idle', d, 0].join()); set(); }).catch(() => {}); return el; }
   stillCSS(el, id) { return this.unitStill(el, id); }
   // 큰 자리(26u 이상)의 기술·전투 방식·장비·자원은 g1world 의 48x48 그림을, 작은 자리는 24x24 기호를 쓴다
-  icon(el, id, size = 20) { if (size >= 26 && BIG.test(id) && this.A?.index?.icons?.[id]) { Object.assign(el.style, this.A.iconCSS(id)); el.classList.add('pic48'); return true; } if (glyph(el, id)) return true; const c = this.A?.iconCSS?.(id); if (c) { Object.assign(el.style, c); return true; } return glyph(el, 'unknown'); }
+  icon(el, id, size = 20) { id = SAME[id] || id; if (size >= 26 && BIG.test(id) && this.A?.index?.icons?.[id]) { Object.assign(el.style, this.A.iconCSS(id)); el.classList.add('pic48'); return true; } if (glyph(el, id)) return true; const c = this.A?.iconCSS?.(id); if (c) { Object.assign(el.style, c); return true; } return glyph(el, 'unknown'); }
   // 큰 상반신: g1soldiers 가 만든 assets/units/bust/index.json (칸 128x128, 표정 normal tense smile sad)
   async loadBusts() { const base = new URL('../../assets/', import.meta.url).href; try { const r = await fetch(base + 'units/bust/index.json'); this.B = r.ok ? await r.json() : {}; } catch { this.B = {}; } this.bustBase = base; for (const [k, b] of Object.entries(this.B)) if (b?.png) { const i = new Image(); i.onload = () => { b.w = i.naturalWidth; b.h = i.naturalHeight; b.ok = true; }; i.src = base + b.png; } return this.B; }
   hasBust(id) { return !!(id && this.B?.[id]?.png); }

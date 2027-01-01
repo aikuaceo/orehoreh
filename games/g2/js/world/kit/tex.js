@@ -17,7 +17,7 @@ export async function loadArray(THREE, paths, size, { srgb = false, aniso = 4, f
   const t = new THREE.DataArrayTexture(data, size, size, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
 export async function loadTex(THREE, p, { srgb = false, repeat = true, aniso = 4, flipY = false, mips = true } = {}) {
-  let im; try { im = await loadImage(p) } catch (e) { console.warn(e.message); const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; return t }
+  const im = await loadImage(p);      // 못 받으면 그대로 던진다: 장소를 여는 쪽이 '다시 하기'를 보여 준다
   bag.push(im); const t = new THREE.Texture(im); t.flipY = flipY; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.generateMipmaps = mips; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 export function dataTex(THREE, data, w, h, { format = THREE.RGBAFormat, type = THREE.UnsignedByteType, mips = true, srgb = false, repeat = false } = {}) {

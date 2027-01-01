@@ -1,7 +1,7 @@
 // 한 사람의 기록: 진행, 병사 성장, 편성, 장비, 자원, 설정. shared/save.js 로 이 기기에만 저장한다.
 import {load, store, clear} from '../../shared/save.js';
 import {START_ROSTER, JOINERS, ALL_SOLDIERS, LEADERS, TYPES, SQUADS, leaderOf} from '../data/roster.js';
-import {xpFor, trainCost, leaderCost, equipCost, EQ_MAX, MAX_LV, modsOf, powerOf, leaderPower, reward, idleGain, rankOf, enemyLevel} from '../data/growth.js';
+import {xpFor, trainCost, leaderCost, equipCost, EQ_MAX, MAX_LV, modsOf, giftMods, perksOf, powerOf, leaderPower, reward, idleGain, rankOf, enemyLevel} from '../data/growth.js';
 import {presetPos} from '../data/presets.js';
 import {GUESTS, guestArmy} from '../data/guests.js';
 const KEY = 'g1.v1';
@@ -26,7 +26,8 @@ export class Profile {
   helpOf(id) { return Math.min(3, this.d.prog[id]?.fails || 0); }                                        // 거푸 물러난 만큼 지원이 온다
   isGuest(id) { return !!GUESTS[id]; } guest(id) { return GUESTS[id]; }
   // 병사
-  info(uid) { const b = ALL_SOLDIERS[uid], s = this.d.sol[uid] || {lv: 1, xp: 0, svc: 0, ev: 0}; const r = rankOf(s.svc), q = this.squadOf(uid); return {...b, ...s, rank: r, squad: q, mods: modsOf(this.d.eq[q < 0 ? 0 : q], r.i)}; }
+  get chiefs() { return ['hangyeol', ...this.d.aides]; }                                            // 함께 나가는 지휘관과 부관
+  info(uid) { const b = ALL_SOLDIERS[uid], s = this.d.sol[uid] || {lv: 1, xp: 0, svc: 0, ev: 0}; const r = rankOf(s.svc), q = this.squadOf(uid); return {...b, ...s, rank: r, squad: q, mods: giftMods(modsOf(this.d.eq[q < 0 ? 0 : q], r.i), b.type, this.chiefs)}; }
   squadOf(uid) { return this.d.squads.findIndex(q => q.includes(uid)); }
   get owned() { return Object.keys(this.d.sol); } get reserve() { return this.owned.filter(u => this.squadOf(u) < 0); }
   power(uid) { const s = this.info(uid); return powerOf(s.type, s.lv, s.mods); }
@@ -44,9 +45,9 @@ export class Profile {
   // 엔진에 넘길 군 자료
   army({winter, battle, has} = {}) {
     if (battle && GUESTS[battle.id]) return guestArmy(battle, has);
-    const ld = ['hangyeol', ...this.d.aides].map(id => { const L = leaderOf(id), l = this.d.lead[id] || {lv: 1}, art = winter && L.winter ? L.winter : L.art; return {uid: L.id, name: L.name + ' ' + L.rank, type: 'officer', art, portrait: art, level: l.lv + 2, skill: this.skillOf(id)}; });
+    const ld = ['hangyeol', ...this.d.aides].map(id => { const L = leaderOf(id), l = this.d.lead[id] || {lv: 1}, art = winter && L.winter ? L.winter : L.art; return {uid: L.id, name: L.name + ' ' + L.rank, type: 'officer', art, portrait: art, level: l.lv + 2, mods: {hp: 1 + (L.stat.guard - 69) / 250, speed: 1 + (L.stat.move - 59) / 250}, skill: {...this.skillOf(id), pw: 1 + (L.stat.power - 59) / 400}}; });
     const sq = this.d.squads.map((q, k) => ({name: SQUADS[k], soldiers: q.map(u => { const s = this.info(u), T = TYPES[s.type], art = s.marine ? 'rok_marine' : T.art, wa = art === 'student' ? 'rokw_rifle' : art.replace(/^rok_/, 'rokw_'); return {uid: u, name: s.name, type: s.type, level: s.lv, portrait: winter && !s.marine && has?.(wa) ? wa : art, pos: this.d.pos[u] || null, mods: s.mods, squad: k, ...(s.marine ? {art} : {})}; })}));
-    return {grid: [20, 9], leaders: ld, squads: sq};
+    return {grid: [20, 9], leaders: ld, squads: sq, perk: perksOf(this.chiefs)};
   }
   setPreset(name) { this.d.preset = name; this.d.pos = presetPos(this.d.squads, name); this.save(); }
   // 전투가 끝난 뒤: 보상, 경험, 복무, 새 병사와 부관

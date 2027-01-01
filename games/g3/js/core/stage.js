@@ -46,7 +46,7 @@ export function createStage(F,ch){
       if(done){ S.bossWait=false; S.timer=null; F.anchor=null; if(w.after) say(w.after,last); w.end?.(F); if(last){ if(ch.leave) leave(); else finish() } else { S.phase='go'; S.t=0; const z=zoneOf(S.w+1); S.next=z; F.goal={x:z.x,z:z.z,r:2.5}; if(Math.hypot(F.hero.x-z.x,F.hero.z-z.z)>8) F.emit('go',{x:z.x,z:z.z}) } }
       // 오래 남은 몇 명은 스스로 다가온다
       if(!S.pend.length&&left>0&&left<=5&&S.wt>9) for(let i=0;i<C.hi;i++) if(C.isTarget(i)&&C.cd[i]>.6) C.cd[i]=.6; return }
-    if(S.phase==='go'){ const z=S.next, w=ch.waves[S.w+1], d=Math.hypot(F.hero.x-z.x,F.hero.z-z.z); if((d<10||S.t>(w.delay??1.8))&&S.t>(w.wait||.15)) startWave(S.w+1) } };
+    if(S.phase==='go'){ const z=S.next, w=ch.waves[S.w+1], d=Math.hypot(F.hero.x-z.x,F.hero.z-z.z); if((w.delay===undefined&&d<10||S.t>(w.delay??1.8))&&S.t>(w.wait||.15)) startWave(S.w+1) } };
   // 화면만 따라가면 되는 것들(멈칫하는 동안에도)
   S.view=(dt,cam)=>{ for(const q of S.squads) q.update(dt,cam) };
   S.dispose=()=>{ S.squads.forEach(q=>q.dispose()); S.drops.forEach(d=>d.dispose()); S.flares.forEach(f=>f.dispose()); S.placed.forEach(v=>v.dispose()); S.caps.forEach(c=>c.dispose()); S.air?.dispose(); F.anchor=null };

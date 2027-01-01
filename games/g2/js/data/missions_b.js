@@ -80,8 +80,8 @@ const drop = async M => {
   if (DROP.M !== M) { DROP.M = M; DROP.list = []; DROP.geo = null; M.onGone(() => { if (DROP.M !== M) return; for (const x of [...(DROP.geo || []), DROP.lines, DROP.mat, DROP.lm]) x?.dispose(); DROP.M = DROP.geo = DROP.lines = DROP.mat = DROP.lm = null; DROP.list = [] }) }   // 임무가 끝나면 천과 사람을 놓아준다
   const T = DROP.T ||= await import('three');
   if (DROP.M !== M) return;
-  // 되감기로 사라진 사람의 낙하산을 걷는다
-  DROP.list = DROP.list.filter(c => { const ok = c.down || M.actors.includes(c.a); if (!ok) c.o.removeFromParent(); return ok });
+  // 되감기로 사라진 사람의 낙하산과, 되감은 때보다 나중에 땅에 내린 낙하산을 걷는다
+  DROP.list = DROP.list.filter(c => { const ok = c.down ? c.at <= M.fightT : M.actors.includes(c.a); if (!ok) c.o.removeFromParent(); return ok });
   for (const a of M.actors) {
     const st = STICK[a.gid];
     if (!st || a.ai !== 'guard' || a.script || !a.alive) continue;
@@ -96,7 +96,7 @@ const drop = async M => {
       if (up > .15) return true;
       // 땅에 닿음: 줄을 풀고 논둑 쪽으로 뛴다. 천은 바람에 밀리며 가라앉는다
       a.y0 = null; a.pos.y = h; a.ai = 'advance'; a.def = {...a.def, ai: 'advance', untouchable: a.gid === 'med'}; a.script = null; a.path = M.pathOf(st[1]); a.ps = a.path.near(a.pos.x, a.pos.z); a.halt = .8;
-      c.down = true; c.t = 0; c.h = h; c.o.userData.lines.visible = false; M.fx.dust?.([a.pos.x, h, a.pos.z], .8);
+      c.down = true; c.at = M.fightT; c.t = 0; c.h = h; c.o.userData.lines.visible = false; M.fx.dust?.([a.pos.x, h, a.pos.z], .8);
       return true;
     };
   }

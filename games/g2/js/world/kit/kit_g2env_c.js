@@ -236,7 +236,7 @@ export function soften(k, q = .54, { far = .34, from = 26, to = 92 } = {}) {
 
 // 진지 흙둑·가마니처럼 코앞에 놓인 젖은 겉면도 같은 손질(k.flush 앞뒤 어디서나, 처음 그리기 전에 한 번)
 export function calmSurf(k, { wet = .62, bump = .62, aa = .8, near = .55, name = '' } = {}) {
-  const m = k.surfM; if (!m?.onBeforeCompile || k.peek) return; const old = m.onBeforeCompile, key = m.customProgramCacheKey(), n = v => v.toFixed(3), S = [['vec2 n=(t.xy*2.-1.)*I.z;', `vec2 n=(t.xy*2.-1.)*I.z*mix(1.,${n(bump)}*mix(${n(near)},1.,smoothstep(1.2,8.,length(vViewPosition))),uWet);`], ['sR=mix(sR,sR*.45,wt);', `sR=mix(sR,sR*${n(wet)},wt);`], ['sN=M; diffuseColor.rgb', `{ vec3 cX=dFdx(M),cY=dFdy(M); sR=clamp(sqrt(sR*sR+min((dot(cX,cX)+dot(cY,cY))*${n(aa)},.34)),.05,1.); } sN=M; diffuseColor.rgb`]];
+  const m = k.surfM; if (!m?.onBeforeCompile || k.peek) return; const old = m.onBeforeCompile, key = m.customProgramCacheKey(), n = v => v.toFixed(3), S = [['vec2 n=(t.xy*2.-1.)*I.z', `vec2 n=(t.xy*2.-1.)*I.z*mix(1.,${n(bump)}*mix(${n(near)},1.,smoothstep(1.2,8.,length(vViewPosition))),uWet)`], ['sR=mix(sR,sR*.45,wt);', `sR=mix(sR,sR*${n(wet)},wt);`], ['sN=M; diffuseColor.rgb', `{ vec3 cX=dFdx(M),cY=dFdy(M); sR=clamp(sqrt(sR*sR+min((dot(cX,cX)+dot(cY,cY))*${n(aa)},.34)),.05,1.); } sN=M; diffuseColor.rgb`]];
   m.onBeforeCompile = (s, r) => { old.call(m, s, r); for (const [a, b] of S) { if (!s.fragmentShader.includes(a)) { console.info('[env] 겉면 재질이 바뀌어 반짝임 손질 하나를 건너뜁니다'); continue } s.fragmentShader = s.fragmentShader.replace(a, b) } }; m.customProgramCacheKey = () => key + '_calm' + [wet, bump, aa, near].join('_') + name; m.needsUpdate = true;
 }
 

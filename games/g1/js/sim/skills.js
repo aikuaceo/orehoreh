@@ -18,7 +18,7 @@ const ROCKET = {name: '로켓', kind: 'rocket', dmg: 260, splash: 50, r: 46, imp
 export function castLeader(w, i, pos) {
   const L = w.leaders[i]; if (!L || !L.skill || L.skill.cd > 0 || w.over || w.phase !== 'fight') return false; const u = L.u; if (!u || !u.live) return false; const K = SKILLS[L.skill.id]; if (!K) return false;
   let p = pos || null; if (K.target === 'area' && !p) { p = autoPos(w, L.skill.id, u); if (!p) return false; } if (!p) p = {x: u.x, y: u.y};
-  L.skill.cd = L.skill.cdMax; const pw = skillPower(L.skill.level); w.casts.push({id: L.skill.id, t: 0, x: clamp(p.x, 20, w.M.w - 20), y: clamp(p.y, 20, w.M.h - 20), by: u, pw, n: 0, k: 0, side: 0, a: 0, d: null}); w.stat.casts++;
+  L.skill.cd = L.skill.cdMax; const pw = skillPower(L.skill.level) * (L.skill.pw || 1); w.casts.push({id: L.skill.id, t: 0, x: clamp(p.x, 20, w.M.w - 20), y: clamp(p.y, 20, w.M.h - 20), by: u, pw, n: 0, k: 0, side: 0, a: 0, d: null}); w.stat.casts++;
   w.emit('cast', u.x, u.y, 0, i, p.x, p.y, u, L.skill.id); w.out('skill', {uid: u.uid, id: L.skill.id, name: K.name, x: p.x, y: p.y}); w.say(u, 'skill', 1); return true;
 }
 // 몰려 있는 적 한가운데 찾기
@@ -108,11 +108,11 @@ export function castSoldier(w, u) {
     case 'salvo': if (T && u.w1.kind === 'mortar' && Math.hypot(T.x - u.x, T.y - u.y) > u.w1.min) { const a = Math.atan2(T.y - u.y, T.x - u.x), q = openAt(w, u.side, T.x, T.y, 50) ? 0 : 52, sx = Math.cos(a) * q, sy = Math.sin(a) * q; for (let k = 0; k < 3; k++) w.later(k * .38, () => { if (u.live && T) { shell(w, u, u.w1, T.x + sx, T.y + sy, u.dmgMul); w.emit('shot', u.x, u.y, 26, -Math.PI / 2, 3, 0, u, u.w1); } }); ok = true; } break;
     case 'rocket': { const v = nearVeh(w, u, 280) || T; if (v) { const d = Math.hypot(v.x - u.x, v.y - u.y), a = Math.atan2(v.y - u.y, v.x - u.x); rocket(w, u, {...WEAPONS.bazooka, spread: .006, dmg: WEAPONS.bazooka.dmg * 1.25}, v, d, u.dmgMul, u.x + Math.cos(a) * 15, u.y + Math.sin(a) * 11, 20); w.emit('shot', u.x, u.y, 20, a, 4, 0, u, WEAPONS.bazooka); u.ang = a; u.fireT = .3; ok = true; } break; }
     case 'mine': { const g = u.g, a = g && g.thn ? Math.atan2(g.thy, g.thx) : u.ang, x = u.x + Math.cos(a) * 30, y = u.y + Math.sin(a) * 30; if (walkable(w.M, x, y)) { startAct(w, u, 'dig', .8, x, y, null); w.mines.push({x, y, t: 0, side: u.side, by: u}); w.emit('mineset', x, y, 0, 0, 0, 0, null); ok = true; } break; }
-    case 'stim': { let b = null, bs = .82; for (let k = 0; k < w.liveN[u.side]; k++) { const t = w.live[u.side][k]; if (t.veh || Math.hypot(t.x - u.x, t.y - u.y) > 170) continue; const q = t.hp / t.maxHp; if (q < bs) { bs = q; b = t; } } if (b) { w.heal(b, b.maxHp * .45, u); w.emit('buff', b.x, b.y, 0, 5, 0, 0, b); ok = true; } break; }
+    case 'stim': { let b = null, bs = .82; for (let k = 0; k < w.liveN[u.side]; k++) { const t = w.live[u.side][k]; if (t.veh || Math.hypot(t.x - u.x, t.y - u.y) > 170) continue; const q = t.hp / t.maxHp; if (q < bs) { bs = q; b = t; } } if (b) { w.heal(b, b.maxHp * .45 * (u.side || u.ally ? 1 : w.perk.heal), u); w.emit('buff', b.x, b.y, 0, 5, 0, 0, b); ok = true; } break; }
     case 'rush': if (T && !T.veh) { const d = Math.hypot(T.x - u.x, T.y - u.y); if (d < 190) { u.chargeT = Math.max(u.chargeT, 2.4); u.assault = true; u.vx += (T.x - u.x) / d * 150; u.vy += (T.y - u.y) / d * 150; w.emit('buff', u.x, u.y, 0, 1, 0, 0, u); ok = true; } } break;
     case 'aimed': { const t = T; if (t && !t.veh) { w.emit('snipe', u.x, u.y - 8, 22, t.x, t.y, 0, t); w.hurt(t, 105 * u.dmgMul, u, 'bullet', 0, 0, true); u.fireT = .4; u.cd = 1.5; ok = true; } break; }
   }
-  if (ok) { u.skCd = u.skMax = SOLDIER_SKILLS[id].cd; w.emit('sskill', u.x, u.y, 0, 0, 0, 0, u, id); } return ok;
+  if (ok) { if (id !== 'grenade') w.say(u, id, .4); u.skCd = u.skMax = SOLDIER_SKILLS[id].cd; w.emit('sskill', u.x, u.y, 0, 0, 0, 0, u, id); } return ok;
 }
 function nearVeh(w, u, r) { let b = null, bd = r; for (let i = 0; i < w.vehN; i++) { const v = w.vehs[i]; if (v.side === u.side || !v.live) continue; const d = Math.hypot(v.x - u.x, v.y - u.y); if (d < bd) { bd = d; b = v; } } return b; }
 export {SKILLS, skillCd, pickTarget, canSee, throwNade, angDiff, TAU};

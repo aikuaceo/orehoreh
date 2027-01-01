@@ -20,7 +20,7 @@ const bytes=new Map(), clips=new Map(), packs=new Map(), live=new Map(), last=ne
 const cur={music:null,ambient:null}, want={music:null,ambient:null};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-const manifest=()=>manP ||= fetch(new URL('audio.json',BASE)).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>man=j||{sfx:{},music:{},ambient:{}});
+const manifest=()=>manP ||= fetch(new URL('audio.json',BASE)).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ if(!j) setTimeout(()=>manP=null,5000); return man=j||man||{sfx:{},music:{},ambient:{}} });      // 못 받았으면 5초 뒤에 다시 받는다
 const get=file=>{ if(!bytes.has(file)) bytes.set(file, fetch(new URL(file,BASE)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)); return bytes.get(file) };
 async function decode(file){ const b=await get(file); bytes.delete(file); if(!b) return null; try{ return await ctx.decodeAudioData(b) }catch{ return null } }
 // 브라우저에 따라 mp3 앞에 25ms 의 빈 자리가 남는다. 전체 길이를 견주어 알아낸다.
@@ -62,10 +62,10 @@ function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['mas
 // 주인공이 맞히는 동안 음악을 3dB 물러서게 한다. 맞을 때마다 값을 새로 걸지 않고 물러설 때와 돌아올 때 한 번씩만 건다(기록이 쌓이지 않는다). 큰 소리의 duck 과는 다른 자리라 서로 지우지 않는다
 let hitAt=0, dipped=false, waiting=0;
 function dip(){ hitAt=performance.now(); if(dipped) return; dipped=true; bus.dip.gain.setTargetAtTime(.71,ctx.currentTime,.02); const back=()=>{ const w=hitAt+450-performance.now(); if(w>0){ setTimeout(back,w+20); return } dipped=false; bus.dip.gain.setTargetAtTime(1,ctx.currentTime,.3) }; setTimeout(back,470) }
-function hold(on,m=1){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?0:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
+function hold(on,m=1,w=0){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?w:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
 
 // 음악과 배경음: 한 번 풀어서 loopStart~loopEnd 를 빈틈없이 되풀이한다
-function stream(kind,name){ const key=kind+'/'+name; if(!streams.has(key)){ streams.set(key,(async()=>{ await manifest(); const d=man[kind][name]; return d?{d,buf:await decode(d.file)}:null })());
+function stream(kind,name){ const key=kind+'/'+name; if(!streams.has(key)){ streams.set(key,(async()=>{ await manifest(); const d=man[kind][name]; return d?{d,buf:await decode(d.file)}:null })().then(r=>{ if(!r?.buf) setTimeout(()=>streams.delete(key),5000); return r }));
     for(const k of [...streams.keys()]) if(streams.size>SONGS&&k!==key&&!Object.entries(cur).some(([a,c])=>c&&a+'/'+c.real===k)) streams.delete(k) } return streams.get(key) }   // 푼 곡은 하나에 30~40MB 라 지금 것과 다음 것만 둔다
 // 한 이름에 곡이 둘이면(목록의 alt) 싸움마다 번갈아 낸다. 2분 30초 안에 다시 부르면 같은 곡(보스가 왔다 간 뒤에 곡이 바뀌지 않게)
 const turns=new Map();
@@ -82,7 +82,7 @@ async function play(kind,name,{fade=1.2,vol:v=1,exact=false}={}){               
   await manifest(); if(want[kind]?.name!==name) return; const real=kind==='music'&&!exact?realOf(name):name;
   const r=await stream(kind,real); if(want[kind]?.name!==name||cur[kind]?.name===name) return;
   const old=cur[kind]; cur[kind]=null; fadeOut(old,fade); if(!r||!r.buf) return;
-  if(r.d.warm) audio.preload(r.d.warm);                                                                                          // 싸움 곡이 나오면 총성·폭발을 미리 풀어 둔다(첫 발이 늦지 않게)
+  if(r.d.warm) audio.preload([...r.d.warm,'whistle','cheer','sting_win']);                                                                                          // 싸움 곡이 나오면 총성·폭발을 미리 풀어 둔다(첫 발이 늦지 않게)
   const {d,buf}=r, s=ctx.createBufferSource(), g=ctx.createGain(), t=ctx.currentTime, o=lead(buf,d), base=d.vol??1; s.buffer=buf;
   if(d.loop!==false){ s.loop=true; if(d.loopEnd){ s.loopStart=d.loopStart+o; s.loopEnd=Math.min(buf.duration,d.loopEnd+o) } }
   g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v*base,t+(old||kind==='ambient'?fade:Math.min(fade,.25)));
@@ -109,7 +109,7 @@ export const audio={
   music(n,o){ return play('music',n||null,o) }, stopMusic(f=1.5){ play('music',null,{fade:f}) }, ambient(n,o){ return play('ambient',n||null,o) },
   duck(to=.35,t=1){ if(!ctx) return; const g=bus.duck.gain, n=ctx.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(g.value,n); g.linearRampToValueAtTime(to,n+.08); g.setValueAtTime(to,n+.08+t*.35); g.linearRampToValueAtTime(1,n+.08+t) },
   muffle(k=.75,hold=.5,back=1.2){ if(!ctx) return; const f=bus.ear.frequency, t=ctx.currentTime, top=ctx.sampleRate/2; f.cancelScheduledValues(t); f.setValueAtTime(Math.min(f.value,top*.9),t); f.exponentialRampToValueAtTime(Math.max(200,20000*Math.pow(.02,clamp(k,0,1))),t+.06); if(hold===Infinity) return; f.setValueAtTime(Math.max(200,20000*Math.pow(.02,clamp(k,0,1))),t+.06+hold); f.exponentialRampToValueAtTime(top,t+.06+hold+back) },
-  pause(on=true,{music:m=.5}={}){ hold(!!on,m); for(const h of loops) h.hush(on) },
+  pause(on=true,{music:m=.5,world:w=0}={}){ hold(!!on,m,w); for(const h of loops) h.hush(on) },
   /** 그 이름의 효과음이 소리 목록에 있는가. 목록을 아직 읽지 못했으면 null */
   has(name){ return man?!!man.sfx[name]:null },
   async preload(names){ if(!ctx) return; await manifest(); for(const n of names){ await clipsOf(n); const f=man.sfx[n]?.far; if(f) await clipsOf(f) } },

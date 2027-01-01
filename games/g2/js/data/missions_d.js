@@ -64,17 +64,18 @@ const decoy = M => {
     D.want = 1; D.up = 0;
   };
   const tick = () => {
-    if (M.dead) return; D.up += (D.want - D.up) * .12; const y = D.at[1] - .75 * (1 - D.up) + Math.sin(M.t * 2.3) * .012;
+    if (D.again != null && (M.t >= D.again || M.t < D.again - 4.6)) { D.again = null; if (D.gun) { D.gun.removeFromParent(); D.gun = null } raise() }        // 되감아 시계가 뒤로 갔으면 바로
+    D.up += (D.want - D.up) * .12; const y = D.at[1] - .75 * (1 - D.up) + Math.sin(M.t * 2.3) * .012;
     if (D.gun) { D.gun.position.set(D.at[0], y - .5, D.at[2]); D.gun.rotation.set(Math.PI / 2, Math.sin(M.t * 1.1) * .06, .05) }
     if (D.hat) { D.hat.position.set(D.at[0], y, D.at[2]); D.hat.rotation.set(-.12, Math.sin(M.t * 1.1) * .2, .06) }
-    M.after(1 / 60, tick);
   };
   D.hit = dir => {
     M.audio.sfx('hit_metal', {vol: 1}); M.audio.sfx('ricochet', {vol: .5}); M.fx.impact(D.at, [0, .3, 1], 'metal'); M.shake = Math.max(M.shake, .2);
     const h = D.hat; D.hat = null; if (h) M.phys.add(h, {shape: {ball: .13}, mass: 1.2, rest: .45, life: 6, vel: [dir[0] * 3 + 1.2, 3.4, dir[2] * 3], ang: [9, 14, -11]});
-    D.want = 0; M.after(4.5, () => { if (D.gun) { D.gun.removeFromParent(); D.gun = null } raise() });
+    D.want = 0; D.again = M.t + 4.5;
   };
   raise(); tick();
+  const up = M.env.update; M.env.update = (dt, t, cam) => { up?.call(M.env, dt, t, cam); if (!M.dead && M.phase !== 'load') tick() };      // 예약(M.after)으로 이으면 되감을 때 끊겨 철모가 허공에 멈춘다
 };
 // 저격능선의 저격수: 바위 뒤에 숨음 → 내밀고 유리알이 반짝임(2.2초) → 한 발 → 보이지 않는 뒷길로 다음 바위로 옮김. 처음 두 발은 우리가 내민 철모를 쏜다.
 //  rocks: {hide 숨는 자리, peek 내미는 자리, call 노을 하사가 부르는 말, mark}   prey: 그다음부터 노리는 무리

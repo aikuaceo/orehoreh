@@ -47,7 +47,7 @@ export class Fx {
   // 그림(assets/fx)을 한 번 재생. T 를 주면 그 시간에 맞춰 늘이거나 줄인다
   play(id, x, y, z, o = {}) { const I = this.A.fxInfo(id), p = this.add(null, x, y, z, o.T || I.dur / (o.rate || 1)); p.fx = id; p.tk = o.T && !I.loop ? I.dur / o.T : o.rate || 1; p.misc = I.additive ? ADD | EMI : SMOKY.test(id) ? SOFT : 0; p.fd = .92; p.s0 = p.s1 = o.s || 1; if (o.lay !== undefined) p.lay = o.lay; if (o.ky) p.ky = o.ky; if (o.a) p.a = o.a; if (o.rot) p.rot = o.rot; if (o.tint) p.tint = o.tint; if (o.t0) p.t = o.t0; if (o.fl) p.fl = o.fl; if (o.misc !== undefined && !(o.misc === 0 && SMOKY.test(id))) p.misc = o.misc; if (o.fd !== undefined) p.fd = o.fd; return p; }
   // 날아가는 조각(그림 조각은 빙글빙글 돈다)
-  junk(ids, x, y, z, n, v, up, T = 1.5) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = rr(.3, 1) * v, p = this.play(pick(ids), x + rr(-4, 4), y + rr(-3, 3), z + 3, {T: rr(.7, 1) * T}); p.tk = rr(.7, 1.4); p.vx = Math.cos(a) * q; p.vy = Math.sin(a) * q * .72; p.vz = rr(.4, 1) * up; p.g = 640; p.b = .34; p.fd = .72; p.sh = this.X.shS0 || null; p.misc = 0; } }
+  junk(ids, x, y, z, n, v, up, T = 1.5) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, q = rr(.3, 1) * v, p = this.play(pick(ids), x + rr(-4, 4), y + rr(-3, 3), z + 3, {T: rr(.7, 1) * T}); p.tk = rr(.7, 1.4); p.vx = Math.cos(a) * q; p.vy = Math.sin(a) * q * .72; p.vz = rr(.4, 1) * up; p.g = 640; p.b = .34; p.fd = .72; p.sh = this.X.shS || null; p.misc = 0; } }
   // ── 폭발 ── size 1 작음 2 보통 3 큼
   boom(x, y, z, size, ty, r, kind) {
     const T = TERR[ty]?.dust || 'dirt', wet = T === 'water', snow = T === 'snow', X = this.X, k = [0, .62, 1, 1.5][size], hot = kind === 'fuel' || kind === 'veh';

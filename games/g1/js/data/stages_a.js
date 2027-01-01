@@ -23,7 +23,7 @@ export const STAGES_A = [
     {t: 'explosive', id: 'drum', at: [12.6, 7]}, {t: 'explosive', id: 'drum', at: [13.4, 6.6]}, {t: 'explosive', id: 'fuel', at: [36.2, 9.8]}, {t: 'explosive', id: 'ammo', at: [17.4, 9.8]}]},
   deploy: {zone: [14.4, 15.5, 19.6, 5], face: 'N'}, zones: {deck: [24, 8.4, 9], bow: [10.6, 8.4, 3.6], stern: [36, 8.4, 4], ours: [24, 18, 9]},
   // 우리 배의 하나뿐인 큰 포: 앞갑판 3인치 포
-  allies: [{at: 0, pre: true, nation: 'KR', name: '앞갑판 3인치 포', units: {tank: 1}, veh: 'gun3in', level: 12, from: [13.4, 18], to: [13.4, 18, 1], order: 'hold'}],
+  allies: [{at: 0, pre: true, nation: 'KR', name: '앞갑판 3인치 포', art: 'rok_sailor', units: {tank: 1}, veh: 'gun3in', level: 12, from: [13.4, 18], to: [13.4, 18, 1], order: 'hold'}],
   waves: [
     {hold: true, from: [22, 6.4], to: [22, 6.4, 4], units: {nk_rifle: 32, nk_smg: 6, nk_officer: 1}, mods: DECK, counter: 1, face: 90, name: '갑판의 군인들'},
     {order: 'hold', at: 13, from: [36.4, 8.6], to: [35.4, 10.5, 3], units: {nk_mg: 2, nk_rifle: 8}, mods: DECK, counter: 1, face: 90, name: '뒤갑판 기관총', banner: '뒤갑판에 중기관총', sub: '오른쪽 소대로 눌러 주세요', who: '미리내', say: '뒤갑판에서 기관총을 올립니다. 두 정입니다!'},
@@ -326,5 +326,5 @@ export const STAGES_A = [
   objectives: [{id: 'hill', type: 'capture', zone: 'hill', time: 6, text: '200고지를 빼앗으세요'}, {id: 'hold', type: 'hold', zone: 'road', time: 70, after: {obj: 'hill'}, text: '해안 국도를 막아 버티세요'}, {id: 'ship', type: 'reach', zone: 'rope', count: 26, exit: [57, 27], after: {obj: 'hold'}, text: '밧줄을 잡고 배로 가세요'}, {id: 'cut', type: 'reach', zone: 'bridge', count: 5, optional: true, text: '남쪽 다리에 폭약 달기'}, {id: 'friends', type: 'escort', count: 6, optional: true, after: {obj: 'hold'}, text: '다친 친구들 먼저 배로'}] },
 ];
 // 판마다 적의 매서움(공격에만 곱한다. 체력은 그대로라 화면에 보이는 사람 수가 변하지 않는다). art/g1d_a/balance.md 의 표로 맞춘 값이다.
-const SHARP = {strait: 3, hangang: 1.35, daejeon: 1.45, haman: 1.35, dabudong: .72, pohang: 1.3, angang: .77, jangsa: .95};
+const SHARP = {strait: 3, hangang: 1.35, daejeon: 1.34, haman: 1.35, dabudong: .72, pohang: 1.3, angang: .77, jangsa: .95};
 for (const s of STAGES_A) for (const q of s.waves) { const m = q.mods || {}; q.mods = {...m, dmg: +((m.dmg ?? 1) * (SHARP[s.battle] ?? 1)).toFixed(3)}; }

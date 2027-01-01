@@ -178,7 +178,7 @@ export const CHAPTERS_A=[
         say:[W('병사','자주포를 앞세웠습니다. 안강 들판은 내줍니다!',{delay:2.8}),W('하늘','…지울게요.',{delay:7})]},
       {name:'큰비',at:[0,7],on(F){ fall(F,'rain',1); turn(F,'dusk',14,'rain') },civ:{n:18,type:'rok_rifle',label:'산을 내려온 부상병',path:ROAD.outL,speed:1.6,gap:1.9,fear:4.4},groups:[{type:'nk_rifle',n:26,form:'swarm',from:'n',mix:MIX.nk},{type:'nk_rifle',n:18,form:'column',from:'w',delay:1.8},{type:'nk_rifle',n:18,form:'column',from:'e',delay:3.6},{type:'nk_grenadier',n:6,form:'line',from:'n',delay:5.6}],
         say:[W('병사','비행기가 못 뜹니다. 곤계봉도 넘어갔습니다!'),W('무명','내려오는 이들부터 보내시오. 산은 어디 안 가오.',{delay:3.6})]},
-      {name:'세 번째 오르막',at:[0,-7],squads:[{type:'rok_rifle',n:8,at:[-6,-1],dir:PI,follow:true},{type:'rok_rifle',n:8,at:[6,-1],dir:PI,follow:true}],on(F){ relieve(F,2); turn(F,'night',8,'rain'); afterBoss(F,()=>{ fall(F,'rain',0); turn(F,'dawn',6,'clear') }) },boss:{id:'bunker',name:'곤계봉 기관총 진지',hp:.42,troops:['nk_rifle','nk_grenadier']},groups:[{type:'nk_rifle',n:20,form:'column',from:'nw',delay:8,loop:17},{type:'nk_rifle',n:20,form:'column',from:'ne',delay:12,loop:18}],
+      {name:'세 번째 오르막',at:[0,-7],squads:[{type:'rok_rifle',n:8,at:[-6,-1],dir:PI,follow:true},{type:'rok_rifle',n:8,at:[6,-1],dir:PI,follow:true}],on(F){ relieve(F,2); turn(F,'night',8,'rain'); afterBoss(F,()=>{ fall(F,'rain',0); turn(F,'dawn',6,'clear') }) },boss:{id:'bunker',name:'곤계봉 기관총 진지',title:'곤계봉 꼭대기에서 기관총이 불을 뿜습니다.',hp:.42,troops:['nk_rifle','nk_grenadier']},groups:[{type:'nk_rifle',n:20,form:'column',from:'nw',delay:8,loop:17},{type:'nk_rifle',n:20,form:'column',from:'ne',delay:12,loop:18}],
         say:[W('병사','17연대입니다. 이번에는 같이 오르겠습니다!',{delay:2.8})],after:[W('하늘','이번엔 펜으로 적을게요.')]},
     ]},
 
@@ -241,7 +241,7 @@ export const CHAPTERS_A=[
         say:[W('무명','저 불, 비가 와도 꺼질 생각이 없구려.'),W('영국 수병','벽 뒤는 우리가 두드리겠소. 고개 숙이시오.',{delay:4,nation:'영국',orig:"Heads down. We'll knock on the wall."})],on(F){ F.later(5.4,()=>gunfleet(F,2)) }},
       {name:'부두 창고 사이',at:[1,-2],left:.55,delay:.5,groups:[{type:'nk_rifle',n:26,form:'column',from:'n',mix:MIX.nkOfficer},{type:'nk_rifle',n:20,form:'swarm',from:'e',delay:1.4},{type:'nk_mg',n:3,form:'line',from:'ne',delay:3,ai:'line',gap:3},{type:'nk_rifle',n:16,form:'swarm',from:'nw',delay:4.6}],
         say:[W('바우','순덕이가 길 냅니다. 고개 숙이십시오!')]},
-      {name:'바다를 보던 포',at:[0,-7],boss:{id:'battery',name:'해안포 진지',hp:.58,dmg:.72,troops:['nk_rifle','nk_grenadier']},groups:[{type:'nk_rifle',n:20,form:'wedge',from:'nw',delay:7,loop:16}],
+      {name:'바다를 보던 포',at:[0,-7],boss:{id:'battery',name:'해안포 진지',title:'물가의 진지에서 포성이 이어집니다.',hp:.58,dmg:.72,troops:['nk_rifle','nk_grenadier']},groups:[{type:'nk_rifle',n:20,form:'wedge',from:'nw',delay:7,loop:16}],
         say:[W('바우','저 포가 배를 겨누고 있습니다. 먼저 끕시다!',{delay:2.8})]},
       {name:'시내로 가는 언덕길',at:[7,-8],look:{at:[44,-84],h:6,from:[7,4.6,0],dur:2.6,fov:36},capture:{at:[9.5,-12.5],r:4.8,time:14,label:'언덕길 어귀를 차지하는 중',flag:'kr'},rout:true,on(F){ turn(F,'night',12); fall(F,'rain',.25) },groups:[{type:'nk_rifle',n:26,form:'line',from:'n',loop:11,mix:MIX.nkOfficer},{type:'nk_rifle',n:20,form:'column',from:'ne',delay:2.4,loop:12},{type:'nk_rifle',n:20,form:'column',from:'nw',delay:4.2,loop:12}],
         say:[W('미군 해병','저 언덕까지요. 오늘은 거기서 멈춥시다.',{nation:'미국',orig:"That hill. Then we're done for tonight."})],after:[W('바우','저 언덕 불빛, 사람 사는 집입니다.')]},

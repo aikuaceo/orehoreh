@@ -1,6 +1,6 @@
 import {pace} from '../shared/pace.js';   // 맨 앞: 모든 그리기 고리에 1초 60장 상한과 열 조절이 걸린다
 // 저격수 — 시작점. 화면을 바꾸고, 소리·저장·시험용 고리(window.__game)를 맡는다.
-import {createStage} from '../shared/orient.js';
+import '../shared/net.js'; import {createStage} from '../shared/orient.js';
 import {audio} from '../shared/audio.js';
 import {profile, save, onProfile, setMissions, setOrder, session, nextMission} from './data/profile.js';
 import {$, h, toast, ask, sleep} from './ui/dom.js';
@@ -36,14 +36,15 @@ function back(){ if(ctx.screen?.back?.()) return; const p=history.pop(); audio.s
 
 // 매 프레임
 let last=performance.now(), manual=false; function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.1,(t-last)/1000); last=t; if(!manual&&!document.hidden) ctx.screen?.update?.(dt) } requestAnimationFrame(frame);
-addEventListener('keydown',e=>{ if(e.key==='Escape'&&ctx.name!=='mission'){ if(over.lastElementChild?.classList.contains('sheet-back')) return; back() } });
+const sheets=()=>[...over.children].filter(e=>e.classList.contains('sheet-back'));      // 떠 있는 창들. 짧은 알림(toast)도 같은 자리에 늘 맨 뒤로 붙으므로 맨 끝 하나만 보면 창을 놓친다
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&ctx.name!=='mission'){ if(sheets().length) return; back() } });
 addEventListener('pointerdown',()=>audio.init(),{capture:true}); for(const n of ['gesturestart','dblclick']) addEventListener(n,e=>e.preventDefault(),{passive:false}); document.addEventListener('contextmenu',e=>e.preventDefault());
 const applySettings=()=>{ $('#stage').style.setProperty('--ts',profile.settings.textSize||1); pace.saver((profile.settings.fps||60)<=30) }; onProfile(applySettings); applySettings();
 
 // 시험용 고리
 const g=window.__game={ ready:false, get state(){ const s=ctx.screen; return {screen:ctx.name, params:ctx.params, profile:JSON.parse(JSON.stringify(profile)), session:{...session}, ...(s?.state?.()||{})} },
   /** 안드로이드 앱의 뒤로 가기. 떠 있는 창을 닫거나(멈춤 창이면 이어서 하기) 한 걸음 물러났으면 'shut', 제목이고 열린 것이 없으면 'title'(앱을 뒤로 보낸다), 물러날 곳이 없으면 'ask'(전화기의 '잠시 멈췄습니다' 창) */
-  back(){ const top=()=>{ const t=over.lastElementChild; return t?.classList.contains('sheet-back')&&!t.classList.contains('out')?t:null }, t=top(); if(t){ if(!t._esc) return 'ask'; t._esc(); return 'shut' } if(ctx.name==='title') return 'title'; if(ctx.name==='mission'){ const s=ctx.screen; if(!s?.m?.()||s.state().ended) return 'ask'; s.back(); return top()?'shut':'ask' }
+  back(){ const top=()=>sheets().filter(e=>!e.classList.contains('out')).pop(), t=top(); if(t){ if(!t._esc) return 'ask'; t._esc(); return 'shut' } if(sheets().length) return 'shut'; if(ctx.name==='title') return 'title'; if(ctx.name==='mission'){ const s=ctx.screen; if(!s?.m?.()||s.state().ended) return 'ask'; s.back(); return top()?'shut':'ask' }
     if(!ctx.name) return ''; dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); return 'shut' },
   async goto(id){ const [n,a]=String(id).split(':'); const w=ctx.war; let p={}; if(n==='brief'||n==='mission'||n==='result'){ const m=w.mission(a)||w.missions.find(x=>x.battle===a)||w.missions[0]; p={id:m.id, demo:n==='result'} } else if(n==='map'&&a) p={focus:a}; else if(a) p={tab:a,id:a}; $('#over').innerHTML=''; await go(n,p); await sleep(60); return true },
   step(ms,hz){ manual=true; if(ctx.screen?.step) ctx.screen.step(ms,hz); else for(let i=0;i<ms;i+=33) ctx.screen?.update?.(Math.min(33,ms-i)/1000); clearTimeout(g._m); g._m=setTimeout(()=>{ manual=false; last=performance.now() },400) }, autoplay(b){ g._auto=b; ctx.screen?.autoplay?.(b) }, win(){ return ctx.screen?.win?.() }, lose(){ return ctx.screen?.lose?.() }, stats(){ return ctx.screen?.stats?.()||{} }, ctx };

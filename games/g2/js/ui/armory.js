@@ -35,7 +35,7 @@ export default async (ctx,params={})=>{
   drawRifle(); draw();
   return { el, async enter(){ try{ const {createBench}=await import('./bench.js'); B=await createBench({canvas,quality:ctx.Q.get('q')||(isLow()?'low':'high'),onEvent:n=>{ if(n==='in') audio.sfx('melee_hit',{vol:.25}); else if(SND[n]) audio.sfx(SND[n],{vol:.6}) }}) }catch(e){ console.warn('작업대',e); still.classList.add('show'); return } if(dead){ B.destroy(); return }
       // 전화기가 그림 기억을 거두어 갔다가 돌려주면 다시 굽고, 돌려주지 않으면 총 사진으로 대신한다
-      offGl=watchGl(canvas,{ back:()=>B?.again(), gone:()=>{ still.classList.add('show'); canvas.classList.add('hide') } });
+      offGl=watchGl(canvas,{ back:()=>B?.again(), gone:()=>{ still.classList.add('show'); canvas.classList.add('hide'); line.hidden=true; off?.(); off=null; B?.destroy(); B=null } });
       const rs=()=>{ const r=canvas.parentElement; B.resize(r.clientWidth,r.clientHeight,devicePixelRatio||1) }; off=ctx.stage.onResize(rs); rs(); const ok=await B.show(rifle().id); still.classList.toggle('show',!ok); canvas.classList.toggle('hide',!ok); this.ready=true },
     update(dt){ if(!B||dead) return; B.update(dt); if(sel&&tab==='skill'){ const a=B.anchor(sel); line.style.transform=`translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)` } }, back(){ if(sel){ sel=null; focus(); draw(); audio.sfx('ui_back'); return true } }, destroy(){ dead=true; off?.(); offGl?.(); el.querySelector('header')?._off?.(); B?.destroy(); B=null }, state:()=>({ready:!!this?.ready||!!B,rifle:rifle().id,tab,sel}), bench:()=>B, select(id){ sel=id; focus(); draw() }, turn };
 };

@@ -8,7 +8,7 @@ let ctx=null, bus={}, man=null, manP=null, playing=0, held=false;
 const bytes=new Map(), clips=new Map(), packs=new Map(), live=new Map(), last=new Map(), streams=new Map(), prev=new Map(), loops=new Set();
 const cur={music:null,ambient:null}, want={music:null,ambient:null};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const manifest=()=>manP ||= fetch(new URL('audio.json',BASE)).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>man=j||{sfx:{},music:{},ambient:{}});
+const manifest=()=>manP ||= fetch(new URL('audio.json',BASE)).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ if(!j) setTimeout(()=>manP=null,5000); return man=j||man||{sfx:{},music:{},ambient:{}} });
 const get=file=>{ if(!bytes.has(file)) bytes.set(file, fetch(new URL(file,BASE)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)); return bytes.get(file) };
 async function decode(file){ const b=await get(file); bytes.delete(file); if(!b) return null; try{ return await ctx.decodeAudioData(b) }catch{ return null } }
 const lead=(buf,d)=>d.len&&buf.duration-d.len>.0125?.0251:0;
@@ -44,8 +44,8 @@ function pick(name,list){ let i=Math.floor(Math.random()*list.length); if(list.l
 function apply(){ if(!ctx) return; const t=ctx.currentTime; for(const k of ['master','music','sfx']) bus[k].gain.setTargetAtTime(vol[k],t,.03); bus.ui.gain.setTargetAtTime(vol.sfx,t,.03); bus.hit.gain.setTargetAtTime(vol.sfx*(vol.hit??1),t,.03) }
 let hitAt=0, dipped=false, waiting=0;
 function dip(){ hitAt=performance.now(); if(dipped) return; dipped=true; bus.dip.gain.setTargetAtTime(.71,ctx.currentTime,.02); const back=()=>{ const w=hitAt+450-performance.now(); if(w>0){ setTimeout(back,w+20); return } dipped=false; bus.dip.gain.setTargetAtTime(1,ctx.currentTime,.3) }; setTimeout(back,470) }
-function hold(on,m=1){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?0:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
-function stream(kind,name){ const key=kind+'/'+name; if(!streams.has(key)){ streams.set(key,(async()=>{ await manifest(); const d=man[kind][name]; return d?{d,buf:await decode(d.file)}:null })());
+function hold(on,m=1,w=0){ held=on; if(!ctx) return; const t=ctx.currentTime; bus.world.gain.setTargetAtTime(on?w:1,t,.05); bus.hold.gain.setTargetAtTime(on?m:1,t,.12) }
+function stream(kind,name){ const key=kind+'/'+name; if(!streams.has(key)){ streams.set(key,(async()=>{ await manifest(); const d=man[kind][name]; return d?{d,buf:await decode(d.file)}:null })().then(r=>{ if(!r?.buf) setTimeout(()=>streams.delete(key),5000); return r }));
 for(const k of [...streams.keys()]) if(streams.size>SONGS&&k!==key&&!Object.entries(cur).some(([a,c])=>c&&a+'/'+c.real===k)) streams.delete(k) } return streams.get(key) }
 const turns=new Map();
 function realOf(name){ const a=man.music[name]?.alt; if(!a) return name; const L=[name,...a], q=turns.get(name), now=performance.now(); if(q&&now-q.t<150e3) return q.r; const i=(load('turn_'+name,-1)+1)%L.length; store('turn_'+name,i); turns.set(name,{r:L[i],t:now}); return L[i] }
@@ -60,7 +60,7 @@ if(!name){ cur[kind]=null; fadeOut(c,fade); return }
 await manifest(); if(want[kind]?.name!==name) return; const real=kind==='music'&&!exact?realOf(name):name;
 const r=await stream(kind,real); if(want[kind]?.name!==name||cur[kind]?.name===name) return;
 const old=cur[kind]; cur[kind]=null; fadeOut(old,fade); if(!r||!r.buf) return;
-if(r.d.warm) audio.preload(r.d.warm);
+if(r.d.warm) audio.preload([...r.d.warm,'whistle','cheer','sting_win']);
 const {d,buf}=r, s=ctx.createBufferSource(), g=ctx.createGain(), t=ctx.currentTime, o=lead(buf,d), base=d.vol??1; s.buffer=buf;
 if(d.loop!==false){ s.loop=true; if(d.loopEnd){ s.loopStart=d.loopStart+o; s.loopEnd=Math.min(buf.duration,d.loopEnd+o) } }
 g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v*base,t+(old||kind==='ambient'?fade:Math.min(fade,.25)));
@@ -84,7 +84,7 @@ set(v){ Object.assign(vol,v); store('volume',vol); apply() },
 music(n,o){ return play('music',n||null,o) }, stopMusic(f=1.5){ play('music',null,{fade:f}) }, ambient(n,o){ return play('ambient',n||null,o) },
 duck(to=.35,t=1){ if(!ctx) return; const g=bus.duck.gain, n=ctx.currentTime; g.cancelScheduledValues(n); g.setValueAtTime(g.value,n); g.linearRampToValueAtTime(to,n+.08); g.setValueAtTime(to,n+.08+t*.35); g.linearRampToValueAtTime(1,n+.08+t) },
 muffle(k=.75,hold=.5,back=1.2){ if(!ctx) return; const f=bus.ear.frequency, t=ctx.currentTime, top=ctx.sampleRate/2; f.cancelScheduledValues(t); f.setValueAtTime(Math.min(f.value,top*.9),t); f.exponentialRampToValueAtTime(Math.max(200,20000*Math.pow(.02,clamp(k,0,1))),t+.06); if(hold===Infinity) return; f.setValueAtTime(Math.max(200,20000*Math.pow(.02,clamp(k,0,1))),t+.06+hold); f.exponentialRampToValueAtTime(top,t+.06+hold+back) },
-pause(on=true,{music:m=.5}={}){ hold(!!on,m); for(const h of loops) h.hush(on) },
+pause(on=true,{music:m=.5,world:w=0}={}){ hold(!!on,m,w); for(const h of loops) h.hush(on) },
 has(name){ return man?!!man.sfx[name]:null },
 async preload(names){ if(!ctx) return; await manifest(); for(const n of names){ await clipsOf(n); const f=man.sfx[n]?.far; if(f) await clipsOf(f) } },
 async preloadMusic(names){ if(!ctx) return; await manifest(); for(const n of names) if(man.music[n]) await stream('music',realOf(n)) },

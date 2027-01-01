@@ -143,5 +143,5 @@ export async function loadCrowd({THREE=THREE_,toon=toon_,quality='high'}={}){
       dispose(){ if(dead) return; anchor.removeFromParent(); detach(); dead=true } };
     return api }
   const TYPES={}; for(const n of Object.keys(M.types)) TYPES[n]=n;
-  return {crowd,has:n=>own(n),resolve,TYPES,types:Object.keys(M.types),clips:M.sets,LOD,load:l=>{ const L=(l||Object.keys(M.types)).map(n=>typeOf(resolve(n))); if(l) trim(L); return Promise.all([...L.map(T=>T.get()),low?null:shadeOf().catch(()=>null)]) },vat,stats:()=>({scenes:scenes.size,types:types.size,atlases:atlases.size,packs:packs.size,vatKB:Math.round(M.data.byteLength/1024)})};
+  return {crowd,has:n=>own(n),resolve,TYPES,types:Object.keys(M.types),clips:M.sets,LOD,load:l=>{ const L=(l||Object.keys(M.types)).map(n=>typeOf(resolve(n))); if(l){ trim(L); LOD.k=1 /* 앞 장에서 붐벼서 줄여 둔 '자세히 그리는 거리'를 처음으로: 두면 새 장이 열릴 때 곁의 병사들이 한두 초 동안 단순한 모습으로 나온다 */ } return Promise.all([...L.map(T=>T.get()),low?null:shadeOf().catch(()=>null)]) },vat,stats:()=>({scenes:scenes.size,types:types.size,atlases:atlases.size,packs:packs.size,vatKB:Math.round(M.data.byteLength/1024)})};
 }

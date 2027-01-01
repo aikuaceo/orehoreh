@@ -6,7 +6,7 @@ const W = 2048; // 원본 기준 아틀라스 너비
 
 export class FxAtlas {
   constructor({ THREE, base, quality, maxH }) {
-    this.THREE = THREE; this.base = base; this.k = quality === 'low' ? .5 : quality === 'mid' || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) ? .75 : 1; // 전화기는 4분의 3이면 넉넉하다(29MB → 16MB) this.H = maxH || 2688;
+    this.THREE = THREE; this.base = base; this.k = quality === 'low' ? .5 : quality === 'mid' || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) ? .75 : 1; this.H = maxH || 2688; // 전화기는 4분의 3이면 넉넉하다(29MB → 16MB)
     this.sheets = {}; this.packs = {}; this.free = [[0, this.H]]; this.queue = []; this.sun = new THREE.Vector3(.4, .6, .5).normalize(); this.renderer = null; this.clock = 0;
     const rt = (w, h, mip) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.NoColorSpace });
     this.color = rt(W * this.k, this.H * this.k, true); this.motion = rt(W / 4, this.H / 4, false); this.noise = rt(256, 256, true);

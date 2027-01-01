@@ -31,7 +31,7 @@ export const REF=[
         say:[W('학생','저희가 포탄을 나를게요. 길을 열어 주세요!'),W('무명','글공부하던 손으로 쇳덩이를 메었구려.',{delay:3.6})]},
       {name:'소양강 둑',on:F=>turn(F,'day',12),shell:{from:'ally',every:2.7,n:2,r:3.3,dmg:2.6,delay:3.2},groups:[{type:'nk_rifle',n:26,form:'line',from:'w'},{type:'nk_rifle',n:20,form:'wedge',from:'n',delay:2.6,mix:[['nk_smg',.3],['nk_rifle',.7]]},{type:'nk_line',n:7,form:'line',from:'ne',delay:4,ai:'line'},{type:'nk_officer',n:1,from:'n',delay:5}],say:[W('포병','방금 날라 주신 포탄입니다. 우리 포가 쏩니다!',{delay:.6}),W('병사','둑을 넘어옵니다. 저 군관이 신호를 보냅니다!',{delay:4}),W('무명','그럼 저 사람의 호각부터 멈춥시다.',{delay:7})]},
       {name:'다리 앞',groups:[{type:'nk_rifle',n:30,form:'column',from:'n',mix:[['nk_smg',.25],['nk_rifle',.75]]},{type:'nk_grenadier',n:5,form:'line',from:'nw',delay:3},{type:'nk_mg',n:2,form:'line',from:'ne',delay:4.5,ai:'line'}],say:[W('무명','다리는 하나요. 하나만 막으면 되오.')]},
-      {name:'홍천 말고개',on:F=>turn(F,'dusk',12),groups:[{type:'nk_rifle',n:18,form:'wedge',from:'nw',delay:7,loop:17},{type:'nk_rifle',n:14,form:'wedge',from:'ne',delay:12,loop:19}],boss:{id:'su76',troops:['nk_rifle','nk_grenadier']},say:[W('병사','고개 아래로 자주포가 올라옵니다!',{delay:2.8})]},
+      {name:'홍천 말고개',on:F=>turn(F,'dusk',12),groups:[{type:'nk_rifle',n:18,form:'wedge',from:'nw',delay:7,loop:17},{type:'nk_rifle',n:14,form:'wedge',from:'ne',delay:12,loop:19}],boss:{id:'su76',title:'다리 건너편에서 자주포가 포신을 돌립니다.',troops:['nk_rifle','nk_grenadier']},say:[W('병사','고개 아래로 자주포가 올라옵니다!',{delay:2.8})]},
     ],
     leave:{say:[W('병사','옆 전선이 뚫렸답니다. 대열을 지켜 물러나라는 명령입니다.'),W('무명','먼저들 가시오. 뒤는 내가 보리다.',{delay:3})]}},
   // ── 1막 4장. 7월 5일, 비 내리는 고개. 먼 나라에서 온 사람들
@@ -39,7 +39,7 @@ export const REF=[
     squads:[{type:'us_rifle',n:7,at:[-10,10],dir:Math.PI-.3},{type:'us_rifle',n:7,at:[10,9],dir:Math.PI+.3}],
     waves:[
       {name:'고갯길',groups:[{type:'nk_rifle',n:24,form:'column',from:'n'},{type:'nk_rifle',n:16,form:'line',from:'nw',delay:2.6}],say:[W('달구','나리, 신발에 물 들어오는 건 저만 그런 거 아니지요?')]},
-      {name:'첫 전차',groups:[{type:'nk_rifle',n:14,form:'wedge',from:'ne',delay:9,loop:16}],boss:{id:'t34',name:'앞선 전차',hp:.42},say:[W('달구','옵니다. 그 걸어 다니는 쇠집이요!',{delay:2.8}),W('무명','쇠로 지었어도 발은 있구려. 바퀴 띠부터 끊읍시다.',{delay:6.2})]},
+      {name:'첫 전차',groups:[{type:'nk_rifle',n:14,form:'wedge',from:'ne',delay:9,loop:16}],boss:{id:'t34',name:'앞선 전차',title:'빗속을 뚫고 전차가 들어옵니다.',hp:.42},say:[W('달구','옵니다. 그 걸어 다니는 쇠집이요!',{delay:2.8}),W('무명','쇠로 지었어도 발은 있구려. 바퀴 띠부터 끊읍시다.',{delay:6.2})]},
       {name:'끝없는 트럭 행렬',groups:[{type:'nk_rifle',n:24,form:'line',from:'n',mix:[['nk_smg',.2],['nk_rifle',.8]]},{type:'nk_rifle',n:18,form:'wedge',from:'nw',delay:2},{type:'nk_rifle',n:18,form:'wedge',from:'ne',delay:3.4},{type:'nk_line',n:8,form:'line',from:'n',delay:5,ai:'line'}],drop:[],say:[W('통신병','전차 뒤로 트럭이 이어집니다. 끝이 안 보입니다.')]},
       {name:'에워싸이다',groups:[{type:'nk_rifle',n:20,form:'swarm',from:'w'},{type:'nk_rifle',n:20,form:'swarm',from:'e',delay:1.2},{type:'nk_mg',n:3,form:'line',from:'n',delay:3,ai:'line'},{type:'nk_officer',n:1,from:'n',delay:4,hp:1.3}],say:[W('무명','옆으로 돌아 나오는구려. 등을 맞대시오.')]},
       {name:'고개를 넘는 쇠집',groups:[{type:'nk_rifle',n:18,form:'column',from:'nw',delay:8,loop:18},{type:'nk_smg',n:10,form:'wedge',from:'ne',delay:14,loop:20}],boss:{id:'t34',troops:['nk_rifle','nk_smg']},say:[W('달구','저건 아까 것보다 더 화가 났습니다!',{delay:2.8})]},
