@@ -279,11 +279,12 @@ play() {
 #   <g>-memory  두 전투를 번갈아 네 번 연다(ci/again.js). 그동안은 게임이 스스로 다시 여는 일을 막아 두므로 모두가 웹 화면의 같은 과정에서 일어난다. 같은 전투를 마치고 쉴 때의 메모리가 한 바퀴 더 돈 뒤에
 #               60MB 넘게 늘었으면 한 바퀴를 더 돌아 본다: 처음 몇 판은 한 번 읽어 두고 계속 쓰는 것이 차느라 는다. 거기서도 60MB 넘게 늘면 쌓이는 것이다
 #   <g>-renew   게임이 여덟 판마다 스스로를 다시 여는 일(shared/pace.js 의 renew)을 지금 시킨다. 하던 자리에서 이어지고 앞의 과정은 사라져야 한다(App/GameViewController.swift 의 afresh).
+#               새로 연 뒤가 이번에 쉬는 동안 가장 무거웠던 때보다 60MB 넘게 무거우면 잘못이다
 #               점검 결과를 닫는 것도 스스로를 다시 여는 일이므로, 그렇게 돌아온 첫 화면은 갓 켠 때만큼 가벼워야 한다
 # 전투를 여는 동안 어디까지 커지는지도 쉬지 않고 잰다(맥이 세어 주는 값이고, 아이폰이 앱을 끌 때 보는 것과 같은 값이다). 그림이 600MB 를 넘으면 메모리가 작은 아이폰에서 위험하므로 사람이 보게 한다(LOOK)
 # 여는 데 걸린 시간도 잰다(<g>-open). 여느 때보다 크게 늦으면 사람이 보게 한다
 again() {
-  local g="$1" p q m k n r s to on f w0 x0 w1=0 x1=0 a0=0 b0=0 top bad="" new=""; within 600
+  local g="$1" p q m k n r s h to on f w0 x0 w1=0 x1=0 a0=0 b0=0 top bad="" new=""; within 600
   f=$(python3 "$HERE/read.py" last mem "$LOGS/20-$g-title.err" | cut -d/ -f2-); f="${f:-0/0}"; read -r w0 x0 <<< "$(rested)"; p="$(webpid)/$(gpupid)"
   if ! give "$(cat "$HERE/again.js")(4,16)"; then note "$g-memory" FAIL "시키지 못함"; return; fi; m="$MARK"
   lim 400 python3 "$HERE/read.py" peak "$p" "$LOG" "$m" 380 > "$STATE/peak.txt" 2>&1 & k=$!
@@ -296,6 +297,7 @@ again() {
   if [ "$s" != 0 ] || [ "$(webpid)/$(gpupid)" != "$p" ]; then bad=1; fi
   r="두 전투를 번갈아 이어 열었다 닫음: $(echo "$r" | tr '\n' ' ')(과정 $p → $(webpid)/$(gpupid)) $(tail -n +"$((m + 1))" "$LOG" | grep -F '되풀이 멈춤' | cut -c8-200)"
   if [ -z "$bad" ]; then note "$g-memory" PASS "$r"; else note "$g-memory" FAIL "$r"; fi
+  h=$(echo "$r" | grep -oE '[0-9]+/[0-9]+MB' | cut -d/ -f1 | sort -n | tail -1)      # 이번에 전투를 마치고 쉴 때 가장 무거웠던 웹 화면
   r=$(echo "$top" | sed -n 's/.*그림 \([0-9]*\)MB (.*/\1/p'); if [ "${r:-9999}" -gt 600 ]; then note "$g-peak" LOOK "전투를 여는 동안 메모리가 크게 부풂: ${top:-재지 못함}"; else note "$g-peak" PASS "전투를 여는 동안에도 메모리가 크게 부풀지 않음: $top"; fi
   if r=$(python3 "$HERE/read.py" opening "$g" "$LOG" "$m"); then note "$g-open" PASS "$r"; else note "$g-open" LOOK "${r:-재지 못함}"; fi
 
@@ -306,7 +308,10 @@ again() {
     if [ "$(webpid)" = "$q" ] || ! gone "$q"; then bad="${bad}앞의 과정이 남음. "; fi
     # 쓰던 웹 화면이 사라진 사이에 아이폰이 그림 과정까지 함께 내보내고 새로 켜기도 한다(iOS 27 에서 보임). 그림 메모리까지 통째로 비워지는 일이라 잘못이 아니다. 앱이 '그림 과정이 닫힘'이라고 적었을 때만, 곧 쓰던 중에 죽었을 때만 잘못으로 친다
     if [ "$(gpupid)" != "${p#*/}" ]; then if tail -n +"$((m + 1))" "$LOG" | grep -q '그림 과정이 닫힘'; then bad="${bad}그림 과정이 죽음. "; else new="그림 과정도 새것으로 바뀜(${p#*/} → $(gpupid)). "; fi; fi
-    if [ "${w1:-0}" -eq 0 ] || [ "$w1" -gt $((${a0:-0} + 60)) ]; then bad="${bad}새로 열고도 메모리가 줄지 않음. "; fi
+    # 바로 앞의 값이 아니라 이번에 쉬는 동안 가장 무거웠던 때와 견준다. 3안은 새로 연 자리에도 다음 싸움터를 펼쳐 두어 갓 연 무게가 늘 303~321MB 인데(여섯 번 잼), 앞의 값은 버린 것을 마침 치운 뒤면 250MB 까지 내려가 있다.
+    # 그것과 견주면 가벼울수록 빨개진다(실제로 그랬다). 게임이 두 벌 돌거나 앞의 것이 남으면 250MB 넘게 무거워져 이 자로도 걸린다
+    if [ "${h:-0}" -lt "${a0:-0}" ]; then h="$a0"; fi
+    if [ "${w1:-0}" -eq 0 ] || [ "$w1" -gt $((${h:-0} + 60)) ]; then bad="${bad}새로 열었는데 쉴 때 가장 무거웠던 것(${h}MB)보다도 무거움. "; fi
   else bad="새로 열려 이어지지 않음: $(tell '시킨 일') $(probe 300) "; shot "34-$g-renewed" 1; fi
   if [ "${w0:-9999}" -gt $((${f%/*} + 100)) ] || [ "${x0:-9999}" -gt $((${f#*/} + 100)) ]; then bad="${bad}점검 뒤의 첫 화면이 무거움. "; fi
   r="웹 화면/그림: 새로 열기 앞 ${a0:-?}/${b0:-?}MB, 뒤 ${w1:-?}/${x1:-?}MB (웹 화면 과정 $q → $(webpid)). 첫 화면은 처음 켰을 때 ${f}MB, 점검 결과를 닫고 돌아왔을 때 ${w0:-?}/${x0:-?}MB"
