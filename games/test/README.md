@@ -4,6 +4,10 @@
   - 기본으로 `window.__game && window.__game.ready` 가 참이 될 때까지 기다린 뒤 찍는다. 콘솔 오류 수를 함께 알려 준다(오류가 있으면 종료 코드 1).
   - steps.mjs: `export default async ({page,shot,ev,sleep,log})=>{ await ev('window.__game.goto("...")'); await sleep(500); await shot('battle') }`
 - 서버만: `node test/serve.mjs g1 8201`
+- 없는 이름 찾기: `node tools/check_names.mjs` (반 분쯤). 어디에서도 만들지도 들여오지도 않은 이름, 들여온다고 적었지만 그 파일이 내보내지 않는 이름, 상수에 다시 넣기, 겹친 칸 이름을 찾는다. 파일을 나누거나 옮긴 뒤에 꼭 돌린다. 문법 검사(`tools/check_syntax.mjs`)는 이런 잘못을 보지 못한다.
+- 설명 글이 삼킨 코드 찾기: `node tools/check_swallowed.mjs` (몇 초). 한 줄에 코드가 길게 이어진 파일에서 가운데에 `// 설명`을 끼우면 그 뒤의 코드가 통째로 죽는다. 문법도 맞고 화면도 뜨므로 눈으로는 알기 어렵다. 설명은 줄 끝에 달거나 `/* */`로 쓴다.
+- 이어서 연 싸움의 그림과 소리: `node test/fresh.mjs g1` (4분쯤). 같은 싸움을 켜자마자 열었을 때와 다른 싸움들을 치른 뒤 열었을 때의 그림과 소리 수를 견준다. 메모리를 비우는 곳, 그림을 만드는 곳, 싸움을 새로 여는 곳을 고쳤으면 꼭 돌린다.
+- 효과 하나하나: `node test/effects.mjs g2 --out 폴더` (3분쯤). 폭발, 불, 연기, 기술 같은 효과를 하나씩 불러 정말 화면에 그려지는지 본다. 오류 없이 아무것도 그려지지 않는 잘못은 다른 시험이 잡지 못한다.
 - 포장: `node tools/pack.mjs in.glb out.json` → 게임에서 `loadGLB(loader,'./assets/x.json')` (shared/bin.js)
 - `--page 이름.html` 은 index.html 대신 다른 화면(개발용 화면)을 연다. 게임 폴더 g1, g2, g3 말고도 `shared` 를 게임 이름 자리에 쓰면 `games/shared/` 안의 화면을 연다.
 - 움직임을 볼 때는 steps.mjs 에서 80~150ms 간격으로 shot 을 6~10장 찍은 뒤 `montage` 로 한 장에 모아 본다. 컨테이너에는 그래픽 카드가 없어 3D 화면은 한 장에 0.1~0.6초가 걸리므로, 시간은 `window.__game.step(ms)` 로 직접 진행시킨다.
