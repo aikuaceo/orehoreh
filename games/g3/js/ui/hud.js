@@ -5,7 +5,7 @@ const set=(el,k,v)=>{ if(el['_'+k]!==v){ el['_'+k]=v; if(k==='text') el.textCont
 const cls=(el,c,on)=>{ const k='_c_'+c; if(el[k]!==!!on){ el[k]=!!on; el.classList.toggle(c,!!on) } };
 export const actLabel=c=>c?`${c.act}막 ${c.no}장`:'';
 export function createHud(root,stage){
-  const E={gate:[]}; const G=(k,el)=>{ E.gate.push([k,el]); return el }, to=(k,q)=>()=>{ if(!opened(k)) return; enter(k); nav.open(k,q) }; let F=null, off=[], cine=false; const nums=new Numbers(root.appendChild(h('canvas#nums')),stage); E.nums=nums;
+  const E={gate:[]}; const G=(k,el)=>{ E.gate.push([k,el]); return el }, to=(k,q)=>()=>{ if(!opened(k)) return; enter(k); nav.look(k,q) }; let F=null, off=[], cine=false; const nums=new Numbers(root.appendChild(h('canvas#nums')),stage); E.nums=nums;
   // ── 왼쪽 위
   E.face=tap(h('button.face',{title:'성장'},h('div.im'),h('span.lv','Lv.1')),to('growth')); E.nm=h('div.nm','무명');
   E.hpf=h('div.cl',h('i')); E.hpl=h('div.lg',h('i')); E.hpt=h('span'); E.xp=h('i'); E.pw=h('div.pw',icon('power'),h('span'));
@@ -39,7 +39,7 @@ export function createHud(root,stage){
     const o=drawCombo.o||=document.createElement('canvas'); o.width=460; o.height=178; const g=o.getContext('2d'); x=454-w; for(const c of t){ const i=+c, b=adv[c]; g.drawImage(cimg,i*cw+b[0],0,b[1]-b[0],ch,x,20,(b[1]-b[0])*s*.8,ch*s*.8); x+=(b[1]-b[0]+4)*s*.8 } g.globalCompositeOperation='source-in'; const gr=g.createLinearGradient(0,20,0,160); if(n>=100){ gr.addColorStop(0,'#ffe9c0'); gr.addColorStop(1,'#ff5a32') } else { gr.addColorStop(0,'#fffaf0'); gr.addColorStop(1,'#e8d7b4') } g.fillStyle=gr; g.fillRect(0,0,460,178); cx.drawImage(o,0,0) }
   // ── 명령
   /* 싸움터는 빈 칸을 빼고 무예를 앞으로 당겨 담는다. 그래서 칸 번호가 아니라 이름표로 찾는다(가운데 칸을 비워 두면 단추와 실제 무예가 어긋나던 것) */ const slotOf=id=>{ const L=F?.state?.skills; if(L) for(let j=0;j<L.length;j++) if(L[j]&&L[j].id===id) return j; return -1 };
-  function useSkill(i){ const id=P.arts.sets[P.arts.cur][i]; if(!id){ nav.open('arts',{slot:i}); return } const j=slotOf(id), s=j<0?null:F.state.skills[j]; if(!F||!s) return; if(s.ready||s.cd<=0) F.skill(j); else sfx('ui_deny',{vol:.5}) }
+  function useSkill(i){ const id=P.arts.sets[P.arts.cur][i]; if(!id){ nav.look('arts',{slot:i}); return } const j=slotOf(id), s=j<0?null:F.state.skills[j]; if(!F||!s) return; if(s.ready||s.cd<=0) F.skill(j); else sfx('ui_deny',{vol:.5}) }
   // ── 무예 이름이 지나가는 띠
   let cutAt=-9; function cutIn(id,who){ const s=SKILLS[id]||PARTY[who]; if(!s) return; if(MU&&s.ult) return MU.ultCut(s); /* kit */ const t=performance.now()/1000; if(t-cutAt<1.1&&!s.ult) return; cutAt=t; E.cut?.remove(); E.ft?.remove(); const b=who&&who!=='mumyeong'?PARTY[who]:null; const el=h('div.cut'+(s.ult?'.ult':'.'+(s.element||'none')),h('div.sw'),putBust(h('div.fg'),b?who:'mumyeong',b?undefined:shoutMood)/* kit */,h('div.wd',brushText(s.name)),h('div.sb',b?`${b.name} · ${b.job}`:s.ult?'이름 없이 쓰러진 이들의 검':MU?.sub?.(s)||s.sub||s.desc||'')); E.cut=el; E.over.append(el); setTimeout(()=>el.remove(),1180) }
   function banner(t,s,red,ms=2100){ E.bn?.remove(); const el=h('div.bnr'+(red?'.red':''),h('div.in',h('b',t),s?h('small',s):null)); el.firstChild.style.animationDuration=ms+'ms'; E.bn=el; E.over.append(el); setTimeout(()=>el.remove(),ms) }
@@ -64,7 +64,7 @@ export function createHud(root,stage){
     on('multi',e=>{ if(e.n>=20) feat(`${KIT.id==='muin'?'단숨에':'한 붓에'} ${e.n}`,e.n>=40) }); on('perfect',e=>{ if(e.hand) feat('빈틈') }); on('counter',()=>feat(KIT.id==='muin'?'되치기':'받아 베기',true)); on('chase',()=>feat(KIT.id==='muin'?'따라차기':'따라 베기')); /* kit */ /* 손으로 해낸 것만 크게 알린다 */
     on('say',e=>e.small&&/부서짐|무너졌/.test(e.text)?feat(e.text.replace(/[!.]$/,'')):talk(app.actorId(e.who),e.text,(e.dur||2.6)*1000,e.who,e)); on('parry',()=>feat('받아쳤습니다')); on('guard',e=>e.name&&feat(josa(e.name,'이','가')+' 막아섰습니다')); on('volley',()=>{ const t=F.state?.time||0; if(t-volAt>24||t<volAt){ volAt=t; feat('일제 사격') } }); on('pickup',e=>feat(e.label||'보급')); on('ally',e=>allyCard(e)); last={} }
   let volAt=-99, last={}, hp=1, lag=1, comboT=0, comboN=0, sigM='';
-  function mates(S){ const on=partyFor(P,byId(app.chapter?.battle)?.nations), sig=on.join(); if(sig!==sigM){ sigM=sig; E.mates.dataset.n=on.length; E.mates.replaceChildren(...on.map(id=>{ const b=PARTY[id], el=tap(h('button.mate',putFace(h('div.im'),id),h('div.cv'),h('div.n',h('em'),b.name),h('div.hb',h('i'))),()=>nav.open('party',{id})); el._id=id; return el })) }
+  function mates(S){ const on=partyFor(P,byId(app.chapter?.battle)?.nations), sig=on.join(); if(sig!==sigM){ sigM=sig; E.mates.dataset.n=on.length; E.mates.replaceChildren(...on.map(id=>{ const b=PARTY[id], el=tap(h('button.mate',putFace(h('div.im'),id),h('div.cv'),h('div.n',h('em'),b.name),h('div.hb',h('i'))),()=>nav.look('party',{id})); el._id=id; return el })) }
     [...E.mates.children].forEach((el,i)=>{ const p=S?.party?.find(q=>q&&q.id===el._id)||S?.party?.[i]; const lv=P.party.bond[el._id]?.lv||1; const em=el.children[2].firstChild; set(em,'text','정 '+lv); if(p){ set(el.children[3].firstChild,'transform',`scaleX(${clamp((p.hp??1)/(p.maxHp||1),0,1).toFixed(2)})`); set(el.children[1],'--p',p.cdMax?(100*(1-clamp(p.cd/p.cdMax,0,1))).toFixed(0)+'%':'100%'); cls(el,'down',p.hp<=0) } }) }
   function statics(){ // 저장된 값에 달린 것들
     for(const [k,el] of E.gate){ set(el,'hidden',!opened(k)); cls(el,'new',fresh(k)) }

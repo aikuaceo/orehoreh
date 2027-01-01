@@ -1,6 +1,7 @@
 // 「방어선」 시작점: 무대 맞추기, 화면 바꾸기, 저장, 시험 고리(window.__game)
 import {pace} from '../shared/pace.js';   // 맨 앞: 모든 그리기 고리에 1초 60장 상한과 열 조절이 걸린다
 import '../shared/net.js';
+import '../shared/back.js';   // 주소로 연 놀이에서 전화기의 '뒤로'는 한 걸음만
 import {createStage} from '../shared/orient.js';
 import {bootWithHot} from '../shared/save.js';
 import {audio} from '../shared/audio.js';

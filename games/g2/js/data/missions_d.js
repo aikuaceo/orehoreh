@@ -60,13 +60,13 @@ const HELM = [.62, -.16, -3];
 const decoy = M => {
   if (M._decoy) return; const D = M._decoy = {up: 0, want: 1, at: [M.eye0.x + HELM[0], M.eye0.y + HELM[1], M.eye0.z + HELM[2]]};
   const raise = () => {
-    try { const c = M.pool.spawn('rok_rifle', {seed: 7}); D.gun = c.weapon; D.hat = c.helmetOff?.() || null; if (D.gun) { M.scene.attach(D.gun); c.weapon = null } if (D.hat) M.scene.attach(D.hat); c.free() } catch (e) { console.warn('[철모]', e) }
+    try { const c = M.pool.spawn('rok_rifle', {seed: 7}); D.gun = c.weapon; D.hat = c.helmetOff?.() || null; if (D.gun) { M.scene.attach(D.gun); D.gun.matrixAutoUpdate = true; c.weapon = null } if (D.hat) M.scene.attach(D.hat); c.free() } catch (e) { console.warn('[철모]', e) }
     D.want = 1; D.up = 0;
   };
   const tick = () => {
     if (D.again != null && (M.t >= D.again || M.t < D.again - 4.6)) { D.again = null; if (D.gun) { D.gun.removeFromParent(); D.gun = null } raise() }        // 되감아 시계가 뒤로 갔으면 바로
     D.up += (D.want - D.up) * .12; const y = D.at[1] - .75 * (1 - D.up) + Math.sin(M.t * 2.3) * .012;
-    if (D.gun) { D.gun.position.set(D.at[0], y - .5, D.at[2]); D.gun.rotation.set(Math.PI / 2, Math.sin(M.t * 1.1) * .06, .05) }
+    if (D.gun) { D.gun.position.set(D.at[0], y + .04 - (D.gun.userData.muzzle?.[2] || .72), D.at[2]); D.gun.rotation.set(-Math.PI / 2, Math.sin(M.t * 1.1) * .06, .05) }
     if (D.hat) { D.hat.position.set(D.at[0], y, D.at[2]); D.hat.rotation.set(-.12, Math.sin(M.t * 1.1) * .2, .06) }
   };
   D.hit = dir => {
@@ -340,6 +340,7 @@ export const MISSIONS_D = [
     act(20, 'barrage', {at: [4, -32], n: 7, spread: 13, size: 1.2, gap: .4, by: 'enemy'}), act(22.4, 'sound', {name: 'building_collapse', vol: .9, dist: .15}),
     say(23, '교통호가 메워졌다. 이제 이 구멍뿐이야.', ['메워졌다']), flare(26, -28, -96),
     say(28, '왼쪽이다. 두 번째. 더 많다.', ['왼쪽', '두 번째']),
+    say(35.4, '교대는 온답니다. 조금만 더요.', ['교대'], US('미 제2사단 제리')),
     say(42, '“ไม่เป็นไร” 마이 펜 라이. 괜찮아요. 조금 추울 뿐이에요.', ['괜찮아요'], TH2),
     say(52, '세 번째 오네요. 세 번째도 막읍시다.', ['세 번째도'], TH), flare(54, 2, -102, 26),
     say(60, '세 군데로 갈라져 온다. 가운데부터.', ['가운데부터']),

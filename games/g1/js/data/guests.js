@@ -4,7 +4,7 @@ import {ALL_SOLDIERS} from './roster.js';
 import {enemyLevel} from './growth.js';
 export const GUESTS = {
   strait: {name: '백두산함 승조원', note: '해군 백두산함의 승조원들이 싸웁니다. 같은 날 한결 중대는 춘천에 있습니다.', art: 'rok_sailor', alt: 'rok_rifle', squads: ['앞갑판', '가운데 갑판', '뒷갑판'], mix: {mg: 2, bar: 2, engineer: 1, medic: 1},
-    leaders: [{id: 'parang', name: '파랑 소위', role: '포술장', art: 'rok_officer', skill: 'naval'}, {id: 'neoul', name: '너울 상사', role: '갑판장', art: 'rok_sailor', skill: 'rally'}, {id: 'mirinae', name: '미리내 수병', role: '견시', art: 'rok_sailor', skill: 'volley'}, {id: 'haesol', name: '해솔 하사', role: '의무', art: 'rok_medic', skill: 'aid'}]},
+    leaders: [{id: 'parang', name: '파랑 소위', role: '포술장', art: 'rok_sailor', skill: 'naval'}, {id: 'neoul', name: '너울 상사', role: '갑판장', art: 'rok_sailor', skill: 'rally'}, {id: 'mirinae', name: '미리내 수병', role: '견시', art: 'rok_sailor', skill: 'volley'}, {id: 'haesol', name: '해솔 하사', role: '의무', art: 'rok_medic', skill: 'aid'}]},
   pohang: {name: '학도의용군 중대', note: '교복을 입은 학도병들이 학교를 지킵니다. 군번은 없습니다.', art: 'student', alt: 'student', squads: ['교문', '담장', '운동장'], mix: {bar: 1, medic: 1, engineer: 1},
     leaders: [{id: 'sol', name: '솔', role: '학도병', art: 'student', skill: 'rally'}, {id: 'handeul', name: '한들', role: '학도병', art: 'student', skill: 'charge'}, {id: 'dolmaru', name: '돌마루', role: '학도병', art: 'student', skill: 'fortify'}, {id: 'dalbit', name: '달빛', role: '학도병', art: 'student', skill: 'aid'}]},
   jangsa: {name: '유격대대 학도병', note: '학도병이 중심인 유격대대가 문산호를 타고 장사에 오릅니다.', art: 'student', alt: 'student', squads: ['1중대', '2중대', '3중대'], mix: {mg: 1, bar: 2, at: 1, medic: 1, engineer: 1},

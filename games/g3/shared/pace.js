@@ -2,7 +2,7 @@ try { const c = JSON.parse(localStorage.getItem('oreh.check.keep') || 'null'); i
 const W = globalThis, raf0 = W.requestAnimationFrame.bind(W), now = () => performance.now(), Phone = W.OrehPhone || null;
 const FULL = 60, HALF = 30, HOT = [0, 39.5, 42, 45], K = [1, .86, .74, .62], AWAY = 300e3, MAXPX = W.matchMedia?.('(pointer: coarse)')?.matches ? 2.1e6 : 4.4e6;
 let Q = new Map(), id = 1, armed = false, tPrev = 0, hz = 60, acc = 1, target = FULL, saver = false, away = false, heat = 0, cool = 0, calmAt = 0, hold = false, touchAt = now(), st = null, frames = 0, worst = 0, tDraw = 0, held = 0;
-const gaps = [], subs = new Set(), log = [];
+const gaps = [], subs = new Set(), log = [], slips = new Map();
 W.requestAnimationFrame = cb => { const i = ++id; Q.set(i, cb); if (!armed) { armed = true; raf0(pump) } return i };
 W.cancelAnimationFrame = i => { Q.delete(i); live?.delete(i) };
 let live = null;
@@ -39,6 +39,7 @@ document.addEventListener('visibilitychange', () => { gaps.length = 0; tPrev = t
 export const pace = W.__pace = {
 k: 1, fps: 0, worst: 0, log, get target() { return target }, get heat() { return heat }, get hz() { return Math.round(hz) }, get phone() { return st }, get app() { return !!Phone },
 on(f) { subs.add(f); return () => subs.delete(f) },
+slip(where, e) { const k = where + ': ' + (e?.message || e), n = (slips.get(k) || 0) + 1; if (n === 1 && slips.size >= 40) return n; slips.set(k, n); if (n === 1) (W.reportError || console.error)(e); return n }, get slips() { return Object.fromEntries(slips) },
 saver(b) { saver = !!b; aim() }, get saving() { return saver }, hold(b) { hold = !!b },
 dpr(w, h, cap = 2, max = MAXPX) { return Math.max(.75, Math.min(W.devicePixelRatio || 1, cap, Math.sqrt(max / Math.max(1, w * h)))) },
 read() { if (Phone) read(); return st },

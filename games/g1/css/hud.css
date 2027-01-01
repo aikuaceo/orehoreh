@@ -146,3 +146,5 @@
 .hud .clk .wv.tx{height:auto;white-space:nowrap;font-weight:700;color:#f0dcae;padding:calc(1*var(--u)) calc(8*var(--u));background:rgba(14,15,10,.66)}
 /* 넓은 정사각 화면: 시계와 물결 칸을 할 일과 단추 사이에 넣는다 */
 .slim .hud .clk{left:calc(317*var(--u))}.slim .hud .clk .wv{gap:calc(2*var(--u))}.slim .hud .clk .wv i{width:calc(5*var(--u))}.slim .hud .boss{left:calc(317*var(--u))}
+/* 지킨 수의 이름이 길면(한강 나룻배로 강을 건넌 사람 0/19, 가평 골짜기를 빠져나간 사람 0/17) 끝의 숫자가 확대 단추 밑으로 들어갔다: 펼친 폴드에서만 단추를 그 줄 아래로 */
+.slim .hud .zm{top:calc(64*var(--u))}

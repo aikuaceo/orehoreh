@@ -51,6 +51,22 @@ const DIFF = {
   normal: {acc: .8, rate: 1, dmg: 1, assist: .6, dot: false, sway: 1, room: 3},
   hard: {acc: 1.2, rate: 1.2, dmg: 1.25, assist: .15, dot: false, sway: 1.15, room: 0},
 };
+const slip = (where, e) => { const P = globalThis.__pace; if (P?.slip) return P.slip(where, e); throw e; }
+// 한 프레임에 하는 일의 차례. rdt = 실제 시간, dt = 세계의 시간. 화면 없이 돌리는 시험(pace 가 없음)에서는 잘못을 그대로 던져 드러낸다
+const PARTS = [
+  ['임무', (M, rdt, dt) => { if (M.phase === 'intro') M.updateIntro(rdt); else if (M.phase !== 'end') { M.fightT += dt; if (M.foes_.length) M.lull = (M.lull || 0) + dt; M.script.update(dt); M.spawnDue(); M.updateChance(dt); M.keepSnapshot(dt) } }],
+  ['자동', (M, rdt) => { if (M.auto.on) M.auto.update(rdt) }],
+  ['타이머', M => M.runTimers()],
+  ['참매', (M, rdt, dt) => M.updatePlayer(rdt, dt)],
+  ['병사', (M, rdt, dt) => { for (const a of M.actors) try { a.update(dt) } catch (e) { slip('병사 ' + (a.gid || ''), e) } }],
+  ['탈것', (M, rdt, dt) => M.vehicles.update(dt)], ['탄', (M, rdt, dt) => M.shots.update(dt)], ['물리', (M, rdt, dt) => M.phys.step(dt)],
+  ['떠난 사람', M => { if (M.actors.some(a => a.gone)) M.actors = M.actors.filter(a => !a.gone) }],
+  ['효과', (M, rdt, dt) => { M.fx.shutter = M.bc.on ? clamp(M.cine * 1.6, .06, 1) : 1; M.fx.update(dt) }],
+  ['배경', (M, rdt, dt) => { M.env.update?.(dt, M.t, M.gfx.camera); M.glints.update(dt) }],
+  ['부서지는 것', (M, rdt, dt) => { for (const d of M.destr) if (d.fuse != null && !d.dead && (d.fuse -= dt) <= 0) M.breakDestr(d) }],
+  ['표시', (M, rdt, dt) => { M.updateMarks(dt); M.updateFlares() }], ['몸 맞추기', M => M.phys.sync()],
+  ['시점', (M, rdt) => M.updateCamera(rdt)], ['느낌', (M, rdt) => M.updateFeel(rdt)], ['상태', M => { M.setRim(); M.syncState() }],
+];
 const ALLY = {side: 'ally', ai: 'hold', type: 'rok_rifle'}, CIV = {side: 'civ', ai: 'walk', type: 'civ_man'};
 const DESTR_MAT = {barrel: 'tin', crate: 'wood', shed: 'wood', truckload: 'wood', tree: 'wood', fence: 'wood', tent: 'cloth'};
 const groundOf = (id, winter) => winter ? 'snow' : /sea|nakdong|soyang|river|han/.test(id) ? 'mud' : /street|wall|port|rail|yard/.test(id) ? 'stone' : 'dirt';
@@ -238,7 +254,7 @@ class Mission {
     const D = this.def, E = this.env, V = this.variant, ground = D.ground || groundOf(D.env.id, this.winter);
     const top = (x, z) => this.surfaceAt(x, z);
     this.groundKind = ground;
-    this.fx = await parts.createFX({THREE, scene: this.scene, camera: this.gfx.camera, renderer: this.gfx.renderer, quality: this.quality === 'low' ? 'low' : 'high', heightAt: top, sun: E.light?.sun, hemi: E.light?.hemi, applySun: false, wind: {dir: this.wind.dir, speed: this.wind.speed}, ground, lights: this.quality === 'low' ? 1 : 2});
+    this.fx = await parts.createFX({THREE, scene: this.scene, camera: this.gfx.camera, renderer: this.gfx.renderer, quality: this.quality === 'low' ? 'low' : 'high', heightAt: top, sun: E.light?.sun, hemi: E.light?.hemi, applySun: false, viewDir: () => [-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw)], wind: {dir: this.wind.dir, speed: this.wind.speed}, ground, lights: this.quality === 'low' ? 1 : 2});
     this.fx.setScene?.({ground, heightAt: top, sun: E.light?.sun, hemi: E.light?.hemi});
     const wet = E.water != null || this.waterY != null;
     this.fx.preload?.(['he', 'fuel', 'grenade', 'fire', 'smoke', ...(this.winter ? ['snow'] : []), ...(wet ? ['water'] : [])])?.catch?.(() => {});
@@ -419,7 +435,8 @@ class Mission {
       const ms = this.last ? now - this.last : 16.7, dt = Math.min(.05, ms / 1000), t0 = performance.now();
       if (this.last) this.gfx.autoScale(ms, P ? 1000 / P.target : slow ? 33.3 : 16.7);
       this.last = now;
-      this.advance(dt); this.render(dt);
+      try { this.advance(dt) } catch (e) { slip('한 장', e) }
+      this.render(dt);
       this.cpu = lerp(this.cpu || 4, performance.now() - t0, .1); this.fps = lerp(this.fps || 60, 1 / dt, .05);
       this.emit('tick', this.state);
     };
@@ -446,19 +463,9 @@ class Mission {
     this.t += dt; this.rt += rdt;
     this.allies_ = this.actors.filter(a => a.side !== 'enemy' && a.alive && !a.def.untouchable);
     this.foes_ = this.actors.filter(a => a.side === 'enemy' && a.alive && !a.safe && !a.seat);
-    if (this.phase === 'intro') this.updateIntro(rdt);
-    else if (this.phase !== 'end') { this.fightT += dt; if (this.foes_.length) this.lull = (this.lull || 0) + dt; this.script.update(dt); this.spawnDue(); this.updateChance(dt); this.keepSnapshot(dt) }
-    if (this.auto.on) this.auto.update(rdt);
-    this.runTimers();
-    this.updatePlayer(rdt, dt);
-    for (const a of this.actors) a.update(dt);
-    this.vehicles.update(dt); this.shots.update(dt); this.phys.step(dt);
-    if (this.actors.some(a => a.gone)) this.actors = this.actors.filter(a => !a.gone);
-    this.fx.shutter = this.bc.on ? clamp(cine * 1.6, .06, 1) : 1;
-    this.fx.update(dt); this.env.update?.(dt, this.t, this.gfx.camera); this.glints.update(dt);
-    for (const d of this.destr) if (d.fuse != null && !d.dead && (d.fuse -= dt) <= 0) this.breakDestr(d);
-    this.updateMarks(dt); this.updateFlares(); this.phys.sync();
-    this.updateCamera(rdt); this.updateFeel(rdt); this.setRim(); this.syncState();
+    this.cine = cine;
+    // 어느 하나가 틀려도 나머지 일과 그림은 이어 간다: 싸움이 통째로 멎지 않게(shared/pace.js 의 slip)
+    for (let i = 0; i < PARTS.length; i++) try { PARTS[i][1](this, rdt, dt) } catch (e) { slip(PARTS[i][0], e) }
   }
   runTimers() {
     for (let i = this.timers.length; i--;) {
@@ -549,7 +556,7 @@ class Mission {
     const sh = this.shake * this.shake * .05 + this.shake * .006, t = this.shakeT, k = s.k, FS = this.fx.shake, fk = 1 - .6 * k, sk = 1 - .55 * k, sw = k > .3 ? 1 : .4;
     if (this.vehicles.ridden) this.vehicles.carry(P, dt);     // 달리는 열차·차 위라면 눈의 자리와 방향이 함께 움직인다
     else if (this.def.sway || this.env.swell) this.vehicles.swell(this.def.sway || {}, this.swell ||= {dp: 0, roll: 0});     // 배의 갑판
-    P.pos.copy(this.eye0); P.pos.y += (this.swell?.lift || 0) - .62 * P.duck;
+    P.pos.copy(this.eye0); P.pos.y += (this.swell?.lift || 0) - (this.def.duckDrop || .62) * P.duck;   // 배 위에서는 덜 낮춘다: 코앞에 웅크린 사람들의 머리보다 내려가면 반쪽짜리 몸이 보인다
     P.pos.x += Math.sin(P.yaw) * .25 * P.duck; P.pos.z += Math.cos(P.yaw) * .25 * P.duck;
     c.position.copy(P.pos); c.position.y += Math.sin(this.rt * 1.45) * .006 * (1 - k);
     _e.set(
@@ -585,7 +592,9 @@ class Mission {
     this.updateSun();
     // 쓰러진 병사는 4초 뒤 옅어진다
     if (this.fading) for (let i = this.fading.length; i--;) {
-      const x = this.fading[i], k = 1 - clamp((this.t - x.t) / .9);
+      const x = this.fading[i];
+      if (x.o.gone) { this.fading.splice(i, 1); continue }   // 밤을 건너뛰거나 차가 떠나며 이미 치운 사람. 돌려준 몸을 건드리면 그 뒤로 화면이 멎거나, 그 몸을 물려받은 새 병사가 사라진다
+      const k = 1 - clamp((this.t - x.t) / .9);
       if (k < 1) {
         if (!x.puff) { x.puff = 1; const p = x.o.c.center; if (p && !this.env.water) this.fx.dust?.([p[0], p[1] + .05, p[2]], .45) }   // 사라지는 자리에 먼지가 살짝 인다
         x.o.c.fade?.(k);

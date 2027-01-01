@@ -464,7 +464,7 @@ export class Actor {
     this.safe = how; this.state = 'safe'; this.t = 0; this.goal = null; this.freeCover();
     this.M.dropWeapon(this, [0, 1, 0]); this.M.onSafe(this);
   }
-  leave() { if (this.gone) return; this.gone = true; this.freeCover(); this.c.free() }
+  leave() { if (this.gone) return; this.gone = true; if (this.rag) this.rag.life = 0; this.freeCover(); this.c.free() }   // 쓰러지던 몸(rag)도 그 자리에서 끝낸다: 몸을 물려받을 새 병사의 뼈를 건드리지 않게
 }
 
 // 두 선분 사이의 가장 가까운 거리^2 와 첫 선분 위의 자리

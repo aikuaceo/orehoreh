@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .stencil{font-family:'Black Han Sans',sans-serif;letter-spacing:.05em;line-height:1}
 .hr{height:calc(1*var(--u));background:repeating-linear-gradient(90deg,rgba(60,48,25,.55) 0 calc(4*var(--u)),transparent calc(4*var(--u)) calc(7*var(--u)))}
 /* 막대 */
-.bar{position:relative;height:calc(8*var(--u));background:#15160f;border:calc(1*var(--u)) solid #0a0b07;box-shadow:inset 0 0 0 calc(1*var(--u)) #3a3e2e;overflow:hidden}
+.bar:where(:not(.rec *)){position:relative;height:calc(8*var(--u));background:#15160f;border:calc(1*var(--u)) solid #0a0b07;box-shadow:inset 0 0 0 calc(1*var(--u)) #3a3e2e;overflow:hidden}
 .bar>i{position:absolute;left:calc(1*var(--u));top:calc(1*var(--u));bottom:calc(1*var(--u));right:calc(1*var(--u));transform-origin:0 50%;background:linear-gradient(#8bc06a 0 40%,#5d9444 40% 75%,#3f6d30 75%)}
 .bar.red>i{background:linear-gradient(#e2744f 0 40%,#b8432a 40% 75%,#80291a 75%)}.bar.yel>i{background:linear-gradient(#f0d079 0 40%,#cfa03a 40% 75%,#94691f 75%)}.bar.blu>i{background:linear-gradient(#8bb8cf 0 40%,#4f86a6 40% 75%,#335e79 75%)}
 .bar.seg:after{content:'';position:absolute;inset:calc(1*var(--u));background:repeating-linear-gradient(90deg,transparent 0 calc(10% - calc(1*var(--u))),rgba(8,9,5,.8) calc(10% - calc(1*var(--u))) 10%)}

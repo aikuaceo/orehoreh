@@ -10,13 +10,14 @@
 //   pace.saver(true)   배터리 아끼기: 늘 30장
 //   pace.stats()  1초 장수, 화면이 바뀌는 수, 온도 …   pace.log  10초마다 적은 표(전화기 점검에서 쓴다)
 //   pace.fought()  싸움 한 판이 끝날 때마다 부른다   pace.stale  이제 새로 열 때인가   pace.renew(이어 갈 곳)  새로 연다(막이 닫힌 뒤, 저장을 마친 뒤에)   pace.again()  새로 열린 것이면 이어 갈 곳, 아니면 null
+//   pace.slip(어디, 잘못)  싸움을 한 걸음 나아가게 하다 생긴 잘못을 알린다. 부른 쪽은 남은 일을 이어 간다(한 곳이 틀렸다고 그림까지 멎지 않게). 같은 잘못은 처음 한 번만 알리고 몇 번인지 센다(pace.slips)
 //   pace.carry(이름, 객체)  켜 둔 동안만 세는 것(함께하기를 몇 번 권했는지 따위)을 새로 연 뒤에도 잇는다
 // 점검(check.js)이 빌려 쓴 저장을 되돌린다. 게임이 저장을 읽기 전이어야 하므로 여기서 한다
 try { const c = JSON.parse(localStorage.getItem('oreh.check.keep') || 'null'); if (c) { for (const k of Object.keys(localStorage)) if (k.startsWith(c.like) && !(k in c.data)) localStorage.removeItem(k); for (const k in c.data) localStorage.setItem(k, c.data[k]); localStorage.removeItem('oreh.check.keep') } } catch {}
 const W = globalThis, raf0 = W.requestAnimationFrame.bind(W), now = () => performance.now(), Phone = W.OrehPhone || null;
 const FULL = 60, HALF = 30, HOT = [0, 39.5, 42, 45], K = [1, .86, .74, .62], AWAY = 300e3, MAXPX = W.matchMedia?.('(pointer: coarse)')?.matches ? 2.1e6 : 4.4e6;
 let Q = new Map(), id = 1, armed = false, tPrev = 0, hz = 60, acc = 1, target = FULL, saver = false, away = false, heat = 0, cool = 0, calmAt = 0, hold = false, touchAt = now(), st = null, frames = 0, worst = 0, tDraw = 0, held = 0;
-const gaps = [], subs = new Set(), log = [];
+const gaps = [], subs = new Set(), log = [], slips = new Map();
 // ── ① 상한
 W.requestAnimationFrame = cb => { const i = ++id; Q.set(i, cb); if (!armed) { armed = true; raf0(pump) } return i };
 W.cancelAnimationFrame = i => { Q.delete(i); live?.delete(i) };
@@ -55,6 +56,7 @@ document.addEventListener('visibilitychange', () => { gaps.length = 0; tPrev = t
 export const pace = W.__pace = {
   k: 1, fps: 0, worst: 0, log, get target() { return target }, get heat() { return heat }, get hz() { return Math.round(hz) }, get phone() { return st }, get app() { return !!Phone },
   on(f) { subs.add(f); return () => subs.delete(f) },
+  slip(where, e) { const k = where + ': ' + (e?.message || e), n = (slips.get(k) || 0) + 1; if (n === 1 && slips.size >= 40) return n; slips.set(k, n); if (n === 1) (W.reportError || console.error)(e); return n }, get slips() { return Object.fromEntries(slips) },
   saver(b) { saver = !!b; aim() }, get saving() { return saver }, hold(b) { hold = !!b },      // hold: 손을 놓아도 줄이지 않는다(점검할 때)
   // 화면 크기에 알맞은 배율: 기기의 배율과 cap 가운데 작은 것에서, 화소가 max 를 넘지 않게 줄인다
   dpr(w, h, cap = 2, max = MAXPX) { return Math.max(.75, Math.min(W.devicePixelRatio || 1, cap, Math.sqrt(max / Math.max(1, w * h)))) },

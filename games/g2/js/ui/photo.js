@@ -30,5 +30,5 @@ export const portrait=id=>has('portrait',id)?`url(./assets/ui/portrait/${id}.web
 let nationOf=()=>null; export const setNations=f=>{ nationOf=f };
 const moodOf=t=>/건넜다|돌아왔다|길이 열렸|일어선다|애들이 뛴다|손을 흔든다|다 우리 편|건넌다!|우리 비행기|도 끝이다|다 왔다/.test(t)?'_relief':/!|숙여|엎드려|막아(?! 놨)|놓치|급하(?!지)|서둘|빨리|위험|밀려/.test(t)?'_urgent':'';      // 말의 뜻에 맞는 표정(그림이 있는 사람만)
 export function faceHTML(id,text=''){ id=String(id||'radio'); const mo=moodOf(text); if(mo&&has('portrait',id+mo)) id+=mo; if(has('portrait',id)) return `<div class="pt" style="background-image:${portrait(id)}"></div>`; const n=/^[a-z]{2}$/i.test(id)?nationOf(id.toUpperCase()):null;
-  if(n?.flag) return `<div class="pt fl"><img alt="${n.name}" src="data:image/svg+xml,${encodeURIComponent(n.flag)}"></div>`; return has('portrait','radio')?`<div class="pt" style="background-image:${portrait('radio')}"></div>`:'<div class="pt fl"></div>' }
+  if(n?.flag) return `<div class="pt fl"><img alt="${n.name}" src="data:image/svg+xml,${encodeURIComponent(n.flag)}"><i>${n.id==='ZA'?'남아공':n.name}</i></div>`; return has('portrait','radio')?`<div class="pt" style="background-image:${portrait('radio')}"></div>`:'<div class="pt fl"></div>' }
 export const rifleImg=id=>has('rifle',id)?`url(./assets/ui/rifle/${id}.webp)`:'none';

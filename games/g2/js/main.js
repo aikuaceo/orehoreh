@@ -1,6 +1,6 @@
 import {pace} from '../shared/pace.js';   // 맨 앞: 모든 그리기 고리에 1초 60장 상한과 열 조절이 걸린다
 // 저격수 — 시작점. 화면을 바꾸고, 소리·저장·시험용 고리(window.__game)를 맡는다.
-import '../shared/net.js'; import {createStage} from '../shared/orient.js';
+import '../shared/net.js'; import '../shared/back.js'; /* 주소로 연 놀이에서 전화기의 '뒤로'는 한 걸음만 */ import {createStage} from '../shared/orient.js';
 import {audio} from '../shared/audio.js';
 import {profile, save, onProfile, setMissions, setOrder, session, nextMission} from './data/profile.js';
 import {$, h, toast, ask, sleep} from './ui/dom.js';
@@ -45,7 +45,7 @@ const applySettings=()=>{ $('#stage').style.setProperty('--ts',profile.settings.
 const g=window.__game={ ready:false, get state(){ const s=ctx.screen; return {screen:ctx.name, params:ctx.params, profile:JSON.parse(JSON.stringify(profile)), session:{...session}, ...(s?.state?.()||{})} },
   /** 안드로이드 앱의 뒤로 가기. 떠 있는 창을 닫거나(멈춤 창이면 이어서 하기) 한 걸음 물러났으면 'shut', 제목이고 열린 것이 없으면 'title'(앱을 뒤로 보낸다), 물러날 곳이 없으면 'ask'(전화기의 '잠시 멈췄습니다' 창) */
   back(){ const top=()=>sheets().filter(e=>!e.classList.contains('out')).pop(), t=top(); if(t){ if(!t._esc) return 'ask'; t._esc(); return 'shut' } if(sheets().length) return 'shut'; if(ctx.name==='title') return 'title'; if(ctx.name==='mission'){ const s=ctx.screen; if(!s?.m?.()||s.state().ended) return 'ask'; s.back(); return top()?'shut':'ask' }
-    if(!ctx.name) return ''; dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); return 'shut' },
+    if(!ctx.name) return ''; (document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})); return 'shut' },
   async goto(id){ const [n,a]=String(id).split(':'); const w=ctx.war; let p={}; if(n==='brief'||n==='mission'||n==='result'){ const m=w.mission(a)||w.missions.find(x=>x.battle===a)||w.missions[0]; p={id:m.id, demo:n==='result'} } else if(n==='map'&&a) p={focus:a}; else if(a) p={tab:a,id:a}; $('#over').innerHTML=''; await go(n,p); await sleep(60); return true },
   step(ms,hz){ manual=true; if(ctx.screen?.step) ctx.screen.step(ms,hz); else for(let i=0;i<ms;i+=33) ctx.screen?.update?.(Math.min(33,ms-i)/1000); clearTimeout(g._m); g._m=setTimeout(()=>{ manual=false; last=performance.now() },400) }, autoplay(b){ g._auto=b; ctx.screen?.autoplay?.(b) }, win(){ return ctx.screen?.win?.() }, lose(){ return ctx.screen?.lose?.() }, stats(){ return ctx.screen?.stats?.()||{} }, ctx };
 

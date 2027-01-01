@@ -19,6 +19,8 @@ import {HULL} from './propdefs.js';
 import {TYPES, defaultArmy, PACE, STANCE, STAND, TIMED, AUTO} from '../data/units.js';
 import {SKILLS, skillCd} from '../data/skills.js';
 import {botStep} from './bot.js';
+// 한 걸음 안의 어느 하나가 틀려도 나머지는 이어 간다(pace.js 의 slip). 화면 없이 돌리는 시험에서는 그대로 던져 드러나게 한다
+const slip = (where, e) => { const P = globalThis.__pace; if (P?.slip) return P.slip(where, e); throw e; };
 
 export {DT, S};
 const MAXU = 340, MAXS = 420, EV = 4096;
@@ -171,13 +173,13 @@ export class World {
   step() {
     if (this.phase === 'deploy') { this.idle(); return; } this.tick++; this.t += DT; this.fbudget = 3; if (this.sayGap > 0) this.sayGap -= DT; if (this.over) this.endT += DT;
     if (this.graves && this.tick % 40 === 0) { for (const u of this.graves) if (u.st === S.GONE) this.freeU.push(u.i); this.graves = null; }
-    this.lists(); for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; q.t -= DT; if (q.t <= 0) { this.timers.splice(i, 1); q.fn(); } }
-    if (!this.over) { stepScript(this); stepEvents(this); if (this.autoSkill || this.autoMove) this.auto(); } this.lit(); this.sideFields();
+    this.lists(); for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; q.t -= DT; if (q.t <= 0) { this.timers.splice(i, 1); try { q.fn(); } catch (e) { slip('때맞춘 일', e); } } }
+    if (!this.over) { try { stepScript(this); } catch (e) { slip('물결', e); } try { stepEvents(this); } catch (e) { slip('사건', e); } if (this.autoSkill || this.autoMove) try { this.auto(); } catch (e) { slip('자동', e); } } this.lit(); this.sideFields();
     for (let i = this.groups.length - 1; i >= 0; i--) { const g = this.groups[i]; if (g.gone && g.kind !== 'squad') { this.groups.splice(i, 1); continue; } if (g.order === 'none') { if (this.tick % 8 === 0) g.units = g.units.filter(u => u.st !== S.GONE); continue; } march(this, g); if ((this.tick + g.id) % 4 === 0) updateGroup(this, g); if ((this.tick + g.id * 7) % 40 === 0 || g.covT === 0) { g.covT = 1; assignCovers(this, g); } }
     if (this.covDirty) { this.covDirty = false; for (let i = 0; i < this.actN; i++) this.act[i].cov = null; rebuildCovers(this.M); for (const g of this.groups) g.covT = 0; }
-    if (this.tick % 4 === 0) volleys(this); if (this.tick % 15 === 0 && this.startN) this.stand(); stepCasts(this); if (this.movers.length) stepMovers(this); const A = this.act, n = this.actN;
-    for (let i = 0; i < n; i++) { const u = A[i]; if (u.st === S.GONE) continue; if (u.flash > 0) u.flash = Math.max(0, u.flash - DT * 7); if (u.lit > 0) u.lit = Math.max(0, u.lit - DT * 2); if (u.lifeT > 0) { u.lifeT -= DT; if (u.lifeT <= 0) this.leave(u); } if (u.veh) stepVehicle(this, u); else act(this, u); if (u.exiting && u.st !== S.EXIT && !u.convoy && u.x > 24 && u.y > 24 && u.x < this.M.w - 24 && u.y < this.M.h - 24) u.exiting = false; if (u.cheer > 0 && u.st === S.FREE) { u.cheer -= DT; if (u.cheer <= 0) { this.setSt(u, S.ACT, 3.2); u.act = 'cheer'; setAn(u, 'cheer', true); } } }
-    moveBodies(this); collide(this); this.vehPairs(); solids(this); stepShots(this); this.hazards();
+    if (this.tick % 4 === 0) volleys(this); if (this.tick % 15 === 0 && this.startN) this.stand(); try { stepCasts(this); } catch (e) { slip('기술', e); } if (this.movers.length) try { stepMovers(this); } catch (e) { slip('나르는 길', e); } const A = this.act, n = this.actN;
+    for (let i = 0; i < n; i++) { const u = A[i]; if (u.st === S.GONE) continue; if (u.flash > 0) u.flash = Math.max(0, u.flash - DT * 7); if (u.lit > 0) u.lit = Math.max(0, u.lit - DT * 2); if (u.lifeT > 0) { u.lifeT -= DT; if (u.lifeT <= 0) this.leave(u); } try { if (u.veh) stepVehicle(this, u); else act(this, u); } catch (e) { slip(u.veh ? '탈것' : '병사', e); } if (u.exiting && u.st !== S.EXIT && !u.convoy && u.x > 24 && u.y > 24 && u.x < this.M.w - 24 && u.y < this.M.h - 24) u.exiting = false; if (u.cheer > 0 && u.st === S.FREE) { u.cheer -= DT; if (u.cheer <= 0) { this.setSt(u, S.ACT, 3.2); u.act = 'cheer'; setAn(u, 'cheer', true); } } }
+    moveBodies(this); collide(this); this.vehPairs(); solids(this); try { stepShots(this); } catch (e) { slip('탄', e); } this.hazards();
   }
   idle() { this.tick++; for (let i = 0; i < this.actN; i++) { const u = this.act[i]; u.px = u.x; u.py = u.y; u.at += DT; if (u.actor) { act(this, u); } } if (this.actors) { this.lists(); moveBodies(this); } }
   leave(u) { u.lifeT = 0; if (u.veh) { u.path = [[u.x - Math.cos(this.face) * 900, u.y - Math.sin(this.face) * 900]]; u.pathI = 0; u.exiting = true; u.convoy = true; this.later(14, () => this.remove(u)); } else { u.exitX = u.x - Math.cos(this.face) * 320; u.exitY = u.y - Math.sin(this.face) * 320; this.later(3.5, () => this.remove(u)); this.setSt(u, S.EXIT); } }

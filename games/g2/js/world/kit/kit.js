@@ -14,6 +14,8 @@ import { farHills, smokeColumns, mistBanks } from './far.js';
 export { clamp, lerp, smooth, smin, smax, smoothPath, alongPath, pathLength, Geo };
 
 const MATS = { mud: 'mud', soil: 'dirt', grass: 'dirt', meadow: 'dirt', forest: 'dirt', gravel: 'dirt', sand: 'dirt', pebble: 'stone', rock: 'stone', burnt: 'dirt', snow: 'snow', snowdirt: 'snow', asphalt: 'stone', cobble: 'stone', rubble: 'stone', ice: 'ice' };
+// 코앞 진지마다 속판: [윗높이, 반너비, 가운데 z, 휨, 재질, 어둡기] (모형 원점 기준)
+const BACKING = { nest_bags: [-.60, 2.06, -1.76, .155, 'burlap', .34], nest_low: [-.80, 1.6, -1.76, .155, 'burlap', .34], nest_rock: [-.95, 1.15, -1.42, -.31, 'rock', .42] };
 export class Kit {
   constructor({ THREE, id, variant = {}, quality = 'high', renderer = null }) {
     this.THREE = THREE; this.id = id; this.v = variant; this.quality = quality; this.low = quality === 'low'; this.renderer = renderer; this.R = rng((variant.seed || 1) * 7919 + 13); this.N = makeNoise((variant.seed || 1) * 131 + 7);
@@ -65,11 +67,13 @@ export class Kit {
   place(id, x, z, yaw = 0, { y = null, s = 1, tint = null, remap = null, batch = 'world', cover = true, solid = true, sink = 0, pitch = 0, roll = 0, contact = true, tilt = false, ao = 1 } = {}) {
     const m = this.models[id]; if (!m) { if (GROUPS?.[this.id] && !this.all) throw Object.assign(new Error('묶음에 없는 모형 ' + id), { model: id }); console.warn('[env] 모형이 없습니다:', id); return null } const f = this.field, hx = (m.hi[0] - m.lo[0]) / 2 * s, hz = (m.hi[2] - m.lo[2]) / 2 * s, c = Math.cos(yaw), sn = Math.sin(yaw); let Y = y;
     if (Y === null) { const P = [[0, 0], [-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]].map(([a, b]) => { const lx = (m.lo[0] + m.hi[0]) / 2 * s + a * hx, lz = (m.lo[2] + m.hi[2]) / 2 * s + b * hz; return this.y(x + lx * c + lz * sn, z - lx * sn + lz * c) }); Y = tilt ? P[0] : Math.min(...P); if (tilt) { roll += Math.atan2((P[2] + P[4] - P[1] - P[3]) / 2, hx * 1.6); pitch += -Math.atan2((P[3] + P[4] - P[1] - P[2]) / 2, hz * 1.6) } }
-    const M = this.mat(x, Y - sink, z, yaw, s, pitch, roll); this.batch(batch).add(m, M, { tint, remap, ao }); if (solid && m.col.index.length) (this._cm ||= []).push([m.col, M]);
+    const M = this.mat(x, Y - sink, z, yaw, s, pitch, roll); this.batch(batch).add(m, M, { tint, remap, ao }); if (batch === 'nest' && BACKING[id]) this.backing(M, BACKING[id], tint); if (solid && m.col.index.length) (this._cm ||= []).push([m.col, M]);
     if (contact && f) { const lx = (m.lo[0] + m.hi[0]) / 2 * s, lz = (m.lo[2] + m.hi[2]) / 2 * s; if (Math.abs(Y - sink - this.y(x, z)) < 1) f.contact(x + lx * c + lz * sn, z - lx * sn + lz * c, hx * .92, hz * .92, yaw, .55, Math.min(1.4, .35 + (m.hi[1] - Math.max(0, m.lo[1])) * .25)) }
     const pt = (px, pz) => [x + (px * c + pz * sn) * s, z + (-px * sn + pz * c) * s]; if (cover) { for (const [a, b, fa, kd, h] of m.cover) { const [X, Z] = pt(a, b); this.cover(X, Z, fa + yaw, kd, h * s, y !== null ? y : null) } for (const [a, b, fa] of m.mg) { const [X, Z] = pt(a, b); this.mgSpot(X, Z, fa + yaw, y !== null ? y : null) } for (const [a, b, h, fa] of m.roof) { const [X, Z] = pt(a, b); this.roofSpot(X, Y - sink + h * s, Z, (fa || 0) + yaw) } }
     return { id, m, M, x, y: Y - sink, z, yaw, pt: n => { const v = new this.THREE.Vector3(...m.pts[n]).applyMatrix4(M); return [v.x, v.y, v.z] }, at: (a, h, b) => { const [X, Z] = pt(a, b); return [X, Y - sink + h * s, Z] } };
   }
+  // 코앞 진지의 속판: 숙이면 모래주머니 줄 사이와 바위 밑으로 먼 바깥이 비쳐 주머니와 바위가 떠 보인다. 그 뒤에 어두운 판을 댄다(서서 보면 앞것에 가린다)
+  backing(M, [top, w, z0, bow, layer, dark], tint) { const g = this.G(), N = 12, X = i => -w + 2 * w * i / N, Z = x => z0 + bow * x * x; g.set(layer, (tint || [1, 1, 1]).map(v => v * dark)); for (let i = 0; i < N; i++) { const a = X(i), b = X(i + 1); g.quad([a, -1.75, Z(a)], [b, -1.75, Z(b)], [b, top, Z(b)], [a, top, Z(a)], { ao: [.35, .35, .7, .7] }) } return this.add(g, { batch: 'nest', m: M }) }
   // 부딪힘 상자(보이지 않음). 가운데 x,z 바닥 y
   solid(x, y, z, w, h, d, yaw = 0, material = 'stone') { (this._col[material] ||= []).push([x, y, z, w, h, d, yaw]); return this }
   // 그린 것과 같은 자리(행렬 m)에 부딪힘 덩어리 여럿: ['box',x,y,z,w,h,d](바닥 y) · ['beam',a,b,w,h](두 점을 잇는 각재) · ['tri',점들,번호들].

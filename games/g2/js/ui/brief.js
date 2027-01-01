@@ -10,7 +10,7 @@ import {photoEl, portrait, rifleImg, briefInfo} from './photo.js';
 
 export default async function brief(ctx,{id}){
   const {war}=ctx, m=war.mission(id)||war.missions[0], b=war.byId(m.battle), t=BRIEF[b.id]||{say:b.summary,note:[],goal:b.summary}, kind=KINDS[m.kind]||KINDS.sniper, won=profile.wins[m.id];
-  const goal=m.brief?.goal||t.goal, ally=(m.allies||[]).map(a=>a.nation||a).filter(x=>x&&x!=='KR'), allyCodes=[...new Set(ally.length?ally:b.nations.filter(c=>c!=='KR'))];
+  const goal=m.brief?.goal||t.goal, ally=(m.allies||[]).map(a=>a.nation||a).filter(x=>x&&x!=='KR'), allyCodes=[...new Set([...ally,...b.nations.filter(c=>c!=='KR')])];   // 임무에서 곁에 서는 나라를 먼저, 이어서 그 전투에서 함께 싸운 나라를 모두
   const info=briefInfo(m), notes=[...t.note.filter(n=>!/바람/.test(n)),windNote(m,info.wind)].filter(Boolean).slice(0,3), say=h('p'); const special=m.noFire?SPECIAL.none:m.weapon&&!RIFLES.some(r=>r.id===m.weapon)?SPECIAL[m.weapon]:null;
   const el=h('div.screen.brief.canvasbg',head(ctx,'브리핑',{purse:false,right:h('span.label',b.date.label.replace(/(\d{4})년 /,'$1. ').replace(/월 /g,'. ').replace(/일/g,'.'))}),
     h('div.scroll.bbody',
@@ -32,6 +32,6 @@ function loadRow(ctx,m,sp){
       :press(h('button.bw',{type:'button'},h('div.wimg',{style:{backgroundImage:rifleImg(r.id)}}),h('div',h('b',r.name),h('small',`${r.scope} · ${r.mag}발`)),n>1&&h('i.nx2',{html:icon('next')})),()=>{ if(!free){ ctx.toast(`이 임무에서는 ${r.name}만 씁니다`); return } const l=RIFLES.filter(x=>rifleOpen(x.id)), i=l.findIndex(x=>x.id===r.id); if(l.length<2){ ctx.toast('다른 소총은 전쟁이 이어지면서 받게 됩니다'); return } profile.rifle=l[(i+1)%l.length].id; save(); ctx.audio.sfx('bolt_close'); draw() }),
       supRow(m)) }; draw(); return row;
 }
-function allyRow(ctx,b,codes){ const names=codes.map(c=>{ const n=ctx.war.nation(c); return {c,name:n?.name||n?.ko||NAT[c]||c,flag:n?.flag||null} }); const units=(b.ours||[]).filter(x=>!/^국군|^제|^해군|경찰|시민/.test(x)).slice(0,2);
-  return h('section.bally',h('h4','함께 지키는 부대'),h('div.fl',names.slice(0,6).map(n=>h('div.fi',n.flag?h('span.flag',{html:n.flag.startsWith?.('<svg')?n.flag:`<img src="${n.flag}" alt="">`}):null,h('b',n.name)))),units.length?h('p.typed',units.join(' · ')):null) }
+function allyRow(ctx,b,codes){ const names=codes.filter(c=>NAT[c]).map(c=>{ const n=ctx.war.nation(c); return {c,name:n?.name||n?.ko||NAT[c]||c,flag:n?.flag||null} }); const units=(b.ours||[]).filter(x=>!/^국군|^제|^해군|경찰|시민/.test(x)).slice(0,4);
+  return h('section.bally',h('h4','함께 지키는 부대'),h('div.fl',names.map(n=>h('div.fi',n.flag?h('span.flag',{html:n.flag.startsWith?.('<svg')?n.flag:`<img src="${n.flag}" alt="">`}):null,h('b',n.name)))),units.length?h('p.typed',units.join(' · ')):null) }
 const NAT={US:'미국',GB:'영국',TR:'튀르키예',FR:'프랑스',GR:'그리스',NL:'네덜란드',ET:'에티오피아',PH:'필리핀',TH:'태국',CO:'콜롬비아',AU:'호주',CA:'캐나다',NZ:'뉴질랜드',BE:'벨기에',LU:'룩셈부르크',ZA:'남아프리카공화국',IN:'인도',KR:'대한민국'};

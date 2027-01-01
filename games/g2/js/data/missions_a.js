@@ -857,7 +857,7 @@ const JANGSA = {
   id: 'g2-11', battle: 'jangsa', name: '밧줄 한 가닥', kind: 'escort', seed: 11,
   env: {id: 'jangsa_beach', variant: {seed: 3, season: 'autumn', time: 'dawn', weather: 'rain'}},
   weapon: 'm1903a4', weaponFree: true, zero: 150, time: 142, wind: {speed: 5, dir: 2.2, gust: .35}, temp: 18, ambient: 'sea',
-  sway: SWELL, player: {yaw: -.12},                                   // 줄을 잡은 사람들이 총에 가리지 않고 왼쪽 물 위로 보이게
+  sway: SWELL, duckDrop: .3, player: {yaw: -.12},                                   // 줄을 잡은 사람들이 총에 가리지 않고 왼쪽 물 위로 보이게
   allyKills: false, foeAcc: .16, enemyAcc: .55, enemyFocus: .5, smoke: false, grenades: false, stars: {acc: .5, time: 112},
   brief: {place: '영덕 장사 해안, 좌초한 문산호', date: '1950년 9월 15일 새벽', goal: '밧줄을 잡고 뭍으로 가는 학도병들을 배 위에서 지킨다'},
   paths: {rope: [[2, -9], [2.3, -30], [2.6, -54], [2.9, -68], [3, -76], [3, -84]]},
@@ -930,7 +930,7 @@ const quay = (id, path, n, t, o = {}) => ({when: {t}, do: 'spawn', group: {id, t
 const INCHEON = {
   id: 'g2-12', battle: 'incheon', name: '물이 들어온 동안', kind: 'mounted', seed: 12,
   env: {id: 'incheon_wall', variant: {seed: 4, season: 'autumn', time: 'dusk', weather: 'rain'}},
-  weapon: 'm1919', weaponFree: false, time: 128, wind: {speed: 3.2, dir: PI, gust: .3}, temp: 21, ambient: 'sea',
+  weapon: 'm1919', weaponFree: false, duckDrop: .3, time: 128, wind: {speed: 3.2, dir: PI, gust: .3}, temp: 21, ambient: 'sea',
   cast: ['nk_mg'],   // 코드(M.spawnGroup, M.addVehicle)로 부르는 사람과 차의 종류: 여기 적어야 옷과 모형을 미리 받는다
   allyKills: false, foeAcc: .34, enemyAcc: .55, enemyFocus: .45, smoke: false, grenades: false, stars: {time: 104},
   brief: {place: '인천 해벽', date: '1950년 9월 15일 저녁', goal: '물이 들어와 있는 동안 해병들이 해벽을 오르게 한다'},

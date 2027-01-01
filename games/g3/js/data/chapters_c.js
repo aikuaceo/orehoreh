@@ -54,7 +54,7 @@ export const CHAPTERS_C=[
       {name:'날이 밝을 때까지',at:[-4,1],time:40,timeLabel:'날이 밝을 때까지',shell:{from:'ally',every:2.8,n:2,r:3.2,dmg:3},groups:[{type:'pvas_rifle',n:26,form:'line',from:'n',loop:9,mix:PVS_O},{type:'pvas_rifle',n:20,form:'wedge',from:'nw',delay:3,loop:10},{type:'pvas_rifle',n:18,form:'wedge',from:'e',delay:5,loop:10},{type:'pvas_grenadier',n:7,form:'line',from:'n',delay:8,loop:13}],
         drop:[{at:[-8,-2],delay:21,label:'하늘에서 온 물과 탄약'},{at:[0,-2],delay:23.5,label:'하늘에서 온 물과 탄약'},{at:[-4,-7],delay:26,label:'하늘에서 온 물과 탄약'}],
         on:F=>{ F.later(15,()=>light(F,'dawn',9)); F.later(22.4,()=>sight(F,{at:[-5,-5],from:[-1.5,1.7,9.5],dur:2.8,h:8.4,fov:52})) },
-        say:[W('위레무','안녕하세요. 포는 우리가 맡습니다. 밤새 쏠 테니.',{nation:'뉴질랜드',orig:'Kia ora.',side:'r'}),W('무선','수송기입니다! 산 위로 낙하산이 내려옵니다.',{delay:20})],after:W('잭','…골짜기가 비었어. 레그, 모자 찾아가야지.',{delay:.4})},
+        say:[W('위레무','안녕하세요. 포는 우리가 맡습니다. 밤새 쏠 테니.',{nation:'뉴질랜드',orig:'Kia ora.',side:'r'}),W('아트','좋은 아침입니다. 내려갈 땐 다친 분들을 태우겠습니다.',{nation:'미국',orig:'Morning, Aussies.',side:'r',delay:14.6}),W('무선','수송기입니다! 산 위로 낙하산이 내려옵니다.',{delay:20})],after:W('잭','…골짜기가 비었어. 레그, 모자 찾아가야지.',{delay:.4})},
     ]},
 
   // ── 1951년 5월 17일~28일. 맨 앞에 남은 연대가 둥글게 이틀 밤을 버티고, 길이 북쪽으로 열린다
@@ -110,7 +110,7 @@ export const CHAPTERS_C=[
       {name:'새가 울지 않는 산',at:[0,11],groups:[{type:'pvas_rifle',n:24,form:'swarm',from:'w',delay:2.4},{type:'pvas_rifle',n:24,form:'swarm',from:'e',delay:3.2},{type:'pvas_rifle',n:16,form:'line',from:'n',delay:5.2,mix:PVS}],
         say:[W('테페라','새가 울지 않는다. 엎드려라.',{delay:.3}),W('달구','저는 빗소리밖에 안 들리는데요?',{delay:3.4})]},
       {name:'골짜기의 총성',at:[-2,4],music:'g3_battle',groups:[{type:'pvas_rifle',n:24,form:'wedge',from:'nw',mix:PVS},{type:'pvas_rifle',n:22,form:'wedge',from:'ne',delay:1.6},{type:'pvas_line',n:10,form:'line',from:'n',delay:3.2,ai:'line'},{type:'pvas_mg',n:2,form:'line',from:'n',delay:4.4,ai:'line'}],
-        say:W('무선','앞서간 분대가 골짜기에서 멈췄습니다.')},
+        say:[W('무선','앞서간 분대가 골짜기에서 멈췄습니다.'),W('에이브','어서 오세요. 저희가 옆 능선을 지키겠습니다.',{nation:'미국',orig:'Welcome to the line.',side:'r',delay:5})]},
       {name:'앞에 남은 분대',at:[0,-6],look:{at:[0,-9.5],dur:2,h:1},squads:[{type:KAGNEW,n:7,at:[0,-9],dir:PI,rows:2,pose:'crouch'}],groups:[{type:'pvas_rifle',n:28,form:'line',from:'n',mix:PVS_O},{type:'pvas_rifle',n:20,form:'swarm',from:'w',delay:1.4},{type:'pvas_rifle',n:20,form:'swarm',from:'e',delay:2.4},{type:'pvas_grenadier',n:7,form:'line',from:'n',delay:4.6}],
         say:[W('테페라','내 사람들이다. 하나도 두고 가지 않는다.'),W('베켈레','대장님, 커피는 두 잔 끓여 두세요.',{nation:'에티오피아',side:'r',delay:3.8})]},
       {name:'네 시간',at:[0,-4],time:36,timeLabel:'첫 교전',music:'battle_full',groups:[{type:'pvas_rifle',n:28,form:'line',from:'n',loop:9,mix:PVS},{type:'pvas_rifle',n:20,form:'wedge',from:'nw',delay:2.6,loop:10},{type:'pvas_rifle',n:20,form:'wedge',from:'e',delay:4.6,loop:10},{type:'pvas_line',n:9,form:'line',from:'ne',delay:7,ai:'line',loop:13},{type:'pvas_grenadier',n:6,form:'line',from:'w',delay:10,loop:13}],
@@ -118,7 +118,7 @@ export const CHAPTERS_C=[
         say:[W('무선','네 시간이 다 돼 갑니다. 총구에서 김이 납니다.'),W('테페라','비는 공평하다. 저쪽 화약도 젖는다.',{delay:5})]},
       {name:'같이 내려간다',at:[0,3],rout:true,civ:{n:20,type:KAGNEW,label:'함께 내려온 전우',path:ROAD.outR,speed:2.2,fear:3.4,from:8},groups:[{type:'pvas_rifle',n:30,form:'line',from:'n',delay:.6,mix:PVS_O},{type:'pvas_rifle',n:22,form:'column',from:'nw',delay:2},{type:'pvas_rifle',n:20,form:'swarm',from:'w',delay:3.8},{type:'pvas_rifle',n:18,form:'column',from:'nw',delay:9.5}],
         on:F=>F.fx.weather?.('rain',.55),
-        say:W('테페라','다친 사람은 업는다. 산에서는 그게 법이다.'),after:[W('달구','발소리가 나네요. 다들 한 사람씩 업어서요.',{delay:.2}),W('테페라','…커피는 두 잔 끓인다.',{delay:2.6})]},
+        squads:[{type:'us_rifle',n:4,at:[11,8],dir:PI+.5,quiet:true,pose:'crouch'}],say:[W('테페라','다친 사람은 업는다. 산에서는 그게 법이다.'),W('에이브','들것 이리 주세요. 같이 들죠. 천천히요.',{nation:'미국',orig:'Easy now.',side:'r',delay:6})],after:[W('달구','발소리가 나네요. 다들 한 사람씩 업어서요.',{delay:.2}),W('테페라','…커피는 두 잔 끓인다.',{delay:2.6})]},
     ]},
 
   // ── 1951년 8월 18일~9월 5일. 올랐다가 내려오고 다시 오른 석 주. 마지막 봉우리는 비어 있다
@@ -160,9 +160,9 @@ export const CHAPTERS_C=[
         say:[W('바우','앞사람 발자국만 밟으십시오. 지뢰밭입니다.'),W('무명','그 첫 발자국은 내가 찍겠소.',{delay:3.8})]},
       {name:'924고지',at:[-1,1],rout:true,groups:[{type:'nk_rifle',n:28,form:'line',from:'n',mix:MIX.nkOfficer},{type:'nk_rifle',n:20,form:'swarm',from:'w',delay:1.6},{type:'nk_rifle',n:20,form:'swarm',from:'e',delay:2.6},{type:'nk_mg',n:2,form:'line',from:'n',delay:4.6,ai:'line'}],
         on:F=>F.fx.weather?.('fog',.8),
-        say:W('병사','어젯밤 밀려난 자리입니다. 오늘은 안 내려갑니다.')},
+        squads:[{type:'us_rifle',n:5,at:[13,3],dir:PI+.4,quiet:true,pose:'crouch'}],say:[W('병사','어젯밤 밀려난 자리입니다. 오늘은 안 내려갑니다.'),W('루벤','해병이시죠? 우리도 해병입니다.',{nation:'미국',orig:'Marines! Over here.',side:'r',delay:4.8})]},
       {name:'동굴의 총구',at:[0,-4],groups:[{type:'nk_rifle',n:14,form:'wedge',from:'w',delay:10,loop:18}],on:F=>{ water(F,8); water(F,18) },boss:{id:'nest',at:[[-7.5,-16.4],[0,-16.8],[7.5,-16.4]],name:'동굴의 총구 셋',title:'동굴 셋에서 기관총이 번갈아 불을 뿜습니다.',hp:.64,troops:['nk_rifle']},
-        say:W('바우','저 구멍 셋입니다. 하나가 쉬면 옆이 쏩니다.',{delay:2.8})},
+        say:[W('바우','저 구멍 셋입니다. 하나가 쉬면 옆이 쏩니다.',{delay:2.8}),W('루벤','저희는 749고지로 갑니다. 꼭대기에서 만납시다.',{nation:'미국',orig:'See you at the top.',side:'r',delay:12.5})]},
       {name:'1026고지',at:[0,-4],music:'battle_full',rout:true,squads:[{type:'rok_rifle',n:7,follow:true,at:[-5.5,-.5]},{type:'rok_rifle',n:7,follow:true,at:[5.5,-.5]}],groups:[{type:'nk_rifle',n:30,form:'line',from:'n',mix:MIX.nkOfficer},{type:'nk_rifle',n:22,form:'column',from:'w',delay:1.4},{type:'nk_rifle',n:22,form:'column',from:'e',delay:2.4}],
         on:F=>{ F.fx.weather?.('none',0); light(F,'day',3.2,'clear'); sight(F,{at:[-32,-38],from:[-9,4.6,-5.5],dur:4,h:1.5,fov:44}) },
         say:[W('하늘','저 아래 마을이 있어요. 지붕이 다 보여요.',{delay:.7}),W('무명','안개가 걷히는구려. 이제 서로 다 보이겠소.',{delay:4.2})],after:W('바우','여기서는 다 보입니다. 저쪽이 왜 버텼는지 알겠습니다.',{delay:.4})},
@@ -222,9 +222,9 @@ export const CHAPTERS_C=[
       {name:'무너진 벙커',at:[-5,3],capture:{at:[-5,3],r:4.4,time:13,label:'벙커의 흙을 치운다'},squads:[{type:COLOMBIA,n:6,at:[-8.5,1.5],dir:-PI/2,rows:2,pose:'crouch',quiet:true}],groups:[{type:'pva_rifle',n:24,form:'swarm',from:'n',mix:MIX.pva},{type:'pva_rifle',n:22,form:'swarm',from:'w',delay:1.4,loop:9},{type:'pva_rifle',n:20,form:'column',from:'e',delay:3,loop:10},{type:'pva_grenadier',n:8,form:'line',from:'n',delay:4.6,loop:12}],
         say:[W('병사','안에 사람이 있습니다! 흙만 치우면 됩니다!'),W('무명','파시오. 등은 내가 맡겠소.',{delay:3.6})],after:W('병사','다 꺼냈습니다. 모두 숨을 쉽니다.')},
       {name:'나무 없는 꼭대기',at:[0,6],music:'battle_full',shell:{from:'enemy',every:3,n:2,r:2.8,hurt:80},groups:[{type:'pva_rifle',n:28,form:'ring',delay:.8},{type:'pva_rifle',n:26,form:'line',from:'n',delay:3,mix:MIX.pvaOfficer},{type:'pva_rifle',n:20,form:'swarm',from:'nw',delay:4.4},{type:'pva_line',n:10,form:'line',from:'e',delay:5.6,ai:'line'}],
-        say:W('무선','꼭대기까지 올라왔습니다. 숨을 데가 없습니다!')},
+        squads:[{type:ENGINEER,n:5,at:[-9.5,7],dir:PI-.4,dmg:.05,every:3}],say:[W('무선','꼭대기까지 올라왔습니다. 숨을 데가 없습니다!'),W('모리스','나무가 없어서 이름이 불모고지랍니다.',{nation:'미국',side:'r',delay:5.2})]},
       {name:'남동쪽 비탈',at:[1,9],time:44,timeLabel:'모두 내려갈 때까지',music:'battle_night',civ:{n:32,type:COLOMBIA,label:'함께 내려온 전우',path:[[-3,-17],[-1,-7],[4,4],[9,15],[13,27],[15,37]],speed:2.05,gap:1.1,fear:2.8},groups:[{type:'pva_rifle',n:28,form:'line',from:'n',delay:1,loop:9,mix:MIX.pva},{type:'pva_rifle',n:20,form:'swarm',from:'nw',delay:3,loop:10},{type:'pva_rifle',n:20,form:'swarm',from:'w',delay:5.2,loop:11},{type:'pva_grenadier',n:7,form:'line',from:'n',delay:8,loop:12},{type:'pva_rifle',n:16,form:'wedge',from:'ne',delay:9,loop:13}],
-        say:[W('카를로스','카틀레야. 장미. 카네이션.',{delay:1.6}),W('하늘','지금 뭘 세는 거예요?',{delay:5}),W('카를로스','해바라기. 백합. …아직 더 있어.',{delay:9.6}),W('카를로스','재스민. 달리아. 거의 다 왔어.',{delay:26})]},
+        say:[W('카를로스','카틀레야. 장미. 카네이션.',{delay:1.6}),W('하늘','지금 뭘 세는 거예요?',{delay:5}),W('카를로스','해바라기. 백합. …아직 더 있어.',{delay:9.6}),W('랜디','여기에 나무 한 그루 심고 싶네요. 언젠가는요.',{nation:'미국',orig:'Someday.',side:'r',delay:16}),W('카를로스','재스민. 달리아. 거의 다 왔어.',{delay:26})]},
     ],
     leave:{to:[12.5,26],type:'pva_rifle',music:'story_sad',say:[W('무선','내려오라는 명령입니다. 고지는 여기까지입니다.',{delay:.3}),W('카를로스','…호르헤가 안 보여. 내일 보자고 했는데.',{delay:3.6})]}},
 ];

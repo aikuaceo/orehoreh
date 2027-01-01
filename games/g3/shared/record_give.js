@@ -19,7 +19,7 @@ const end = r => { box.onesc = box.onkey = null; done(r); };
 const lead = (title, ...text) => h('div', {class: 'g-lead'}, h('h2', {class: 'rec-title'}, title), text);
 const frame = (kind, ...kids) => {
 box.onkey = null;
-box.set(h('div', {class: 'rec-give ' + kind}, head(box, [h('b', {}, '함께하기'), demo()], null), h('div', {class: 'rec-give-body rec-roll'}, h('div', {class: 'g-in'}, kids)),
+box.set(h('div', {class: 'rec-give rec-roll ' + kind}, head(box, [h('b', {}, '함께하기'), demo()], null), h('div', {class: 'rec-give-body rec-roll'}, h('div', {class: 'g-in'}, kids)),
 h('div', {class: 'rec-give-foot'}, h('p', {}, h('b', {}, '받는 분 '), WHO), h('p', {}, ZERO, ' ', tap('text inline', '장부 보기', () => ledger(box))), h('p', {}, TEEN))));
 box.el.focus({preventScroll: true});
 };

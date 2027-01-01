@@ -7,7 +7,7 @@ export const hush=()=>document.getElementById('toast')?.replaceChildren();
 export function toast(text,{kind='',ic,ms=1900}={}){ const box=document.getElementById('toast'); if(!box) return; for(const e of box.children) if(e._q===text&&!e.classList.contains('out')) return; while(box.children.length>2) box.firstChild.remove(); const t=h('div.t'+(kind?'.'+kind:''),ic?icon(ic,15):null,ic?' ':null,text); t._q=text; box.append(t); setTimeout(()=>t.classList.add('out'),ms); setTimeout(()=>t.remove(),ms+450) }
 
 // ── 화면(메뉴) 이동. 등록: app.screens.growth={full,dark,title,sub,mount(el,params,api)}
-const st=[]; const layer=()=>document.getElementById('menu');
+const st=[], UP=new Set(['village','growth','arts','gear','party']); const layer=()=>document.getElementById('menu');
 /* 싸움터 위에 무엇이든 떠 있으면 싸움을 세운다(잠시 멈춤·차림표·설정 같은 작은 창도). 온 화면을 덮으면 그리지도 않는다.
    app.held: 이야기와 결과 화면이 덮고 있는 동안(main.js under). 그때 연 화면은 그 위에 뜨고(.peek), 닫아도 뒤의 싸움터를 다시 켜지 않는다 */
 let hushed=false;
@@ -22,8 +22,10 @@ export const nav={
   get top(){ return st[st.length-1]?.name||null }, get open_(){ return st.length>0 },
   open(name,params={}){ const [id,arg]=name.split(':'); const def=app.screens[id]; if(!def) return; if(arg) params={...params,tab:arg}; const cur=st[st.length-1]; if(cur&&cur.name===id&&!def.again){ cur.api?.show?.(params); return } app.guide?.end(); if(def.full) while(st.length>keep()) this._drop(); audio.sfx('ui_open');
     const el=def.full?h('div.full'+(def.dark?'.dk':'')+'.s-'+id):h('div.layer.s-'+id,{style:{pointerEvents:'auto'}}); const s={name:id,def,el,params}; st.push(s); layer().append(el);
-    if(def.full&&def.bar!==false) el.append(topbar(def,params)); if(!def.full&&def.veil!==false){ const v=h('div.veil'); v._tap=null; v.addEventListener('pointerup',e=>{ if(e.target===v) this.back() }); el.append(v) }
+    if(def.full&&def.bar!==false) el.append(topbar(def,params)); if(!def.full&&def.veil!==false){ const v=h('div.veil'); v._tap=null; v.addEventListener('pointerup',e=>{ if(e.target===v&&!def.stay) this.back() }); el.append(v) }
     s.api=def.mount(el,params)||{}; cover(); return s.api },
+  /** 싸우다 살펴볼 화면(UP)을 바로 열 때: 멈춤 창을 먼저 깔고 그 위에 얹는다. 닫으면 멈춤 창이고, 싸움은 '이어서 싸우기'를 눌러야 이어진다. 이야기와 결과 화면 위에서는 app.pause 가 아무 일도 하지 않는다 */
+  look(name,params){ if(UP.has(name.split(':')[0])&&st[0]?.name!=='pause'&&!app.held){ while(st.length) this._drop(); app.pause?.() } return this.open(name,params) },
   _drop(){ const s=st.pop(); if(!s) return; try{ s.api?.unmount?.() }catch(e){ console.warn(e) } s.el.remove() },
   back(){ if(!st.length) return; audio.sfx('ui_back'); this._drop(); again(); cover() }, home(){ if(!st.length) return; audio.sfx('ui_back'); while(st.length>keep()) this._drop(); again(); cover() }, closeAll(){ while(st.length) this._drop(); cover() },
   tick(dt){ for(const s of st) s.api?.tick?.(dt) },

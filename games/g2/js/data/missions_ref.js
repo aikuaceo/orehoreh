@@ -9,6 +9,11 @@ const dodam = (at, text, mark, o) => say(at, text, mark, {who: '도담 중위', 
 const saebyeok = (at, text, mark, o) => say(at, text, mark, {who: '새벽 상병', ...o});
 const act = (at, what, o = {}) => ({when: when(at), do: what, ...o});                                               // 그 밖의 할 일 한 줄
 
+// 함께 싸운 나라의 목소리. 말은 shared/nations.js 의 STORIES 를 따르고, portrait 의 두 글자는 나라 부호
+const US = who => ({who: '미군 ' + who, portrait: 'us'}), GB = who => ({who: '영국군 ' + who, portrait: 'gb'}), GR = {who: '그리스 조종사 디미트리스', portrait: 'gr'};
+// 제자리를 지키는 이웃 부대: 이미 닿은 사람으로 쳐서 '지켜 낸 사람' 수와 보상이 달라지지 않게 한다
+const atPost = gid => ({when: {t: 0}, do: 'call', fn: M => { for (const a of M.actors) if (a.gid === gid) a.arrived = true }});
+
 const NK = ['nk_rifle', 'nk_smg', 'nk_rifle'], PVW = ['pva_rifle', 'pva_smg', 'pva_rifle'], ROK = ['rok_rifle', 'rok_rifle', 'rok_radio', 'rok_rifle'];
 
 export const REFERENCE = [
@@ -180,6 +185,7 @@ export const REFERENCE = [
   ],
   allies: [
     {id: 'flag', nation: 'KR', type: 'rok_marine', n: 5, path: 'advance', from: .06, ai: 'advance', v: 2.6, gap: 3.4, delay: 7, label: '태극기 분대'},
+    {id: 'us', nation: 'US', type: 'us_rifle', n: 2, at: [12.6, -42], spread: 1.5, face: 0, ai: 'guard', untouchable: true, wound: false, count: false, label: '미 제1해병사단'},
   ],
   civilians: [
     {id: 'home', nation: 'KR', type: ['civ_elder', 'civ_woman', 'civ_child', 'civ_man'], n: 4, path: 'out', from: .02, gap: 2.2, v: 1.7, delay: 40, label: '집에서 나온 가족'},
@@ -201,6 +207,7 @@ export const REFERENCE = [
   ],
   supports: [{id: 'smoke', left: 2, cd: 22}],
   script: [
+    atPost('us'),
     say(1.2, '둘째 바리케이드 뒤에 넷. 한 사람 옆에 기름통이 있다.', ['둘째 바리케이드', '기름통']),
     dodam(7.4, '태극기 분대가 나간다. 길을 열어 줘.', ['태극기 분대']),
     say(10.6, '오른쪽 이층 창문, 기관총! 분대가 엎드렸다.', ['이층 창문', '기관총']),
@@ -208,8 +215,10 @@ export const REFERENCE = [
     act({t: 12, not: {dead: 'mgw'}}, 'order', {group: 'flag', halt: 1.4, repeat: 1.2, max: 60}),
     say({dead: 'mgw'}, '창문이 조용해졌다. 분대가 일어선다.', ['조용해졌다']),
     say(26, '왼쪽 골목에서 나온다. 다섯.', ['왼쪽 골목']),
+    say(33, '“Check your fire.” 한 번 더 보고 쏩시다. 창문에 빨래가 있어요.', ['한 번 더'], US('루')),
     say(40.5, '쏘지 마. 오른쪽 길로 가족이 나온다.', ['쏘지 마', '가족']),
     say(45, '오른쪽 지붕이 반짝인다. 숙였다가 겨눠.', ['오른쪽 지붕', '숙였다가']),
+    say(52, '“Seoul, right?” 서울 맞죠? 집에 모셔다드리죠.', ['집에'], US('루')),
     say(59, '이번엔 오른쪽 골목이다.', ['오른쪽 골목']),
     say(67, '네거리 왼쪽 이층에 하나 더. 마지막 기관총이다.', ['네거리 왼쪽', '마지막 기관총']),
     act({t: 67, not: {dead: 'mgc'}}, 'order', {group: 'flag', halt: 1.4, repeat: 1.2, max: 60}),
@@ -265,9 +274,11 @@ export const REFERENCE = [
     act(20, 'weather', {kind: 'blizzard', k: .35, fog: .8}), say(20.6, '틈이다. 지금 쏴.', ['지금']),
     say(23, '왼쪽 비탈에 기관총. 공병들을 쏜다.', ['왼쪽 비탈', '기관총']),
     say(31, '이번엔 오른쪽 능선이다. 여섯.', ['오른쪽 능선']),
+    say(38, '“Right behind you.” 바로 뒤에 있습니다. 고토리 쪽입니다.', ['바로 뒤'], GB('콜린')),    // 제41독립코만도
     act(40, 'weather', {kind: 'blizzard', k: .9, fog: 1.9}), act(48, 'weather', {kind: 'blizzard', k: .35, fog: .8}),
     saebyeok(49, '전투기 한 대가 고개 위를 돌고 있습니다. 부를 수 있습니다.', ['전투기']),
     say(53, '길을 따라 곧장 내려온다. 가운데를 막아.', ['가운데']),
+    act(58.6, 'plane', {type: 'c47', x: -24, y: 92, dir: 1, dur: 8}), say(60, '“Κουράγιο.” 쿠라요. 힘내요. 부상병을 내려 드리고 금방 옵니다.', ['금방'], GR),    // 제13수송편대
     {...dodam(66, '다리가 이어졌다. 부상병 차가 먼저 건넌다.', ['이어졌다', '부상병 차']), id: 'open'},
     act({after: 'open', t: .5}, 'spawn', {vehicles: [
       {id: 'amb1', type: 'gmc_truck', side: 'ally', nation: 'US', path: 'col', from: .02, speed: 4.4, crewType: 'us_rifle', people: 12, untouchable: true, label: '부상병 차'},
@@ -296,6 +307,7 @@ export const REFERENCE = [
   ],
   allies: [
     {id: 'ring', nation: 'FR', type: 'fr_rifle', n: 6, path: 'ring', from: .9, gap: 9, ai: 'hold', label: '프랑스 대대', marked: false},
+    {id: 'us', nation: 'US', type: 'us_rifle', n: 2, at: [11.6, -16.9], spread: .9, face: 0, ai: 'guard', clip: 'crouch_aim', untouchable: true, wound: false, count: false, label: '미 제23연대'},
   ],
   groups: [
     {id: 'bugle', type: 'pva_bugler', n: 1, anchor: 'bugler', spread: 0, ai: 'guard', clip: 'bugle', special: true, label: '나팔수', marked: 'shot', alarmed: true},
@@ -313,6 +325,7 @@ export const REFERENCE = [
   ],
   supports: [{id: 'flare', left: 3, cd: 12}, {id: 'mortar', left: 2, cd: 20}],
   script: [
+    atPost('us'),
     act(.3, 'sound', {name: 'bugle', vol: .9, dist: .5, pan: -.4}),
     say(1.2, '왼쪽 언덕에서 나팔이다.', ['나팔']),
     act(2.6, 'flare', {at: [-14, -120], h: 80, life: 24}),
@@ -320,8 +333,10 @@ export const REFERENCE = [
     say(5, '사이렌이다! 프랑스 병사들이 답한다. 왼쪽 들판이다.', ['사이렌', '왼쪽 들판']),
     act(5, 'sound', {name: 'ship_horn', vol: .5, dist: .4, pan: .5}),
     say(14, '짧게 끊어 쏴. 총열이 뜨거워진다.', ['짧게 끊어']),
+    say(19.7, '“Dig in.” 깊게 팝시다. 사방이 앞입니다.', ['사방이 앞'], US('글렌')),
     act(25, 'flare', {at: [18, -124], h: 80, life: 24}), say(25.6, '이번엔 오른쪽. 철둑 너머가 가장 가깝다.', ['오른쪽', '철둑']),
     say(35, '역 앞에 기관총. 그 옆이 기름통이다.', ['역 앞', '기름통']),
+    say(40.3, '등 뒤는 걱정 마세요. 우리가 있어요.', ['등 뒤는'], US('글렌')),
     act(45, 'plane', {type: 'c47', at: [0, -140], dur: 9, y: 120}), saebyeok(46, '수송기가 조명탄을 떨어뜨립니다.', ['조명탄']),
     act(47.5, 'flare', {at: [-20, -118], h: 95, life: 28}), act(49, 'flare', {at: [22, -136], h: 95, life: 28}),
     say(50.5, '가운데로 온다. 가장 큰 줄이다.', ['가운데']),
@@ -372,6 +387,7 @@ export const REFERENCE = [
     act(1, 'lightning', {k: .5, repeat: 5.5, max: 8}), act(3.4, 'lightning', {k: .3, repeat: 8, max: 6}),
     say(3, '아홉 시 오십 분. 조준경으로 건너편을 천천히 봐.', ['아홉 시 오십 분', '건너편']),
     saebyeok(17, '주먹밥 남은 거 하나 드십시오. 식었지만요.', ['주먹밥']),
+    say(27, '무전에 여러 나라 말이 섞인다. 열여섯 나라가 같이 싸웠지. 다들 열 시를 기다려.', ['열여섯 나라', '열 시']),
     say(38, '멀리서는 아직도 쏜다. 마지막 십 분까지.', ['아직도']),
     dodam(52, '전 대원, 방아쇠에서 손가락을 떼라. 다시 말한다. 떼라.', ['방아쇠', '떼라']),
     act(60, 'sound', {name: 'explosion_far', vol: .5, dist: .7}),

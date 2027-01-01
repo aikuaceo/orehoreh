@@ -284,7 +284,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 
 /* 무예 이름이 붓글씨로 지나간다 */
 /* 주인공은 화면 아래쪽 절반에 있다. 띠는 위쪽에 얇게 지나간다 */
-.cut{position:absolute;left:0;right:0;top:calc(76*var(--u));height:calc(90*var(--u));pointer-events:none;overflow:hidden}
+.cut:where(:not(.rec *)){position:absolute;left:0;right:0;top:calc(76*var(--u));height:calc(90*var(--u));pointer-events:none;overflow:hidden}
 .cut .sw{position:absolute;left:-6%;width:112%;top:0;height:100%;background:#15110d;-webkit-mask:url(../assets/ui/sweep.webp) center/100% 100% no-repeat;mask:url(../assets/ui/sweep.webp) center/100% 100% no-repeat;animation:cutin 1.15s cubic-bezier(.1,.8,.2,1) both}
 .cut.fire .sw{background:linear-gradient(90deg,#15110d 30%,#7c1f10)}.cut.ice .sw{background:linear-gradient(90deg,#15110d 30%,#21455c)}.cut.thunder .sw{background:linear-gradient(90deg,#15110d 30%,#6b5217)}.cut.wind .sw{background:linear-gradient(90deg,#15110d 30%,#2f4b37)}.cut.ult .sw{background:linear-gradient(90deg,#15110d 25%,#8c1a10 80%)}
 .cut .fg{position:absolute;right:9%;top:calc(-9*var(--u));height:calc(108*var(--u));width:calc(126*var(--u));background:center/contain no-repeat;animation:cutfg 1.15s cubic-bezier(.1,.8,.2,1) both}
@@ -524,7 +524,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .ob>.pl,.ob>.pr{position:relative;background-color:#eee3cc;background-size:100% 100%,calc(420*var(--u));box-shadow:0 calc(5*var(--u)) calc(16*var(--u)) rgba(0,0,0,.6)}
 .ob>.pl{border-radius:calc(5*var(--u)) 0 0 calc(5*var(--u));padding:calc(12*var(--u)) calc(12*var(--u)) calc(8*var(--u)) calc(16*var(--u));background-image:linear-gradient(90deg,transparent 88%,rgba(60,40,20,.28)),url(../assets/ui/paper.webp)}
 .ob>.pr{border-radius:0 calc(5*var(--u)) calc(5*var(--u)) 0;padding:calc(10*var(--u)) calc(14*var(--u)) calc(8*var(--u)) calc(18*var(--u));background-image:linear-gradient(270deg,transparent 94%,rgba(60,40,20,.22)),url(../assets/ui/paper.webp);display:grid;grid-template-columns:44% 1fr;gap:calc(14*var(--u))}
-.pt{display:flex;gap:calc(11*var(--u));align-items:center;min-height:calc(70*var(--u))}.mini{flex:none;width:calc(49*var(--u));height:calc(64*var(--u));background-repeat:no-repeat;filter:saturate(.82)}
+.pt{display:flex;gap:calc(11*var(--u));align-items:center;min-height:calc(70*var(--u))}.mini:where(:not(.rec *)){flex:none;width:calc(49*var(--u));height:calc(64*var(--u));background-repeat:no-repeat;filter:saturate(.82)}
 .pt h2{font:400 calc(21*var(--t))/1.2 var(--ft)}.pt p{font:400 calc(11.5*var(--t))/1.45 var(--fb);color:#4d4236;word-break:keep-all}
 .pls{display:grid;gap:calc(4*var(--u));margin-top:calc(7*var(--u))}
 .pk{position:relative;display:flex;align-items:center;gap:calc(9*var(--u));height:calc(55*var(--u));padding:0 calc(8*var(--u));text-align:left;width:100%;isolation:isolate}
@@ -552,7 +552,13 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .dots{display:flex;gap:calc(3*var(--u));width:100%;margin:calc(3*var(--u)) 0 calc(4*var(--u))}.dots i{width:calc(12*var(--u));height:calc(4*var(--u));background:rgba(40,30,20,.24)}.dots i.on{background:var(--red)}.dots i.x{opacity:.4}
 .ds{font:400 calc(12.8*var(--t))/1.55 var(--fb);word-break:keep-all}.fr{font:400 calc(11.5*var(--t))/1.5 var(--fb);color:var(--mut);margin-top:calc(2*var(--u));word-break:keep-all}.hint{word-break:keep-all}.nar .pa-r small.mut{display:none}
 .nm2{margin:calc(6*var(--u)) 0 auto}.nm2 div,.pa-t dl div{display:flex;align-items:center;gap:calc(5*var(--u));height:calc(23*var(--u));border-bottom:calc(1*var(--u)) solid rgba(40,30,20,.16)}.nm2 span{flex:1;font:400 calc(12*var(--t))/1 var(--fb);color:var(--ink2)}.nm2 .ic{opacity:.5}
-.pb{display:flex;gap:calc(6*var(--u));padding-top:calc(7*var(--u))}.pb .b1{flex:1;padding:0 calc(6*var(--u));min-height:calc(44*var(--u));font-size:calc(14*var(--t))}
+.pb{display:flex;flex-wrap:wrap;gap:calc(6*var(--u));padding-top:calc(7*var(--u))}.pb .b1{flex:1;padding:0 calc(6*var(--u));min-height:calc(44*var(--u));font-size:calc(14*var(--t))}
+/* 값이 두 가지면 '익히기' 아래 줄에 값을 둔다. 한 줄에 다 쓰면 낮은 화면에서 두 단추가 위아래로 쌓여 책이 아래 칸을 덮는다 */
+.pb .duo{flex-direction:column;justify-content:center;gap:calc(3*var(--u));line-height:1}.pb .duo>.ct{white-space:nowrap}
+/* 편 폴드처럼 위아래가 아주 넉넉한 무대(.lofty): 무예책의 그림을 위에 크게, 글과 단추를 그 아래에. 좁은 칸에 나란히 두면 '칸 바꾸기'가 책 밖으로 잘린다. 432 는 그림 말고 다른 것들이 쓰는 높이다 */
+.lofty .ob:not(.kb){grid-template-rows:minmax(0,1fr)}.lofty .ob:not(.kb)>.pr{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:calc(10*var(--u));padding:calc(14*var(--u)) calc(18*var(--u)) calc(12*var(--u)) calc(22*var(--u))}
+.lofty .ob>.pr>.pvb{justify-self:center;width:min(86%,calc((var(--H) - 432)*.94*var(--u)))}
+.lofty .ob>.pl{padding-top:calc(16*var(--u))}.lofty .pls{gap:calc(8*var(--u));margin-top:calc(14*var(--u))}.lofty .pk{height:calc(66*var(--u))}
 .ct{display:inline-flex;align-items:center;gap:calc(4*var(--u))}.ct b{font-size:calc(13*var(--t))}.ct .lack{color:#ffb9a4}
 .lk{display:flex;align-items:center;gap:calc(8*var(--u));margin:auto 0;padding:calc(9*var(--u)) 0;font:400 calc(13*var(--t))/1.5 var(--fb);color:var(--ink2);word-break:keep-all}
 
@@ -753,8 +759,8 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .rs-go{position:absolute;right:max(2.4%,calc(var(--sr) + calc(10*var(--u))));bottom:calc(20*var(--u));opacity:0;transform:translateY(calc(6*var(--u)));pointer-events:none;transition:opacity .35s,transform .35s}.rs-go.on{opacity:1;transform:none;pointer-events:auto}.rs-go .b1{min-width:calc(164*var(--u))}
 .solo .rs-l{padding-top:calc(26*var(--u))}.solo .walk{left:3%;right:30%}
 .walk{position:absolute;left:5%;right:5%;bottom:calc(26*var(--u));height:calc(62*var(--u));pointer-events:none}
-.pp{position:absolute;bottom:calc(var(--h)*calc(9*var(--u)));width:calc(56*var(--u));height:calc(56*var(--u));margin-left:calc(-28*var(--u));background-repeat:no-repeat;opacity:0;transform:translateX(calc(-160*var(--u)))}
-.go .pp{animation:ppin 1.25s cubic-bezier(.25,.7,.4,1) forwards}.hurry .pp{animation:none;opacity:1;transform:none}
+.pp:where(:not(.rec *)){position:absolute;bottom:calc(var(--h)*calc(9*var(--u)));width:calc(56*var(--u));height:calc(56*var(--u));margin-left:calc(-28*var(--u));background-repeat:no-repeat;opacity:0;transform:translateX(calc(-160*var(--u)))}
+.go .pp:where(:not(.rec *)){animation:ppin 1.25s cubic-bezier(.25,.7,.4,1) forwards}.hurry .pp{animation:none;opacity:1;transform:none}
 @keyframes ppin{0%{opacity:0;transform:translateX(calc(-170*var(--u))) rotate(-2deg)}15%{opacity:1}35%{transform:translateX(calc(-96*var(--u))) translateY(calc(-2*var(--u))) rotate(2deg)}55%{transform:translateX(calc(-50*var(--u))) rotate(-2deg)}75%{transform:translateX(calc(-18*var(--u))) translateY(calc(-1.6*var(--u))) rotate(1.4deg)}100%{opacity:1;transform:none}}
 .two .rs-l{width:41%;padding-top:calc(34*var(--u))}
 .two .rs-l h1{font-size:calc(26*var(--t))}.two .num0{font-size:calc(78*var(--t))}.two .cnt.tx .num0{font-size:calc(32*var(--t))}.two .cnt>span{font-size:calc(23*var(--t))}.two .rs-l p.lb{font-size:calc(14*var(--t))}.two .real{max-width:90%;margin-top:calc(4*var(--u))}.two .rs-l .real p{font-size:calc(12.6*var(--t))}.two .real::before{width:calc(150*var(--u));margin-left:calc(-75*var(--u))}
@@ -809,7 +815,8 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 /* 다시 일어서기 */
 .rv{background:#15110e url(../assets/ui/paper_dk.webp) 0 0/calc(380*var(--u));color:#efe4cd}
 .rv-w{position:absolute;left:-10%;bottom:-16%;width:66%;height:126%;background:#e7dcc4;opacity:.92;-webkit-mask:url(../assets/ui/wash_1.webp) center/100% 100% no-repeat;mask:url(../assets/ui/wash_1.webp) center/100% 100% no-repeat}
-.rv-fig{left:9%;bottom:7%;height:86%;animation:gather 1.9s both}
+/* 너비는 무대의 38%까지만: 편 폴드처럼 높은 무대에서 높이에만 맞추면 팔이 글을 가린다. .598 은 높이 86%에 그림의 가로세로 비(640/920)를 곱한 값 */
+.rv-fig{left:9%;bottom:7%;width:min(38%,calc(var(--H)*.598*var(--u)));animation:gather 1.9s both}
 @keyframes gather{0%{opacity:0;filter:blur(9px) contrast(1.8)}60%{opacity:.8;filter:blur(2px)}100%{opacity:1;filter:none}}
 .rv-t{position:absolute;right:5%;top:50%;transform:translateY(-50%);width:47%}
 .rv-t h1{font:400 calc(35*var(--t))/1.2 var(--ft);margin-bottom:calc(7*var(--u))}

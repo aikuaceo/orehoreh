@@ -63,7 +63,8 @@ export const STAGES_C = [
     deploy: {zone: [20, 18.6, 24, 9.4], face: 'N'}, zones: {hill: [25, 20.6, 6.2], road: [38.4, 20, 4.6], south: [38, 48, 5]},
     allies: [{at: 0, pre: true, nation: 'CA', name: '캐나다 대대', n: 14, from: [15, 14.4], to: [15.4, 14.6, 3], order: 'hold', greet: {native: 'Hello. Bonjour.', ko: '안녕하세요. 겨울에 산에서 훈련했죠. 677고지는 같이 맡겠습니다.'}},
       {at: 0, pre: true, nation: 'US', name: '미 제72전차대대', units: {tank: 2}, veh: 'm4a3e8', from: [38.4, 22.6], to: [38.4, 22, 2], order: 'hold'},
-      {at: 127, nation: 'AU', name: '호주 대대', n: 18, from: [54.4, 21], to: [42, 21.6, 4], greet: {native: 'G\'day, mate.', ko: '504고지에서 연막 속으로 내려왔어요. 옆에 서겠습니다.'}}],
+      {at: 127, nation: 'AU', name: '호주 대대', n: 18, from: [54.4, 21], to: [42, 21.6, 4], greet: {native: 'G\'day, mate.', ko: '504고지에서 연막 속으로 내려왔어요. 옆에 서겠습니다.'}},
+      {at: 50, nation: 'GB', name: '영국 미들섹스 대대', units: {rifle: 5}, from: [40, 51], to: [41.6, 31.4, 2.2], order: 'hold', greet: {native: 'This way, please.', ko: '이쪽입니다. 천천히요. 저희는 골짜기 뒤를 맡겠습니다.'}}],   // 다섯 명, 의무 천막 곁 길가에 선다
     waves: [
       {pre: true, at: 5, from: [53, 6], to: 'road', units: PV(24, 8, 8), order: 'charge', say: '사람들 뒤로 적이 섞여 내려옵니다! 504고지 쪽입니다!'},
       {at: 33, from: [11, 1], to: 'hill', units: PV(24, 10, 10, {bugler: 1}), order: 'charge', bugle: true, say: '677고지로 올라옵니다!', banner: '677고지에 적', sub: '캐나다 대대의 참호로 붙습니다'},

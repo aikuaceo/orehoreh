@@ -55,7 +55,7 @@ export async function build(k) {
   for (const [x, z] of [[-6, -150], [6, -172], [20, -176], [-26, -146], [36, -158], [-40, -190], [-15, -190], [16, -196], [-30, -92], [44, -88]]) k.stand(x, z, Math.PI);
   // ---- 진지(플레이어 자리) ----
   const ey = k.y(0, 0) + 1.42; f.rect(-2.6, -2.6, 2.6, 3, (q, x, z) => { f.H[q] = lerp(f.H[q], ey - 1.42, smooth(3, 1.4, Math.hypot(x, z * .8))); f.paint(q, 1, .9 * smooth(3, 1, Math.hypot(x, z))) }); k.eye = [0, ey, 0];
-  k.place('nest_bags', 0, 0, 0, { y: ey - .13, batch: 'nest', contact: false, cover: false, tint: [1.35, 1.34, 1.30] }); k.place('n_phone', -1.02, -.98, .5, { y: ey - .86, batch: 'nest', contact: false }); k.place('trunk_pine', -2.7, -4.6, .4, { batch: 'nest', contact: true }); k.place('crate', 1.5, -.35, 1.3, { batch: 'nest' });
+  k.place('nest_bags', 0, 0, 0, { y: ey - .13, batch: 'nest', contact: false, cover: false, tint: [1.35, 1.34, 1.30] }); k.place('n_phone', -1.02, -.98, .5, { y: ey - 1.396, batch: 'nest', contact: false }); k.place('trunk_pine', -2.7, -4.6, .4, { batch: 'nest', contact: true }); k.place('crate', 1.5, -.35, 1.3, { batch: 'nest' });
   // ---- 하늘·빛·물 ----
   k.wind = { dir: [.9, .25], speed: 1.8 };
   await k.sky('storm', { gain: 1.45, haze: .20, rot: .02, tint: [1, 1, 1.02], hazeColor: [.46, .50, .50] }); k.lights({ sun: [.72, .40, -.52], color: [1, .88, .70], power: 9, hemi: .2, env: .8 });

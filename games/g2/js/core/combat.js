@@ -77,7 +77,7 @@ export const Combat = {
     if (a.side === 'civ' || a.side === 'ally') {
       this.tally.saved += people;
       this.emit('saved', {n: r[id], of: this.spawned[id] || people, label: a.def.label || (a.side === 'civ' ? '피란민' : '아군')});
-      if (actor) { if (a.def.stay !== true) this.after(1.2, () => a.leave()) }
+      if (actor) { if (a.def.stay !== true) this.after(1.2, () => { if (a.alive) a.leave() }) }
       else if (a.def.leave !== false) this.after(2, () => this.vehicles.vanish(a));
     } else if (!actor || a.ai === 'assault' || a.ai === 'cross') {
       r['*'] = (r['*'] || 0) + 1;

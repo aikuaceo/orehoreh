@@ -8,7 +8,9 @@ const dodam = (at, text, mark) => say(at, text, mark, {who: '도담 중위'});
 const saebyeok = (at, text, mark) => say(at, text, mark, {who: '새벽 상병'});
 // 함께 싸운 나라의 목소리: 제 나라 말 한마디와 우리말 뜻. 말은 shared/nations.js 의 STORIES 를 따른다. portrait 의 두 글자는 나라 부호
 const AU = {who: '호주 대대', portrait: 'au'}, NZ = {who: '뉴질랜드 포병', portrait: 'nz'}, CA = {who: '캐나다 대대', portrait: 'ca'}, ET = {who: '강뉴부대', portrait: 'et'};
-const FR = {who: '프랑스 대대', portrait: 'fr'}, CO = {who: '콜롬비아 대대', portrait: 'co'}, US = who => ({who, portrait: 'us'});
+const FR = {who: '프랑스 대대', portrait: 'fr'}, CO = {who: '콜롬비아 대대', portrait: 'co'}, US = who => ({who, portrait: 'us'}), GB = {who: '영국 미들섹스 대대', portrait: 'gb'};
+// 제자리를 지키는 이웃 부대: 이미 닿은 사람으로 쳐서 '지켜 낸 사람' 수와 보상이 달라지지 않게 한다
+const atPost = gid => ({when: {t: 0}, do: 'call', fn: M => { for (const a of M.actors) if (a.gid === gid) a.arrived = true }});
 const PVA = ['pvas_rifle', 'pvas_smg', 'pvas_rifle'], PVW = ['pva_rifle', 'pva_smg', 'pva_rifle'], NK = ['nk_rifle', 'nk_smg', 'nk_rifle'];
 
 // 전차 한 대가 길에 서면 뒤차가 길섶으로 3초에 걸쳐 비켜 나간다(엔진은 같은 줄의 부서진 차 뒤에 뒤차를 세운다). 길이 열리기 전에는 비키지 않는다
@@ -37,6 +39,7 @@ export const MISSIONS_C = [
     {id: 'au1', nation: 'AU', type: 'aus_rifle', n: 4, path: 'back', from: .5, ai: 'withdraw', v: 2.7, gap: 4, label: '호주 대대'},
     {id: 'aid', nation: 'AU', type: 'aus_rifle', n: 2, path: 'back', from: .5, ai: 'stretcher', v: 2, gap: 2.1, delay: 15, label: '들것'},
     {id: 'au2', nation: 'AU', type: 'aus_rifle', n: 4, path: 'back', from: .42, ai: 'withdraw', v: 2.6, gap: 4.5, delay: 45, label: '마지막 분대'},
+    {id: 'gb', nation: 'GB', type: 'uk_rifle', n: 2, at: [23, -60], spread: 1.2, face: 0, ai: 'guard', untouchable: true, wound: false, count: false, label: '미들섹스 대대'},
   ],
   vehicles: [{id: 'tank', type: 'm4a3e8', side: 'ally', pos: [28, -60], yaw: .35, reload: 15, untouchable: true, label: '미 72전차대대', marked: false, crew: 0}],
   groups: [
@@ -55,11 +58,13 @@ export const MISSIONS_C = [
   ],
   supports: [{id: 'smoke', left: 1, cd: 25}, {id: 'artillery', left: 1, cd: 40}],
   script: [
+    atPost('gb'),
     say(1.2, '여울에 넷. 물러나는 호주 대대다. 구십 미터.', ['호주 대대']),
     say(5, '그 뒤에 또 튄다. 저건 우리가 아니다.', ['또 튄다']),
     say(9.4, '“G’day, mate.” 또 봤네요, 친구. 뒤에 더 옵니다.', ['뒤에 더'], AU),
     say(17, '들것이 물에 들어선다. 느리다. 뒤를 비워 줘.', ['들것']),
     say(23, '건너편 둑 왼쪽, 기관총. 그것부터.', ['기관총']),
+    say(28, '전차 뒤에 붙어서 걸으세요. 다친 분은 태우겠습니다.', ['전차 뒤에'], US('미 72전차대대')),
     say(33, '“Kia ora.” 포는 우리가 맡습니다. 자리만 불러 줘요.', ['자리만'], NZ),
     dodam(42, '마지막 분대가 온다. 돌아서서 쏘며 온다.', ['마지막 분대']),
     // 677고지의 캐나다 대대가 자기 진지 위로 포를 부른다
@@ -69,6 +74,7 @@ export const MISSIONS_C = [
     say({after: 'ask', t: 13}, '…조용하다. 대답이 없다.', ['대답이 없다']),
     say({after: 'ask', t: 19}, '“Still here.” 아직 여기 있어요.', ['아직 여기'], CA),
     say(72, '마지막 넷이 둑으로 오른다. 끝까지 봐 줘.', ['마지막 넷']),
+    say({t: 77.6, not: {obj: 'home'}}, '“This way, please.” 이쪽입니다. 천천히요.', ['이쪽'], GB),
     {...say({obj: 'home'}, '다 건넜다. 물가에 챙 넓은 모자 하나가 남았다.', ['다 건넜다']), id: 'done'},
     say({after: 'done', t: 4.4}, '“Cheers, mate.” 고마워요, 친구.', ['고마워요'], AU), {when: {after: 'done', t: 7.4}, do: 'win'},
   ],
@@ -172,11 +178,13 @@ export const MISSIONS_C = [
     say(1.2, '왼쪽 바위 아래, 해병 넷. 숨소리도 없이 오른다.', ['해병 넷']),
     say(8.4, '번쩍였다. 오른쪽 바위 틈. 불빛 바로 위를 겨눠.', ['번쩍였다', '오른쪽']),
     say({dead: 'c1'}, '하나. 어디서 쐈는지도 모를 거다.', ['하나']),
+    say(17, '“Your turn, Marines.” 저희가 오르던 산입니다. 조심하세요.', ['조심하세요'], US('미 제1해병사단')),
     say(24.4, '이번엔 왼쪽 틈. 두 번째 줄이 바위에 붙었다.', ['왼쪽 틈']),
     say(40.4, '더 위, 가운데. 불빛이 짧다.', ['더 위', '가운데']),
     // 바뀜: 적이 조명탄을 올린다. 우리 쪽 해병이 바위에 그대로 드러난다
     {when: {t: 53}, do: 'flare', at: [2, -106], h: 62, life: 22}, {when: {t: 53.6}, do: 'order', group: ['rope1', 'rope2'], halt: 5},
     say(54, '저쪽 조명탄이다! 해병이 다 보인다. 꼭대기부터 막아.', ['조명탄', '꼭대기']),
+    say(64.6, '포는 저희가 계속 쏘겠습니다. 발밑을 보세요.', ['포는 저희가'], US('미 제1해병사단')),
     say(72.4, '마지막 틈이다. 오른쪽 위, 꼭대기 바로 밑.', ['마지막 틈', '오른쪽 위']),
     {...say({all: [{obj: 'guns'}, {obj: 'top'}]}, '다 올라갔다. 안개 위로 날이 샌다.', ['다 올라갔다']), id: 'done'},
     {when: {after: 'done', t: 0}, do: 'time', k: .7},
@@ -208,6 +216,7 @@ export const MISSIONS_C = [
   allies: [
     {id: 'kag', nation: 'ET', type: 'eth_rifle', n: 7, path: 'kag_in', from: .34, ai: 'march', v: 1.35, gap: 4, label: '강뉴부대'},
     {id: 'aid', nation: 'ET', type: 'eth_rifle', n: 2, path: 'kag_out', from: .06, ai: 'stretcher', v: 1.75, gap: 2.1, delay: 52, label: '다친 전우'},
+    {id: 'us', nation: 'US', type: 'us_rifle', n: 2, at: [-8, -76], spread: 1.5, face: 0, ai: 'guard', untouchable: true, wound: false, count: false, label: '미 제32연대'},
   ],
   civilians: [{id: 'porter', type: 'porter', n: 1, path: 'porter', v: 1.05, marked: false, label: '우리 짐꾼'}],
   groups: [
@@ -225,16 +234,19 @@ export const MISSIONS_C = [
   ],
   supports: [{id: 'smoke', left: 1, cd: 25}, {id: 'mortar', left: 1, cd: 30}],
   script: [
+    atPost('us'),
     say(1.2, '“셀람.” 안녕하세요. 산이 고향 같네요.', ['산이 고향'], ET),
     say(5, '숲 가장자리에 몇이 움직인다. 쏘기 전에 하나씩 봐.', ['하나씩 봐']),
     say(9.5, '지게 진 사람은 우리 짐꾼이다. 뒤의 넷은 아니다.', ['우리 짐꾼']),
     {when: {any: [{t: 19}, {alarm: true}]}, do: 'order', group: 'kag', ai: 'hold'}, {when: {t: 19}, do: 'order', group: 'amb', alarm: true},
     say({any: [{t: 21}, {alarm: true}]}, '시작됐다. 정찰대가 멈췄다. 숲 오른쪽 끝, 기관총이 온다.', ['기관총']),
     say(31, '오른쪽으로 돌아온다. 길을 끊으려는 거다.', ['오른쪽']),
+    say(39.6, '저희가 옆 능선을 지키겠습니다. 부르면 갑니다.', ['옆 능선'], US('미 제32연대')),
     dodam(48.5, '정찰대, 내려와라. 다친 사람부터.', ['다친 사람부터']),
     say(52.6, '“으지흐 넨.” 우리 여기 있어요. 업고 갑니다.', ['업고 갑니다'], ET),
     {when: {t: 51}, do: 'order', group: 'kag', ai: 'withdraw', path: 'kag_out', v: 2.1},
     say(57.6, '이번엔 왼쪽이다. 내려오는 길 앞을 비워.', ['왼쪽']),
+    say(63.6, '“Easy now.” 천천히요. 들것은 같이 들죠.', ['같이'], US('미 제32연대')),
     say(70, '업고, 붙들고, 아무도 두고 오지 않는다.', ['아무도']),
     {...say({all: [{obj: 'home'}, {obj: 'stop'}]}, '다 같이 내려왔다.', ['다 같이']), id: 'done'},
     say({after: 'done', t: 2.6}, '“으나메세그날렌.” 고맙습니다, 형제여.', ['고맙습니다'], ET), {when: {after: 'done', t: 6}, do: 'win'},
@@ -503,6 +515,7 @@ export const MISSIONS_C = [
     {when: {t: 28}, do: 'barrage', at: [4, -88], n: 5, spread: 9, size: 1.2, gap: .35, by: 'enemy'}, {when: {t: 29}, do: 'sound', name: 'building_collapse', vol: .9, dist: .2},
     say(31, '벙커가 내려앉았다. 안에 사람이 있다. 셋이 파낸다.', ['사람이 있다']),
     {when: {t: 34}, do: 'flare', at: [6, -100], h: 78, life: 26},
+    say(39.4, '모래주머니 하나만 더 쌓읍시다. 저희도 옆에 있습니다.', ['옆에'], US('미 제7사단')),
     say(46, '파낼 때까지만 버티자.', ['버티자']),
     {...say(54, '“¡Aquí estamos!” 우리 여기 있어요! 다 꺼냈어요!', ['다 꺼냈어요'], CO), id: 'dug'}, {when: {after: 'dug', t: .4}, do: 'order', group: 'dig', ai: 'withdraw', path: 'out', v: 2.4},
     {when: {t: 60}, do: 'flare', at: [-4, -92], h: 78, life: 28},

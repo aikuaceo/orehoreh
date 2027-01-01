@@ -113,7 +113,7 @@ export const STAGES_B = [
     {when: {obj: 'bank'}, delay: 12, from: [1.04, 31], to: 'gate', units: {nk_rifle: 30, nk_smg: 12, nk_officer: 1}, order: 'charge'}, {when: {obj: 'bank'}, delay: 22, from: [20.64, 1], to: 'gate', units: {nk_rifle: 22, nk_smg: 8}, order: 'charge'}],
   allies: [{at: 52, nation: 'US', units: {tank: 1}, veh: 'm46', from: [78, 31], to: 'bank', name: '전차 중대 M46', greet: {native: 'Right behind you.', ko: '바로 뒤에 있습니다. 여울을 짚어 주세요.'}}, {at: 86, nation: 'US', units: {rifle: 18}, from: [58, 45], to: 'bank', name: '미 제1기병사단', greet: {native: 'A long walk, huh?', ko: '꽤 걸었죠? 아직 더 남았습니다.'}}],
   events: [{at: 46, do: 'break', id: 'daedong', banner: '다리가 끊겼습니다', sub: '위쪽 섬으로 돌아 건너세요', kind: 'danger'}, {at: 47.4, do: 'boom', to: [39.04, 31, 3], n: 3, side: 'foe', dmg: 30}],
-  radio: [{at: 4, who: '나루 중사', text: '물빛 옅은 데가 여울입니다. 위쪽 섬 양옆이 얕습니다.'}, {when: {zone: 'bank', n: 4}, who: '가람 하사', text: '성문 뒤에 파묻은 전차입니다! 포탑만 나와 있습니다.'}],
+  radio: [{at: 4, who: '나루 중사', text: '물빛 옅은 데가 여울입니다. 위쪽 섬 양옆이 얕습니다.'}, {at: 31, who: '앨프 (영국 제27여단)', text: 'Morning. 좋은 아침입니다. 사리원 길로 올라갑니다. 걷는 건 자신 있습니다.'}, {at: 64, who: '잭 중위 (호주 대대)', text: 'G\'day, mate. 안녕, 친구. 9월 말에 부산에 내렸어요. 뒤따라갑니다.'}, {when: {zone: 'bank', n: 4}, who: '가람 하사', text: '성문 뒤에 파묻은 전차입니다! 포탑만 나와 있습니다.'}],
   objectives: [{id: 'east', type: 'hold', zone: 'east', time: 47, text: '다리목에서 건너오는 적을 막으세요'}, {id: 'isle', type: 'capture', zone: 'isle', time: 6, text: '여울을 건너 강 가운데 섬을 잡으세요'}, {id: 'bank', type: 'capture', zone: 'bank', time: 7, text: '평양 쪽 강둑에 올라서세요'}, {id: 'gate', type: 'capture', zone: 'gate', time: 8, after: {down: 11, left: 12}, text: '성문 안 큰길을 차지하세요'}, {id: 't34', type: 'destroy', unit: 't34', count: 1, optional: true, text: '파묻은 T-34 멈춰 세우기'}] },
 
 // ───────────────────────── 16 온정리·운산: 앞뒤가 막힌 골짜기 ─────────────────────────
@@ -174,7 +174,7 @@ export const STAGES_B = [
   allies: [{at: 30, nation: 'TR', units: {rifle: 20}, from: [56, 33], to: [40, 22, 3], name: '튀르키예 여단', greet: {native: 'Merhaba.', ko: '안녕하세요. 옆을 막으러 왔습니다.'}}, {when: {zone: 'mid', n: 5}, nation: 'GB', units: {rifle: 24, mg: 2}, from: [29, 95], to: 'south', name: '영국 미들섹스 대대', greet: {native: 'Morning. Again.', ko: '또 뵙네요. 고개 끝은 저희가 맡았습니다.'}}],
   convoy: {at: .4, label: '빠져나간 트럭', need: 4, units: [{veh: 'us_truck', n: 6, name: '부상자 트럭', hp: 3}], gate: {i: 1, when: {obj: 'push'}}, path: [[28.4, 42.4], [28.8, 47], [28.2, 58], [29.5, 70], [28.5, 84], [29, 98]], say: '맨 앞 트럭이 섰습니다. 뒤차에 부상자가 있습니다!', who: '여울 소위'},
   events: [{at: 97, do: 'air', kind: 'strike', to: [45, 62, 4], plane: 'f51', say: '거기 아래, 안녕하세요. 날개를 흔들면 저희입니다.', who: '쿠스 (남아공 비행대대)'}],
-  radio: [{when: {obj: 'push'}, who: '빈스 병장', text: '멈추면 안 됩니다. 계속 가요!'}],
+  radio: [{when: {obj: 'push'}, who: '빈스 병장 (미 제2사단)', text: '멈추면 안 됩니다. 계속 가요!'}],
   objectives: [{id: 'north', type: 'hold', zone: 'north', time: 45, text: '골짜기 어귀에서 뒤따르는 적을 막으세요'}, {id: 'push', type: 'capture', zone: 'truck', time: 8, text: '멈춘 트럭을 길 밖으로 밀어내세요'}, {id: 'trucks', type: 'escort', count: 4, text: '부상자 트럭을 고개 너머로 보내세요'}] },
 
 // ───────────────────────── 19 흥남 부두: 맨 나중에 타는 사람들 ─────────────────────────
@@ -263,7 +263,7 @@ export const STAGES_B = [
   allies: [{at: 3, nation: 'TR', units: {rifle: 22}, from: [8, 57], to: [23, 27, 4], order: 'charge', name: '튀르키예 여단', greet: {native: 'Günaydın.', ko: '좋은 아침입니다. 또 눈이네요.'}}, {at: 12, nation: 'US', units: {tank: 2}, veh: 'm4a3e8', from: [34, 61], to: [40.6, 40.6, 3], order: 'hold', name: '미 제25사단 전차', greet: {native: 'Good to be back.', ko: '다시 올라갑니다. 이번엔 같이요.'}}],
   events: [{at: .6, do: 'shell', side: 'ours', to: [31.6, 25, 7], n: 10, gap: .38, big: true, dmg: 34}, {at: 6, do: 'cheer', say: '포격이 멎었다. 총검 꽂아! 언덕까지 멈추지 마라.', who: '한결 중위'},
     {when: {obj: 'top'}, do: 'light', set: 'night', time: 9, banner: '해가 집니다', sub: '이제 이 언덕은 우리가 지킵니다'}, {when: {obj: 'top'}, delay: 16, do: 'flare', to: [31.6, 10, 4], time: 26}, {when: {obj: 'top'}, delay: 46, do: 'flare', to: [24, 14, 4], time: 24}, {when: {obj: 'top'}, delay: 88, do: 'light', set: 'dawn', time: 14, say: '동쪽이 밝아 옵니다. 조금만 더!', who: '솔 일병'}],
-  radio: [{when: {obj: 'top'}, who: '니코스 중위', text: 'Καλησπέρα. 안녕하세요. 밤이 길겠네요.'}],
+  radio: [{when: {obj: 'top'}, who: '니코스 중위 (그리스 대대)', text: 'Καλησπέρα. 안녕하세요. 밤이 길겠네요.'}],
   objectives: [{id: 'top', type: 'capture', zone: 'top', time: 8, after: {down: 3, left: 14}, text: '151고지 꼭대기를 빼앗으세요'}, {id: 'night', type: 'hold', zone: 'top', time: 110, grace: 22, after: {obj: 'top'}, text: '날이 밝을 때까지 고지를 지키세요'}] },
 
 // ───────────────────────── 22 횡성: 등 뒤의 총소리 ─────────────────────────

@@ -58,6 +58,7 @@ else { awake(false); try { window.OrehPhone?.checking?.(false) } catch {} if (S.
 if (min === 'last') { const L = get(LAST); if (Array.isArray(L)) return sheetOf(L, false) }
 if (+min > 0) start(Math.min(120, +min), (AT.get('next') || '').split(',').filter(g => GAMES[g] && g !== id));
 }
+const slid = () => Object.entries(pace.slips || {}).map(([k, n]) => `${k} ×${n}`).join(' / ').slice(0, 500);
 let lock = null; const awake = async on => { try { window.OrehPhone?.awake?.(!!on) } catch {} try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null } } catch {} };
 const go = (next, min) => { location.href = location.pathname.replace(/[^/]+\/[^/]*$/, '') + `${next[0]}/index.html?check=${min}` + (next.length > 1 ? '&next=' + next.slice(1).join(',') : '') };
 let batt = null; const phone = () => { const p = pace.phone || {}, m = performance.memory; return {...(p.plug ? {plug: 1} : {}), temp: p.temp || 0, bat: p.level ?? (batt ? Math.round(batt.level * 100) : 0), avail: p.avail || 0, mem: p.pss || 0, gfx: p.gfx || 0, heap: m ? Math.round(m.usedJSHeapSize / 1048576) : 0, thermal: p.thermal || 0, room: p.room || 0, heat: pace.heat || 0} };
@@ -71,7 +72,7 @@ let cut = false; const gone = e => { S.away = e.type === 'pagehide' || document.
 document.addEventListener('visibilitychange', gone); addEventListener('pagehide', gone);
 let last = now(), box5 = null; const fresh = () => ({n: 0, f: 0, low: 999, gap: 0, temp: 0}), roll = () => { if (!box5?.n) return; const p = phone(); S.five.push({t: Math.round(S.t), fps: Math.round(box5.f / box5.n), low: box5.low, gap: Math.round(box5.gap), temp: box5.temp, bat: p.bat, mem: p.mem, heap: p.heap, avail: p.avail}); box5 = fresh() }; box5 = fresh(); let quiet = true, saved = 0;
 const tick = setInterval(() => { const t = now(), d = Math.min(3, (t - last) / 1000); last = t; if (document.hidden) return; S.t += d; const p = phone(); if (!quiet) { box5.n++; box5.f += pace.fps; box5.low = Math.min(box5.low, pace.fps); box5.gap = Math.max(box5.gap, pace.worst) } box5.temp = Math.max(box5.temp, p.temp);
-if (Math.floor(S.t / 300) > S.five.length) roll(); if (S.t - saved > 10) { saved = S.t; put(RUN, S) } if (!stop) txt.textContent = `점검 ${clock(min * 60 - S.t)} 남음 · 1초에 ${pace.fps}장` + (p.temp ? ` · ${p.temp.toFixed(1)}도` : '') + (p.bat ? ` · 배터리 ${p.bat}%` : '') }, 1000);
+if (Math.floor(S.t / 300) > S.five.length) roll(); if (S.t - saved > 10) { saved = S.t; S.slip = slid(); put(RUN, S) } if (!stop) txt.textContent = `점검 ${clock(min * 60 - S.t)} 남음 · 1초에 ${pace.fps}장` + (p.temp ? ` · ${p.temp.toFixed(1)}도` : '') + (p.bat ? ` · 배터리 ${p.bat}%` : '') }, 1000);
 try {
 for (let n = 0; !stop && S.t < min * 60; n++) {
 const b = g.list[n % g.list.length], t0 = S.t, before = {f: 0, n: 0, low: 999, gap: 0}; quiet = true; await Promise.race([Promise.resolve(g.open(b)).catch(e => console.warn('점검', e)), wait(45000)]); await wait(2500); quiet = cut = false;
@@ -79,7 +80,7 @@ while (!stop && !cut && S.t < min * 60 && S.t - t0 < LEN && !g.over()) { await w
 quiet = true; const p = phone(); if (before.n && !cut) S.rows.push({b, n: Math.floor(n / g.list.length) + 1, sec: Math.round(S.t - t0), fps: Math.round(before.f / before.n), low: before.low, gap: Math.round(before.gap), ...p}); put(RUN, S); await wait(1500); await Promise.race([Promise.resolve(G().goto(g.rest)).catch(() => 0), wait(8000)]); await wait(2500);
 }
 } catch (e) { S.err = String(e?.message || e).slice(0, 120) }
-clearInterval(tick); roll(); S.to = phone(); S.stopped = stop; const q = pace.phone; if (q) { S.err = S.err || (q.err ? `${q.err}개 ${(q.errs || []).join(' / ')}`.slice(0, 500) : ''); S.gone = q.gone || 0; S.exit = q.exit || null } document.removeEventListener('visibilitychange', gone); removeEventListener('pagehide', gone); delete S.away; put(RUN, null);
+clearInterval(tick); roll(); S.to = phone(); S.stopped = stop; S.slip = slid(); const q = pace.phone; if (q) { S.err = S.err || (q.err ? `${q.err}개 ${(q.errs || []).join(' / ')}`.slice(0, 500) : ''); S.gone = q.gone || 0; S.exit = q.exit || null } document.removeEventListener('visibilitychange', gone); removeEventListener('pagehide', gone); delete S.away; put(RUN, null);
 if (!stop && next.length) { put(ALL, [...(get(ALL) || []), S]); return go(next, min) }
 awake(false); pace.hold(false); try { window.OrehPhone?.checking?.(false) } catch {} report(false);
 }
@@ -97,6 +98,7 @@ else add(!ok ? false : less > 150 ? null : true, `같은 싸움을 다시 했을
 else if (R.some(r => r.avail)) add(null, `앱이 더 쓸 수 있는 메모리는 첫 싸움 뒤 ${R[0].avail}MB, 마지막 싸움 뒤 ${R.at(-1).avail}MB였습니다.`);
 if (less > 150) add(less > 500 ? false : null, `전화기에 남은 메모리가 같은 싸움에서 ${less}MB 줄었습니다.` + (less > 500 ? '' : ' 게임 때문인지 다른 앱 때문인지는 여기서 알 수 없습니다.'));
 const T = [S.from?.temp, ...S.five.map(r => r.temp), ...R.map(r => r.temp)].filter(Boolean); if (T.length) { const hi = Math.max(...T); add(hi < 42 ? true : false, `온도가 처음 ${(S.from.temp || T[0]).toFixed(1)}도, 가장 높을 때 ${hi.toFixed(1)}도입니다.` + (hi < 42 ? '' : ' 42도를 넘으면 뜨거운 것입니다.')) } else add(null, (pace.phone?.os ? `이 전화기는 몇 도인지를 앱에 알려 주지 않고 열 단계만 알려 줍니다. 가장 높을 때 ${Math.max(0, ...[S.from, S.to, ...R].map(p => p?.thermal || 0))}단계였습니다(0이 보통, 3이 가장 뜨거움).` : pace.app ? '이 전화기는 몇 도인지를 앱에 알려 주지 않습니다.' : '온도는 인터넷 창에서 읽을 수 없습니다.') + (SHOP ? '' : ' 결과를 보내실 때 뒷면이 얼마나 따뜻했는지도 한마디 적어 주세요.'));
+if (S.slip) add(null, '싸우는 동안 잘못된 곳이 있었지만 멎지 않고 이어 갔습니다.' + (SHOP ? '' : ' 무엇이었는지는 아래 글에 적혀 있습니다.'));
 const cooled = R.filter(r => r.heat).length; if (cooled) add(null, `전화기가 뜨거워져 게임이 스스로 그림을 덜 곱게, 또는 덜 자주 그린 싸움이 ${cooled}판입니다.`);
 if (S.from?.plug || R.some(r => r.plug)) add(null, '충전기를 꽂은 채로 점검한 때가 있습니다. 온도와 배터리는 빼고 잴 때와 다르게 나옵니다.');
 if (S.from?.bat && S.to?.bat) add(null, S.from.bat === S.to.bat ? `배터리는 ${S.to.bat}% 그대로입니다.` : `배터리가 ${S.from.bat}%에서 ${S.to.bat}%가 됐습니다.`); if (low < 28 && !V.some(v => v[0] === false)) add(null, `가장 느렸던 싸움은 1초에 ${low}장이었습니다.`); if (gap > 400) add(null, `가장 길게 멈칫한 것은 ${(gap / 1000).toFixed(1)}초입니다.`); return V;
@@ -104,7 +106,7 @@ if (S.from?.bat && S.to?.bat) add(null, S.from.bat === S.to.bat ? `배터리는 
 export function text(S) {
 const g = GAMES[S.game] || {}, x = S.exit, L = [`[${g.name} 점검] ${S.at}Z ${Math.round(S.t / 60)}/${S.min}분 ${S.model || ''} ${S.ua} 웹${S.web || '?'} ${S.size}@${S.dpr}${S.died ? ' 꺼짐' + S.died : ''}${S.left ? ' 도중에나감' : ''}${S.gone ? ' 화면죽음' + S.gone : ''}${S.stopped ? ' 그만함' : ''}`];
 for (const r of S.rows) L.push(`${r.b}#${r.n} ${r.sec}초 ${r.fps}장(${r.low}) 멈칫${r.gap} ${r.temp ? r.temp.toFixed(1) + '도 ' : ''}${r.bat ? r.bat + '% ' : ''}${r.plug ? '충전중 ' : ''}힙${r.heap}${r.mem ? ' 앱' + r.mem : ''}${r.gfx ? ' 그림' + r.gfx : ''}${r.avail ? ' 남음' + r.avail : ''}${r.thermal ? ' 열' + r.thermal : ''}${r.room ? ' 여유' + r.room : ''}${r.heat ? ' 줄임' + r.heat : ''}`);
-if (S.err) L.push('오류 ' + S.err); if (x) L.push(`지난번 닫힘: ${x.why}(${x.code}/${x.status})${x.front ? ' 앞에서' : ' 뒤에서'} ${x.rss}MB ${x.desc || ''}`); return L.join('\n');
+if (S.slip) L.push('넘긴 잘못 ' + S.slip); if (S.err) L.push('오류 ' + S.err); if (x) L.push(`지난번 닫힘: ${x.why}(${x.code}/${x.status})${x.front ? ' 앞에서' : ' 뒤에서'} ${x.rss}MB ${x.desc || ''}`); return L.join('\n');
 }
 export function report(dead) { const L = [...(get(ALL) || []), S]; put(ALL, null); put(LAST, L); sheetOf(L, dead) }
 function sheetOf(L, dead, back) {

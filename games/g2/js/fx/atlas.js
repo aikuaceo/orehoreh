@@ -7,7 +7,7 @@ const W = 2048; // 원본 기준 아틀라스 너비
 export class FxAtlas {
   constructor({ THREE, base, quality, maxH }) {
     this.THREE = THREE; this.base = base; this.k = quality === 'low' ? .5 : quality === 'mid' || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) ? .75 : 1; this.H = maxH || 2688; // 전화기는 4분의 3이면 넉넉하다(29MB → 16MB)
-    this.sheets = {}; this.packs = {}; this.free = [[0, this.H]]; this.queue = []; this.sun = new THREE.Vector3(.4, .6, .5).normalize(); this.renderer = null; this.clock = 0;
+    this.sheets = {}; this.packs = {}; this.free = [[0, this.H]]; this.queue = []; this.line = Promise.resolve(); this.sun = new THREE.Vector3(.4, .6, .5).normalize(); this.renderer = null; this.clock = 0;
     const rt = (w, h, mip) => new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, colorSpace: THREE.NoColorSpace });
     this.color = rt(W * this.k, this.H * this.k, true); this.motion = rt(W / 4, this.H / 4, false); this.noise = rt(256, 256, true);
     this.noise.texture.wrapS = this.noise.texture.wrapT = THREE.RepeatWrapping;
@@ -49,20 +49,25 @@ export class FxAtlas {
   need(name) {
     const s = this.sheets[name]; if (!s) return null; const P = s.pack; P.used = this.clock;
     if (P.state === 'none') { if (!this.alloc(P)) return null; P.state = 'wait'; if (this.renderer) this.bakeProc(P); P.loading = P.file ? this.load(P) : Promise.resolve(); }
+    else if (P.old || P.failed && P.tries < 4 && this.clock - P.failAt > 6) P.loading = this.load(P); // 햇빛이 바뀐 뒤로 쓰지 않던 꾸러미와, 받거나 풀지 못한 꾸러미는 다시 쓸 때 굽는다
     return s;
   }
-  async load(P) {
+  // 다섯 장을 다 풀면 222MB 다. 한 장씩 차례로 풀고, 굽고, 버린다. 이미 차례를 기다리는 꾸러미는 또 세우지 않는다
+  load(P) { P.old = false; if (!P.due) { P.due = true; P.turn = this.line = this.line.then(() => this.open(P)); } return P.turn; }
+  async open(P) {
+    P.due = false; if (this.dead || P.y < 0) return;
     try {
       const bl = P.blob ||= await (await grab(this.base + P.file)).blob(); // 묶인 채로(다섯 장 2MB) 지니고 있다가 다시 구울 때 쓴다
       P.bmp = await createImageBitmap(bl, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-      if (P.y < 0) { P.bmp.close?.(); P.bmp = null; } else if (this.renderer) this.bakeFile(P); else this.queue.push(P);
-    } catch (e) { P.failed = String(e); }
+      if (this.dead || P.y < 0) { P.bmp.close?.(); P.bmp = null; } else if (this.renderer) this.bakeFile(P); else this.queue.push(P);
+      P.failed = null;
+    } catch (e) { P.failed = String(e); P.failAt = this.clock; P.tries = (P.tries || 0) + 1; }
   }
   setRenderer(r) { if (this.renderer || !r) return; this.renderer = r; this.bakeNoise(); for (const k in this.packs) { const P = this.packs[k]; if (P.y >= 0 && P.state === 'wait' && !P.bmp) this.bakeProc(P); } for (const P of this.queue) if (P.bmp) this.bakeFile(P); this.queue.length = 0; }
   // 전화기가 그림 기억을 거두어 갔다가 돌려준 뒤: 구워 둔 것이 모두 사라졌으므로 임시 그림부터 다시 굽고, 파일은 지니고 있던 것을 다시 푼다
   again() { if (!this.renderer) return; this.noiseDone = false; this.bakeNoise(); for (const k in this.packs) { const P = this.packs[k]; if (P.y < 0) continue; this.bakeProc(P); if (P.file && P.state === 'ready') P.loading = this.load(P); } }
-  // 햇빛 방향(화면 기준 x 오른쪽, y 위, z 카메라 쪽)이 바뀌면 다시 굽는다
-  setSun(v) { const a = this.sun.angleTo(v); if (this.sunAt === undefined ? a < .02 : a < .35 || this.clock - this.sunAt < 1.5) return; this.sunAt = this.clock; this.sun.copy(v).normalize(); for (const k in this.packs) { const P = this.packs[k]; if (P.state === 'ready' && P.file) P.loading = this.load(P); } }
+  // 햇빛 방향(화면 기준 x 오른쪽, y 위, z 카메라 쪽)이 크게 바뀌면 다시 굽는다. 좌우로 겨눌 때마다 구우면 10초에 한 번꼴로 다섯 장을 다시 풀게 되어 뜨거워진다
+  setSun(v) { const a = this.sun.angleTo(v); if (this.sunAt === undefined ? a < .02 : a < .8 || this.clock - this.sunAt < 6) return; this.sunAt = this.clock; this.sun.copy(v).normalize(); for (const k in this.packs) { const P = this.packs[k]; if (P.state === 'ready' && P.file) { if (this.clock - P.used < 2) P.loading = this.load(P); else P.old = true; } } }
   pass(rt, x, y, w, h, mat) {
     const r = this.renderer, o = r.getRenderTarget(), ac = r.autoClear, sm = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
     rt.viewport.set(x, y, w, h); rt.scissor.set(x, y, w, h); rt.scissorTest = true; this.quad.material = mat; r.setRenderTarget(rt); r.render(this.scene, this.cam);
@@ -83,5 +88,5 @@ export class FxAtlas {
   // 시간(초) → 장 번호(소수). 앞쪽은 촘촘하고 뒤쪽은 성긴 시간표를 따른다
   frameAt(s, t) { const a = s.times; if (!a) return Math.min(t * 12, s.n - 1); if (t <= a[0]) return 0; if (t >= a[s.n - 1]) return s.n - 1; let lo = 0, hi = s.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= t) lo = m; else hi = m; } return lo + (t - a[lo]) / (a[hi] - a[lo]); }
   get bytes() { return (this.color.width * this.color.height * 4 * 4 / 3 + this.motion.width * this.motion.height * 4 + 256 * 256 * 5.4 + 32768) | 0; }
-  dispose() { this.table.dispose(); this.color.dispose(); this.motion.dispose(); this.noise.dispose(); this.bakeMat.dispose(); this.procMat.dispose(); this.noiseMat.dispose(); this.quad.geometry.dispose(); }
+  dispose() { this.dead = true; for (const P of this.queue) P.bmp?.close?.(); this.queue.length = 0; this.table.dispose(); this.color.dispose(); this.motion.dispose(); this.noise.dispose(); this.bakeMat.dispose(); this.procMat.dispose(); this.noiseMat.dispose(); this.quad.geometry.dispose(); }
 }

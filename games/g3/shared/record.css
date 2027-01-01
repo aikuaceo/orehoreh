@@ -235,8 +235,8 @@
 .rec .still,.rec .still *{animation:none!important}
 /* 펼친 수첩에서 한 장이 넘어간다 */
 .rec-pages{perspective:calc(1900*var(--r))}
-.rec-pg.half.left,.cut.left,.paper.left{clip-path:inset(-20% 50% -20% -5%)}
-.rec-pg.half.right,.cut.right,.paper.right{clip-path:inset(-20% -5% -20% 50%)}
+.rec-pg.half.left,:where(.rec) .cut.left,:where(.rec) .paper.left{clip-path:inset(-20% 50% -20% -5%)}
+.rec-pg.half.right,:where(.rec) .cut.right,:where(.rec) .paper.right{clip-path:inset(-20% -5% -20% 50%)}
 .rec-leaf{position:absolute;inset:0;z-index:3;transform-style:preserve-3d;pointer-events:none}
 .rec-face{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .rec-face.back{transform:rotateY(180deg)}
@@ -277,7 +277,7 @@
 .rec-wall i{display:block;font:400 calc(11*var(--s))/1.35 'Noto Sans KR',sans-serif;color:var(--ink2)}
 .rec-wall b{display:block;font-size:calc(14.5*var(--s));line-height:1.35}
 [data-way=land]:not(.slim) .rec-wall b.w{font-size:calc(12.8*var(--s))!important;letter-spacing:-.012em;white-space:nowrap}
-.slim .rec-wall{column-gap:calc(10*var(--r))}.slim .rec-wall li{grid-template-columns:calc(40*var(--r)) minmax(0,1fr);column-gap:calc(7*var(--r))}.slim .rec-wall .rec-flagbox{height:calc(19*var(--r))}
+:where(.rec).slim .rec-wall{column-gap:calc(10*var(--r))}:where(.rec).slim .rec-wall li{grid-template-columns:calc(40*var(--r)) minmax(0,1fr);column-gap:calc(7*var(--r))}:where(.rec).slim .rec-wall .rec-flagbox{height:calc(19*var(--r))}
 
 /* 의료진을 보낸 여섯 나라 */
 .pg-wall.care .rec-wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(12*var(--s)) calc(34*var(--r))}
@@ -293,7 +293,7 @@
 .rec-btn.who.more{font:400 calc(13*var(--s))/1.3 'Noto Sans KR',sans-serif;color:var(--ink2);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.3em}
 .rec-morelist{margin-top:calc(8*var(--s))}
 .rec .rec-btn.row.fold{grid-template-columns:calc(38*var(--r)) minmax(0,1fr)}.rec .rec-btn.row.fold.ours{grid-template-columns:minmax(0,1fr)}.row.fold .rec-flagbox{height:calc(18*var(--r))}
-.row.fold .nm b{font-size:calc(17*var(--s))}.row.fold .nm i{font-size:calc(12.5*var(--s))}
+:where(.rec) .row.fold .nm b{font-size:calc(17*var(--s))}:where(.rec) .row.fold .nm i{font-size:calc(12.5*var(--s))}
 [data-way=land] .pg-more .rec-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);column-gap:calc(46*var(--r));align-items:center}
 
 /* ── 부대, 마지막 쪽 ── */
@@ -307,7 +307,7 @@
 :is([data-way=land],.many,.tight) .rec-keeps.two .rec-namebox b{font-size:calc(15*var(--s))}:is([data-way=land],.many,.tight) .rec-keeps.two .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 :is([data-way=land],.many,.tight) .rec-keeps.two .rec-keeprow .keep{padding:0 calc(8*var(--r))}
 /* 가로: 글과 이름 세 줄을 같은 너비의 네 칸에 두어, 책등이 칸 사이에 온다 */
-[data-way=land]{--gap:calc(20*var(--r))}.slim{--gap:calc(14*var(--r))}
+[data-way=land]{--gap:calc(20*var(--r))}:where(.rec).slim{--gap:calc(14*var(--r))}
 [data-way] .rec-pg.pg-end.many .rec-in{column-gap:var(--gap)}[data-way=land] .pg-end.many .rec-in{grid-template-columns:calc((100% - 3*var(--gap))/4) minmax(0,1fr)}[data-way=land] .pg-end.many .rec-keeps.two{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--gap)}
 [data-way=land] .pg-end.many .rec-note{font-size:calc(13*var(--s));line-height:1.6}[data-way=land] .pg-end.many .rec-keeprow{gap:calc(6*var(--r))}
 .pg-end.many .rec-keeps.two .rec-keeprow{min-height:calc(43*var(--r))}.pg-end.many .rec-keeps.two .rec-namebox b{font-size:calc(13.6*var(--s))}.rec-pg.tight .rec-keeprow{min-height:calc(41*var(--r))}
@@ -380,6 +380,8 @@
 .rec-btn.choice span{font-size:calc(12.5*var(--s));line-height:1.5;color:var(--ink2);text-wrap:balance}
 .rec-btn.choice:active{background:var(--line)}
 [data-way=port] .g-three{grid-template-columns:1fr;gap:calc(10*var(--r))}[data-way=port] .rec-btn.choice{min-height:calc(82*var(--r))}
+/* 낮은 판(접은 폴드를 눕힌 840x360, 눕힌 전화기 844x390): 아래 글이 자리를 다 차지해 셋째 상자 '다음으로'가 글 없는 빈 상자로 보이지 않게, 본문과 아래 글이 한 장으로 함께 밀린다. 높은 판에서는 그대로다 */
+[data-way=port] .rec-give-body{flex:1 0 auto;overflow:visible}
 .rec-give-foot{flex:none;width:100%;max-width:calc(820*var(--r));margin:0 auto;padding:calc(9*var(--r)) calc(30*var(--r)) calc(14*var(--r));font:400 calc(11.8*var(--r)*var(--t))/1.62 'Noto Sans KR',sans-serif;color:var(--ink2);position:relative}
 .rec-give-foot::before{content:'';position:absolute;top:0;left:calc(30*var(--r));right:calc(30*var(--r));height:max(1px,calc(1*var(--r)));background:var(--line)}
 .rec-give-foot p{text-wrap:pretty}.rec-give-foot b{color:var(--ink);font-weight:700}
@@ -441,21 +443,21 @@
 .rec-phase b.native{font:400 calc(19*var(--s))/1.5 'RecordNative','Noto Serif KR',serif}
 .rec-btn.row{display:grid;width:100%;grid-template-columns:calc(56*var(--s)) minmax(0,42fr) minmax(0,58fr);column-gap:calc(12*var(--r));align-items:center;justify-content:initial;text-align:left;padding:calc(8*var(--r)) calc(4*var(--r));min-height:calc(54*var(--r));border-top:max(1px,calc(1*var(--r))) solid var(--line);border-radius:0}
 .rec-btn.row:is(:hover,:active){background:var(--soft)}
-.row.today .nm b{font-size:calc(20*var(--s))}
-.row .dt{font-size:calc(12*var(--s));color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.row .nm b{display:block;font:700 calc(15.5*var(--s))/1.4 'Noto Serif KR',serif;text-wrap:balance}
-.row .nm i{display:block;font-size:calc(11.5*var(--s));line-height:1.45;color:var(--ink2)}
-.row .pp{font:400 calc(13*var(--s))/1.5 'Gowun Batang',serif;color:var(--ink2)}
+:where(.rec) .row.today .nm b{font-size:calc(20*var(--s))}
+:where(.rec) .row .dt{font-size:calc(12*var(--s));color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+:where(.rec) .row .nm b{display:block;font:700 calc(15.5*var(--s))/1.4 'Noto Serif KR',serif;text-wrap:balance}
+:where(.rec) .row .nm i{display:block;font-size:calc(11.5*var(--s));line-height:1.45;color:var(--ink2)}
+:where(.rec) .row .pp{font:400 calc(13*var(--s))/1.5 'Gowun Batang',serif;color:var(--ink2)}
 [data-way=port] .rec-btn.row{grid-template-columns:calc(52*var(--s)) minmax(0,1fr)}[data-way=port] .row .pp{grid-column:2}
-.rec-btn.row.name{grid-template-columns:minmax(0,1fr) fit-content(38%)!important}.row.name .pp{text-align:right}.row.name .nm b{font-size:calc(18*var(--s))}[data-way=port] .row.name .pp{grid-column:auto}
+.rec-btn.row.name{grid-template-columns:minmax(0,1fr) fit-content(38%)!important}:where(.rec) .row.name .pp{text-align:right}:where(.rec) .row.name .nm b{font-size:calc(18*var(--s))}[data-way=port] .row.name .pp{grid-column:auto}
 .rec-empty{padding:calc(26*var(--r)) 0;font-size:calc(14.5*var(--s));color:var(--ink2);line-height:1.75}
 
 /* ── 작은 전화기를 눕혔을 때 ── */
-.slim .rec-pg{padding-left:calc(22*var(--r));padding-right:calc(22*var(--r))}
-.slim .rec-pg:is(.pg-person,.pg-nation,.pg-cover,.pg-roll,.pg-end) .rec-in{column-gap:calc(42*var(--r))}
-.slim .pg-person:not(.long) .p-keep{left:calc(22*var(--r))!important}
-.slim .rec-dots i{flex-basis:calc(12*var(--r));width:calc(12*var(--r))}.slim .rec-dots.line{width:calc(172*var(--r))}
-.slim .rec-crewnames{column-gap:calc(10*var(--r))}.slim .rec-crewnames b{font-size:calc(15.5*var(--s))}.slim .rec-crewnames dd{column-gap:calc(5*var(--r))}
+:where(.rec).slim .rec-pg{padding-left:calc(22*var(--r));padding-right:calc(22*var(--r))}
+:where(.rec).slim .rec-pg:is(.pg-person,.pg-nation,.pg-cover,.pg-roll,.pg-end) .rec-in{column-gap:calc(42*var(--r))}
+:where(.rec).slim .pg-person:not(.long) .p-keep{left:calc(22*var(--r))!important}
+:where(.rec).slim .rec-dots i{flex-basis:calc(12*var(--r));width:calc(12*var(--r))}:where(.rec).slim .rec-dots.line{width:calc(172*var(--r))}
+:where(.rec).slim .rec-crewnames{column-gap:calc(10*var(--r))}:where(.rec).slim .rec-crewnames b{font-size:calc(15.5*var(--s))}:where(.rec).slim .rec-crewnames dd{column-gap:calc(5*var(--r))}
 
 /* ── 세로로 들었을 때 ── */
 [data-way=port] .rec-head{padding-left:calc(22*var(--r));height:calc(50*var(--r));padding-top:calc(6*var(--r))}

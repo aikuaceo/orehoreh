@@ -4,6 +4,7 @@ import {createHud} from './hud.js';
 import {keptLabel, dotDate} from './camp.js';
 import {scroller} from './kit.js';
 import {battleAir} from './air.js';
+import {pace} from '../../shared/pace.js';
 export async function open(app, p) {
   const {id, endless} = p, B = app.camp.byId(id), el = h('div.scr.battle'), canvas = h('canvas.field'); el.append(canvas); const save = app.save, stage = app.stage; save.d.last = id;
   if (endless && !p.stage) p.stage = (await import('./endless.js')).endlessStage(app, B);      // 화면을 새로 연 뒤에 이어서 싸울 때(main.js renew)
@@ -20,7 +21,7 @@ export async function open(app, p) {
   const info = {n: B.order, name: st0.name || B.short, objectives: st0.objectives, weather: st0.weather, night: st0.light === 'night', mode: st0.mode, clock: st0.clock, lines: st0.lines, leaderLines: st0.leaderLines}, quiet = st0.mode === 'quiet'; let hud = null, air = null, over = false, paused = false, dlg = null, player = null, guide = null, ended = false; const S = b.state;
   const pause = (v, talk) => { paused = v; b.pause(v); audio.pause?.(v, talk ? {music: 1} : undefined); };
   const mid = []; const fired = new Set();
-  const scr = {el, battle: b, get hud() { return hud; }, get player() { return player; }, frame(dt) { if (!over) { hud?.update(paused ? 0 : dt * (S.speed || 1)); player?.frame?.(dt); guide?.frame?.(paused ? 0 : dt); air?.frame(paused ? 0 : dt); watch(); } },
+  const scr = {el, battle: b, get hud() { return hud; }, get player() { return player; }, frame(dt) { if (!over) { try { hud?.update(paused ? 0 : dt * (S.speed || 1)); } catch (e) { pace.slip('눈금', e); } try { player?.frame?.(dt); guide?.frame?.(paused ? 0 : dt); air?.frame(paused ? 0 : dt); } catch (e) { pace.slip('전투 화면', e); } watch(); } },
     step(dt, draw = true) { if (player && !p.freeze) { player.step?.(dt); } if (!paused) b.update(dt); if (draw) b.render(); scr.frame(dt); }, resize() { b.resize?.(); hud?.resize(); guide?.resize(); }, hide() { if (S.phase === 'fight' && !paused && !player) menu(); },
     win() { b.win ? b.win() : 0; }, lose() { b.lose ? b.lose() : 0; }, autoplay(v) { b.autoplay ? b.autoplay(v) : (b.setAutoMove(v), b.setAutoSkill(v)); b.setAutoSkill(true); hud.autoLeaders(v); }, key, close() { over = true; hud?.dispose(); player?.close?.(); b.destroy(); audio.pause?.(false); air?.stop(); if (save.d.mid) { save.d.mid = null; save.save(); } }, shown() { flow(); }};
   hud = createHud({app, b, battle: B, info, onPause: menu, onLog: log}); el.append(hud.el); hud.show(false); hud.autoLeaders(!!save.cfg.autoSkill);

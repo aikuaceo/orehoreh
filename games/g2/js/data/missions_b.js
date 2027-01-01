@@ -10,6 +10,7 @@ const saebyeok = (at, text, mark, o) => say(at, text, mark, {who: '새벽 상병
 // 함께 싸운 나라의 목소리. portrait 의 두 글자는 나라 부호
 const TR = {who: '튀르키예 메흐메트', portrait: 'tr'}, HASAN = {who: '튀르키예 하산', portrait: 'tr'}, ZA = {who: '남아공 조종사 쿠스', portrait: 'za'}, NL = {who: '네덜란드 피터르', portrait: 'nl'}, BAS = {who: '네덜란드 바스', portrait: 'nl'};
 const US = who => ({who: '미군 ' + who, portrait: 'us'}), GB = who => ({who: '영국군 ' + who, portrait: 'gb'}), INDIA = {who: '인도 의무병 라비', portrait: 'in'};
+const AU = {who: '호주군 잭', portrait: 'au'}, BE = {who: '벨기에 펠릭스', portrait: 'be'}, LU = {who: '룩셈부르크 요스', portrait: 'lu'}, PH = {who: '필리핀 라몬', portrait: 'ph'};
 const NK = ['nk_rifle', 'nk_smg', 'nk_rifle'], PVW = ['pva_rifle', 'pva_smg', 'pva_rifle'], PVS = ['pvas_rifle', 'pvas_smg', 'pvas_rifle'], ROKW = ['rokw_rifle', 'rokw_rifle', 'rok_radio', 'rokw_rifle'];
 
 // 포 한 문이 정한 자리로 한 발 쏜다(at 이 없으면 아직 물속에 있는 가장 가까운 병사). 처음 몇 발은 앞쪽 물에 떨어져 점점 다가온다.
@@ -166,6 +167,7 @@ export const MISSIONS_B = [
     say({t: 24, not: {dead: 'eye'}}, '포탄이 여울을 따라온다. 어디서 보고 있다.', ['보고 있다']),
     say({t: 29, not: {dead: 'eye'}}, '오른쪽 뒤 언덕 위, 사백 미터. 쌍안경이다. 올려 쏴.', ['언덕 위', '올려 쏴']),
     say(38, '오른쪽 물가로 탄약차. 포 옆에 설 때까지 기다려도 돼.', ['탄약차', '기다려도']),
+    say(45, '“Steady.” 차근차근 갑시다. 저희도 평양으로 갑니다.', ['차근차근'], GB('앨프')),
     // 포병이 쓰러지면 포가 멈추고, 상자가 남아 있으면 다시 사람이 붙는다
     {id: 'a_down', when: {dead: 'crew_a'}, do: 'flag', flag: 'a_down'}, {when: {dead: 'crew_a'}, do: 'vehicle', id: 'gun_a', set: {bailed: true}},
     {id: 'b_down', when: {dead: 'crew_b'}, do: 'flag', flag: 'b_down'}, {when: {dead: 'crew_b'}, do: 'vehicle', id: 'gun_b', set: {bailed: true}},
@@ -174,6 +176,9 @@ export const MISSIONS_B = [
     say({any: [{after: 'a_down', t: 9, not: {obj: 'box_a'}}, {after: 'b_down', t: 9, not: {obj: 'box_b'}}]}, '빈 포로 다시 사람이 달려온다. 포 옆을 노려.', ['포 옆']),
     {...say({arrive: 'ford1'}, '닿았습니다. …집에 왔습니다.', ['집에'], {who: '앞선 분대', portrait: 'radio'}), id: 'home'},
     {when: {after: 'home', t: 7}, do: 'order', group: 'ford1', ai: 'hold'},
+    // 같은 날 평양으로 모여드는 이웃 부대들의 무전
+    say({after: 'home', t: 7.6, not: {obj: 'cross'}}, '“G’day, mate.” 안녕, 친구. 우리도 북쪽으로 걷고 있어요.', ['걷고'], AU),
+    say({after: 'home', t: 15.6, not: {obj: 'cross'}}, '“A long walk, huh?” 꽤 걸었죠? 저희도 평양에 닿았습니다.', ['평양에'], US('마이크')),
     {...say({obj: 'cross'}, '건넜다. 저 종소리 들려? 시내에서 친다.', ['종소리']), id: 'done'},
     {when: {after: 'done', t: .4}, do: 'sound', name: 'bell', vol: .7, dist: .5, pan: -.1, repeat: 2.6, max: 4},
     say({after: 'done', t: 4.8}, '맨 앞 친구, 저 여울에서 헤엄을 배웠대.', ['저 여울']),
@@ -243,6 +248,7 @@ export const MISSIONS_B = [
     dodam(37, '포와 트럭은 두고 간다. 사람만 데리고 나와.', ['사람만']),
     {when: {t: 45.2, not: {dead: 'bug3'}}, do: 'sound', name: 'bugle', vol: .8, dist: .5, pan: -.08, repeat: 4.6, max: 3},
     say(46, '골짜기 끝, 이백 미터. 우리 뒤를 쫓는 신호다.', ['골짜기 끝']),
+    say(55, '운산으로 가는 길입니다. 산에서 연기가 나네요. 산불인가요?', ['산에서 연기'], US('의무병 닉')),
     {when: {t: 64.2, not: {dead: 'bug4'}}, do: 'sound', name: 'bugle', vol: .9, dist: .35, pan: .7, repeat: 4.6, max: 3},
     {when: {t: 65.6, not: {dead: 'bug5'}}, do: 'sound', name: 'bugle', vol: .9, dist: .35, pan: -.7, repeat: 4.6, max: 3},
     say(65.4, '둘이 한꺼번에 분다. 가까운 쪽부터.', ['한꺼번에']),
@@ -526,6 +532,7 @@ export const MISSIONS_B = [
     say(33, '길게 누르면 총열이 단다. 짧게 끊어 쏴.', ['짧게 끊어']),
     say({t: 42, not: {flag: 'lift'}}, '이번엔 오른쪽. 모여 있다.', ['오른쪽']),
     say({t: 49, not: {flag: 'lift'}}, '위에서 뭐가 보이는지 알려 주세요.', ['뭐가 보이는지'], HASAN),
+    say({t: 54.8, not: {flag: 'lift'}}, '“Good to be back.” 다시 올라갑니다. 이번엔 같이요.', ['같이요'], US('버니')),    // 옆의 미 제25사단
     say({t: 61, not: {flag: 'lift'}}, '고개를 넘어 내려온다. 오르는 줄 바로 앞이다.', ['고개를 넘어']),
     // 총검이 꼭대기에 닿는 순간 방아쇠를 거둔다
     {...say({any: [{arrive: 'tr1'}, {arrive: 'tr2'}, {arrive: 'tr3'}]}, '그만! 총검이 꼭대기에 닿았다. 총구를 내려.', ['그만', '총구를 내려']), id: 'lift'},
@@ -728,11 +735,15 @@ export const MISSIONS_B = [
     say(13, '오른쪽에 둘. 앞장선 사람이 없다. 하나씩 막아.', ['오른쪽에 둘']),
     say(18.4, '물은 반 컵씩입니다. 나눠 마십시다.', ['반 컵씩'], GB('토머스')),
     say(25, '왼쪽이다. 맨 앞이 아니라 손짓하는 사람을 봐.', ['왼쪽', '손짓하는']),
+    // 산 너머 이웃 부대들의 무전: 임진강을 지키던 벨기에·룩셈부르크, 구하러 오다 길이 막힌 필리핀과 미 제3사단
+    say(30.6, '“Volhouden.” 볼하우던. 버텨요. 조금만 더.', ['버텨요'], BE), say(36.6, '“Moien.” 모이엔. 안녕하세요. 벨기에 친구들과 한 부대예요.', ['한 부대'], LU),
     {when: {t: 42.4, not: {dead: 'bug'}}, do: 'sound', name: 'bugle', vol: .9, dist: .3, pan: .1, repeat: 4.6, max: 3},
     say(43, '바위 위에 나팔수. 끊으면 한 줄이 안 온다.', ['바위 위', '나팔수']),
     say(49.4, '가운데로 셋. 말도 없이 온다.', ['가운데로 셋']),
+    say(55, '“Kaya natin ito.” 카야 나틴 이토. 할 수 있어요, 같이.', ['같이'], PH),
     say(61, '오른쪽. 탄을 세어 가며 쏴.', ['오른쪽']),
     {when: {t: 69}, do: 'ammo', n: 5}, say(69, '마지막 탄띠입니다. 다섯 발 받으세요.', ['다섯 발'], GB('레슬리')),
+    say(74.6, '“We tried.” 애썼는데, 닿지 못했습니다. 길이 막혔습니다.', ['닿지 못했습니다'], US('전차병 맥')),
     {when: {t: 80}, do: 'time', k: .35}, {when: {t: 92}, do: 'time', k: .7},
     say(80.4, '왼쪽과 가운데, 둘이 같이 온다.', ['둘이 같이']),
     // 나팔에 나팔로 답한다: 모두가 잠깐 멈춰 듣는다

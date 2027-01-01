@@ -7,7 +7,11 @@ import {ALL_SOLDIERS, leaderOf} from '../data/roster.js';
 export async function open(app) {
   const {save, camp, stage} = app, el = h('div.scr.end'), cv = h('canvas.field'), S = await hill(app, cv, {night: true}), roll = h('div.ein'), box = h('div.eroll', roll);
   const names = [...new Set(['hangyeol', ...save.d.aides, ...Object.keys(save.d.lead)])].map(id => leaderOf(id)).filter(Boolean).map(l => `${l.name} ${l.rank}`), men = save.owned.map(u => ALL_SOLDIERS[u]?.name).filter(Boolean), rows = camp.battles.map(b => h('div.eb', h('span.g9', dotDate(b.date.key || b.date.from)), h('b', b.short || b.name)));
-  roll.append(h('div.et', '1953년 7월 27일 밤 열 시'), h('p', '총성이 멎었습니다.'), h('p', '세 해하고 한 달 동안, 중대가 지나온 곳입니다.'), h('div.ebs', rows), h('div.et', '한결 중대'), h('div.enm.l', names.map(n => h('span', n))), h('div.enm', men.map(n => h('span', n))), h('p', '이 중대와 이름들은 지어낸 것입니다.'), h('p', '전투의 날짜와 곳, 결과는 기록을 따랐습니다. 그 자리에 실제로 계셨던 분들의 이름은 기록관에 있습니다.'), h('div.et.last', '기억하겠습니다'));
+  // 함께한 나라: 싸우러 온 열여섯 나라는 정전 전투의 기록(campaign.js)에서, 다친 이를 돌보러 온 나라는 그 기록의 medical 과 정전 뒤에 온 독일
+  const last = camp.byId('armistice') || {}, N = camp.nations, flags = ids => h('div.enf', ids.map(k => h('span', N.flagURL(k) ? h('img.nflag', {src: N.flagURL(k), alt: ''}) : null, N.nameOf(k))));
+  const fought = (last.nations || []).filter(k => k !== 'KR'), healed = last.medical?.length ? [...last.medical, 'DE'] : [];
+  const nations = fought.length ? [h('div.et', '함께 싸운 ' + (fought.length === 16 ? '열여섯 ' : '') + '나라'), flags(fought), healed.length ? h('div.et', '다친 이들을 돌본 ' + (healed.length === 6 ? '여섯 ' : '') + '나라') : null, healed.length ? flags(healed) : null, healed.length ? h('p', '독일은 정전 뒤인 1954년에 왔습니다.') : null].filter(Boolean) : [];
+  roll.append(h('div.et', '1953년 7월 27일 밤 열 시'), h('p', '총성이 멎었습니다.'), h('p', '세 해하고 한 달 동안, 중대가 지나온 곳입니다.'), h('div.ebs', rows), ...nations, h('div.et', '한결 중대'), h('div.enm.l', names.map(n => h('span', n))), h('div.enm', men.map(n => h('span', n))), h('p', '이 중대와 이름들은 지어낸 것입니다.'), h('p', '전투의 날짜와 곳, 결과는 기록을 따랐습니다. 그 자리에 실제로 계셨던 분들의 이름은 기록관에 있습니다.'), h('div.et.last', '기억하겠습니다'));
   el.append(cv, box, h('div.emenu', btn('기록관', 'khaki', () => app.go('archive', {back: 'ending'}), {icon: 'record'}), btn('전황 지도', 'steel', () => app.go('map'), {icon: 'map'})));
   let y = 0, max = 1, hold = false, y0 = 0; const measure = () => { max = Math.max(1, roll.scrollHeight - box.clientHeight * .52); }, put = () => { roll.style.transform = `translateY(${-y}px)`; S.lamps = lit(); };
   // 지나간 줄 수만큼 불빛이 켜진다

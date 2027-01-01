@@ -73,7 +73,7 @@ export async function build(k) {
   k.mgSpot(-74, -212, Math.PI, undefined, 'rock').mgSpot(82, -216, Math.PI, undefined, 'rock').mgSpot(-6, -152, Math.PI, undefined, 'bank');
   // ---- 진지 ----
   const ey = k.y(0, 0) + 1.42; f.rect(-2.8, -2.8, 2.8, 3, (q, x, z) => { f.H[q] = lerp(f.H[q], ey - 1.42, smooth(3, 1.4, Math.hypot(x, z * .8))); f.paint(q, 1, .8 * smooth(3, 1, Math.hypot(x, z))) }); k.eye = [0, ey, 0];
-  k.place('nest_bags', 0, 0, 0, { y: ey - .13, batch: 'nest', contact: false, cover: false, tint: [1.15, 1.16, 1.18] }); k.place('n_phone', -1.02, -.98, .5, { y: ey - .86, batch: 'nest', contact: false }); k.place('crate', 1.5, -.35, 1.3, { batch: 'nest' });
+  k.place('nest_bags', 0, 0, 0, { y: ey - .13, batch: 'nest', contact: false, cover: false, tint: [1.15, 1.16, 1.18] }); k.place('n_phone', -1.02, -.98, .5, { y: ey - 1.396, batch: 'nest', contact: false }); k.place('crate', 1.5, -.35, 1.3, { batch: 'nest' });
   // ---- 하늘·빛·땅 ----
   k.wind = { dir: [.85, .35], speed: storm ? 3.4 : 1.6 }; await k.sky(L.sky[0], L.sky[1]); k.lights(L.light); k.light.envIntensity = 1;
   k.mood ||= { smoke: night ? [.17, .20, .25] : L.smoke.light, color: L.light.color, power: L.light.power, sun: L.light.sun, grade: L.grade };

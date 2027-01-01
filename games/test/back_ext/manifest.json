@@ -1,0 +1,1 @@
+{"manifest_version": 3, "name": "back", "version": "1", "permissions": ["tabs"], "background": {"service_worker": "sw.js"}}

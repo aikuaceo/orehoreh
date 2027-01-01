@@ -10,5 +10,6 @@ for (const g of games) {
   const put = (d, rel = '') => { for (const e of fs.readdirSync(d, {withFileTypes: true})) { const r = rel ? rel + '/' + e.name : e.name, p = path.join(d, e.name); if (e.isDirectory()) put(p, r); else { keep.add(r); fs.mkdirSync(path.dirname(path.join(to, r)), {recursive: true}); fs.copyFileSync(p, path.join(to, r)); } } };
   put(path.join(made, 'shared'));
   const extra = []; const look = (d, rel = '') => { for (const e of fs.readdirSync(d, {withFileTypes: true})) { const r = rel ? rel + '/' + e.name : e.name; if (e.isDirectory()) look(path.join(d, e.name), r); else if (!keep.has(r)) extra.push(r); } }; look(to);
+  fs.rmSync(box, {recursive: true, force: true}); // 임시로 묶은 것(한 번에 60MB쯤)을 남기지 않는다
   console.log(`${g}/shared 에 ${keep.size}개를 담았습니다.` + (extra.length ? ` 이제 쓰지 않는 파일 ${extra.length}개가 남아 있습니다: ${extra.slice(0, 5).join(', ')}` : ''));
 }

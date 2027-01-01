@@ -57,7 +57,7 @@ export function createFX(o) {
     if (!amb && scene.environment && scene.fog) { const c = scene.fog.color, k = (scene.environmentIntensity ?? 1) * 1.45; U.uSkyCol.value.x += c.r * k; U.uSkyCol.value.y += c.g * k; U.uSkyCol.value.z += c.b * k; U.uGndCol.value.x += c.r * k * .30; U.uGndCol.value.y += c.g * k * .27; U.uGndCol.value.z += c.b * k * .24; }
   }
   // 카메라에서 본 햇빛 방향으로 그림을 굽는다(시선이 크게 바뀌거나 해가 바뀔 때만)
-  function bakeSun(dir) { const d = dir || [cam.dx, cam.dy, cam.dz], l = Math.hypot(d[0], d[2]) || 1, fx = d[0] / l, fz = d[2] / l, s = U.uSunDir.value; atlas.setSun(new V3(s.x * -fz + s.z * fx, s.y, -(s.x * fx + s.z * fz)).normalize()); }
+  function bakeSun(dir) { const d = (typeof dir === 'function' ? dir() : dir) || [cam.dx, cam.dy, cam.dz], l = Math.hypot(d[0], d[2]) || 1, fx = d[0] / l, fz = d[2] / l, s = U.uSunDir.value; atlas.setSun(new V3(s.x * -fz + s.z * fx, s.y, -(s.x * fx + s.z * fz)).normalize()); }
 
   // ---------------------------------------------------------------- 작은 부품
   const add = p => parts.add(p), dist = (x, y, z) => Math.hypot(x - cam.x, y - cam.y, z - cam.z);
@@ -152,7 +152,8 @@ export function createFX(o) {
   // ---------------------------------------------------------------- 오래 남는 것: 손잡이(handle)
   function handle(h) { h.on = true; h.t = 0; h.k = 1; h.stop = (fade = 1.2) => { h.end = h.t + fade; h.fade = fade; h.stopping = true; }; h.move = p => { [h.x, h.y, h.z] = arr(p); }; handles.add(h); return h; }
   // dark: 0 흰 연막 … .3 회색 … 1 기름 타는 검은 연기. life 가 짧으면(12초 이하) 기둥 대신 뭉치 몇 개가 피어나 흘러간다.
-  const smokeCol = k => { const a = .70 * Math.exp(-3.55 * clamp(k, 0, 1)); return [a, a * .99, a * (1.01 - .06 * k)]; }, NOH = { on: false, stop() { }, move() { } };
+  const smokeCol = k => { const a = Math.min(.30, .70 * Math.exp(-3.55 * clamp(k, 0, 1))); // 흰 연막도 흐린 하늘보다 밝게 타지 않게
+    return [a, a * .99, a * (1.01 - .06 * k)]; }, NOH = { on: false, stop() { }, move() { } };
   function smokeBurst(x, y, z, s, c, life) { const n = s < .5 ? 1 : low ? 1 : 2, big = s > .5; for (let i = 0; i < n; i++) puff(x + rr(-.7, .7) * s * i, y + rr(.2, .6) * s, z + rr(-.7, .7) * s * i, { vx: rr(-.3, .3) * Math.sqrt(s), vy: rr(.25, .6) * Math.sqrt(s) + (big ? .1 : .25), vz: rr(-.3, .3) * Math.sqrt(s), drag: .8, windK: .85, s0: s * (big ? 1.0 : .7), s1: s * rr(2.3, 3.1), sp: .55, r: c[0], g: c[1], b: c[2], a: big ? .86 : .34, life: life * rr(.85, 1.2), fi: .10, fo: .62, er1: .5, rotV: rr(-.12, .12), soft: big ? .5 : 0, bias: s * .6, gy: heightAt(x, z) - .1 }); return NOH; }
   function smoke(pos, { size = 1, dark = 1, life = 1e9 } = {}) {
     const [x, y, z] = arr(pos), c = smokeCol(dark), s = size; if (life <= 12) return smokeBurst(x, y, z, s, c, life); const h = handle({ x, y, z, life, kind: 'smoke', tt: 0 });
