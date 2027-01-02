@@ -124,6 +124,7 @@ class Mission {
     await initPhysics();
     this.stay(); progress(.12, '지형');
     this.gfx = createGfx({canvas: this.canvas, viewport: this.viewport, quality: this.quality, scaleLock: this.settings.renderScale || 0, startScale: this.settings.startScale, startHalf: this.settings.startHalf});
+    { const P = globalThis.__pace; if (P?.on) this.onGone(P.on(() => { if (this.started && this.paused && !this.dead && !this.gone) this.render(0) })) }          // 멈춘 동안 전화기가 뜨거워지거나 식어 그림판 크기가 바뀌면(gfx.js) 한 장만 다시 그린다. 그리지 않으면 창 뒤가 까맣다
     this.guardGl(); this.scene = this.gfx.scene; this.phys = new Physics();
     await this.loadPlace(parts);
     this.stay(); progress(.5, '지형');
@@ -696,9 +697,11 @@ class Mission {
   realAfter(t, f) { const t0 = this.rt, c = () => { if (this.dead) return; if (this.rt - t0 >= t) f(); else this.after(.001, c) }; c() }
 
   stats() { return {fps: Math.round(this.fps || 0), cpuMs: +(this.cpu || 0).toFixed(1), bodies: this.phys.list.length, rags: this.phys.rags.length, actors: this.actors.length, ...this.gfx.stats()} }
+  // 싸움터의 소리를 거둔다. 다음 화면이 제 음악을 틀기 바로 앞에 한 번만 부른다(play.js 의 leave). 임무를 치우는 일(destroy)은 0.2초 늦게 돌아서, 거기서 끄면 결과 화면이 막 튼 음악까지 꺼졌다
+  quiet() { if (!this.started || this.hushed) return; this.hushed = true; audio.ambient?.(null); audio.stopMusic?.(.6); audio.muffle?.(0) }          // 여는 도중에 떠난 임무가 지도의 음악을 끄지 않게
   destroy() {
     this.dead = true; cancelAnimationFrame(this.raf); this.unguard?.(); this.detach?.(); this.clearSky(); this.vehicles?.dispose();
-    if (this.started) { audio.ambient?.(null); audio.stopMusic?.(.6); audio.muffle?.(0) }                 // 여는 도중에 떠난 임무가 지도의 음악을 끄지 않게
+    this.quiet(); if (this.started) audio.muffle?.(0);                 // 떠난 뒤 치우기 전 0.2초 사이에 조준경을 들면 먹먹한 채로 남는다
     for (const a of this.actors) a.leave();
     for (const f of this.gones || []) try { f() } catch (e) { console.warn('[치우기]', e.message) }
     for (const x of [this.view, this.viewStage, this.fx, this.env, this.bc, this.glints, this.phys, this.pool, this.gfx]) x?.dispose?.();

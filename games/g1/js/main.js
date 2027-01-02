@@ -79,7 +79,7 @@ const G = window.__game = {
 
 bootWithHot(() => ({screen: app.cur?.name === 'battle' ? 'map' : app.cur?.name, params: app.cur?.name === 'battle' ? {} : app.cur?.params}), async hot => {
   const again = pace.again(); if (again) { hot = again; audio.init(); }      // 여러 판 뒤에 새로 연 것이면 있던 곳에서 잇는다
-  pace.carry('g1', app.save.session); progress(.2, '지도를 펴는 중'); app.applySettings(); setLayer(el);
+  pace.carry('g1', app.save.session); { const t = app.save.session.tuned; if (t && t.rs > .99) t.q = null; } /* 해상도가 제 크기로 돌아온 전화기는 깊이도 처음 것부터: 한 번 걸린 것으로 앱을 닫을 때까지 납작하게 두지 않는다 */ progress(.2, '지도를 펴는 중'); app.applySettings(); setLayer(el);
   const [camp, A] = await Promise.all([loadCampaign(), import('./atlas.js').then(m => (app.atlasMod = m).loadAtlas({units: ['rok_rifle', 'rok_bar', 'rok_mg', 'rok_officer', 'nk_rifle']})).catch(e => { console.warn('그림 창고를 열지 못했습니다', e); return null; })]);
   app.camp = camp; app.A = A; app.art = new Art(A); progress(.7, '중대를 모으는 중'); await app.art.loadBusts(); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 2500))]);
   try { await Promise.all(["15px 'Do Hyeon'", "20px 'Black Han Sans'", "12px Galmuri11", "bold 12px Galmuri11", "15px Galmuri14", "10px Galmuri9"].map(f => document.fonts.load(f, '방어선 가나다 123'))); } catch {}

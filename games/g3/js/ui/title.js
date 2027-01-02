@@ -9,6 +9,6 @@ export function title(root,{onNew,onContinue}){
     h('p.tl-n','이 게임의 부대와 등장인물은 지어낸 것입니다. 전투의 날짜와 곳, 결과는 기록을 따랐습니다.'));
   root.append(el); let W=null; try{ W=new Weather(wc,app.stage); W.set('leaves') }catch(e){ console.warn(e) }
   const show=()=>{ done=true; el.classList.add('on') }; el.addEventListener('pointerdown',()=>{ if(!done) show() });   // 글씨가 다 그려지기를 기다리지 않아도 된다: 화면 아무 데나 누르면 단추가 바로 나온다
-  (async()=>{ const ink=await loadInk('./assets/ui/title_ink.webp'); if(!ink||!alive) return show(); const r=new Reveal(cv,ink,{color:[20,16,13]}); r.clear(); if(window.__fast||document.hidden){ r.draw(1); return show() } await wait(450); if(!alive) return; sfx('sword_slash',{vol:.18,rate:.6}); await r.play(2500,{ease:t=>t<.5?t*.96:t*1.04-.04}); if(!alive) return; sfx('drum_hit',{vol:.5}); show() })();
+  (async()=>{ const ink=await loadInk('./assets/ui/title_ink.webp'); if(!ink||!alive) return show(); const r=new Reveal(cv,ink,{color:[20,16,13]}); r.clear(); if(window.__fast||document.hidden){ r.draw(1); return show() } await wait(450); if(!alive) return; sfx('sword_slash',{vol:.18,rate:.6}); await r.play(2500,{ease:t=>t<.5?t*.96:t*1.04-.04}); if(!alive) return; if(!nav.top) sfx('drum_hit',{vol:.5}); /* 일찍 눌러 단추를 꺼내 설정이나 기록관을 열었으면, 그 위에서 북이 울리지 않게 */ show() })();
   const loop=n=>{ if(!alive) return; const dt=Math.min(.05,(n-last)/1000); last=n; if(!document.hidden){ fig.tick(dt); W?.tick(dt) } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
   return {el,get done(){ return done },remove(){ alive=false; W?.destroy?.(); el.remove() }} }
