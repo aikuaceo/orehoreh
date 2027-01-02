@@ -94,6 +94,7 @@ public class StartTest {
   @Test public void 하나만_다른_쪽으로는_가지_않는다() {
     onlyOne("모두 담은 앱은 게임을 오가야 한다. 대신 '게임을_오가면_앞_화면을_버린다'가 본다"); WebView v = web(); String was = at();
     for (String p : new String[] {"hub", "g1", "g2", "g3"}) if (!p.equals(one)) for (String q : new String[] {"/index.html", "/", "/index.html?check=10&next=" + one}) { assertTrue(p, v.getWebViewClient().shouldOverrideUrlLoading(v, ask(ROOT + p + q, true))); idle(); assertSame("그대로 있다", v, web()); assertEquals(was, at()); }
+    assertFalse("그 게임 안에서는 그대로 따른다(점검 시작)", v.getWebViewClient().shouldOverrideUrlLoading(v, ask(ROOT + one + "/index.html?check=30&first=1", true)));
     a.home(); idle(); assertNotSame(v, web()); assertEquals(was, last()); Bundle b = new Bundle(); b.putString("at", ROOT + "hub/index.html"); ActivityController<MainActivity> again = Robolectric.buildActivity(MainActivity.class).create(b).start().resume(); assertEquals("대문 주소가 남아 있어도 그 게임으로", was, shadowOf((WebView) in(again.get(), "web")).getLastLoadedUrl()); again.pause().stop().destroy();
   }
 
@@ -109,19 +110,8 @@ public class StartTest {
   @Test public void 게임을_오가면_앞_화면을_버린다() {
     onlyHub("오갈 다른 게임이 없는 앱이다. 대신 '하나만_다른_쪽으로는_가지_않는다'가 본다"); WebView hub = web(); to("g1/index.html"); assertNotSame(hub, web()); assertTrue("앞 화면을 버렸다", shadowOf(hub).wasDestroyCalled()); assertTrue(shadowOf(web()).getLastLoadedUrl().endsWith("/g1/index.html"));
     assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, a.getRequestedOrientation()); to("g2/index.html?check=10&next=g3"); assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, a.getRequestedOrientation()); assertTrue(at().endsWith("next=g3"));
+    WebView g2 = web(); assertFalse("같은 게임 안에서는 그대로", web().getWebViewClient().shouldOverrideUrlLoading(web(), ask("https://appassets.androidplatform.net/g2/index.html", true))); assertSame(g2, web());
     for (int i = 0; i < 12; i++) to((i % 2 == 0 ? "g3" : "g1") + "/index.html"); assertEquals("화면은 늘 하나뿐", 1, ((android.view.ViewGroup) in(a, "frame")).getChildCount());
-  }
-
-  /** 게임이 스스로를 다시 여는 것(여덟 판마다, 점검을 시작하거나 마칠 때): 화면을 새로 만들고, 이어 갈 자리를 적은 보따리를 그 화면의 첫 글에 심는다 */
-  @Test public void 스스로를_다시_열면_새_화면에서_잇는다() throws Exception {
-    if (one == null) to("g1/index.html"); String g = one == null ? "g1" : one, u = ROOT + g + "/index.html?check=30&first=1"; WebView v = web(); java.util.function.Consumer<String> again = x -> { assertTrue("같은 화면에서 다시 읽지 않는다", web().getWebViewClient().shouldOverrideUrlLoading(web(), ask(x, true))); idle(); };
-    java.util.function.Supplier<String> first = () -> { WebResourceResponse r = web().getWebViewClient().shouldInterceptRequest(web(), ask(last(), true)); assertEquals(200, r.getStatusCode()); try (java.util.Scanner s = new java.util.Scanner(r.getData(), "UTF-8").useDelimiter("\\A")) { return s.next(); } };
-    String plain = first.get(); assertFalse(plain.contains("setItem"));
-    again.accept(u); assertSame("떠나는 쪽의 대답을 기다린다", v, web()); answer("{\"oreh.again\":\"{\\\"p\\\":\\\"</script>\\\"}\"}"); assertNotSame(v, web()); assertTrue("앞 화면을 버렸다", shadowOf(v).wasDestroyCalled()); assertEquals("점검 시작 같은 주소의 꼬리도 그대로", u, last()); assertEquals(1, frame().getChildCount());
-    String t = first.get(); assertTrue("보따리가 머리의 맨 앞에 있다", t.startsWith("<script>(function(o){", t.indexOf("<head>") + 6)); assertTrue(t.contains("{\"oreh.again\":\"{\\\"p\\\":\\\"\\u003C/script>\\\"}\"}")); assertEquals("보따리 말고는 그대로", plain, t.replaceFirst("<script>\\(function\\(o\\).*?</script>", "")); assertEquals("한 번만 심는다", plain, first.get());
-    v = web(); again.accept(u); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2_100)); assertNotSame("대답이 없어도 2초 뒤에는 연다", v, web()); assertEquals(plain, first.get()); assertEquals("우리가 닫은 것은 죽은 것으로 세지 않는다", 0, a.gone());
-    v = web(); again.accept(u); c.pause(); answer("{\"k\":\"v\"}"); assertNull("뒤로 가 있으면 돌아올 때까지 열지 않는다", web()); c.resume(); idle(); assertEquals(u, last()); assertTrue(first.get().contains("{\"k\":\"v\"}"));
-    v = web(); again.accept(u); a.home(); idle(); WebView home = web(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6)); assertSame("그 사이에 첫 화면으로 갔으면 거기 있는다", home, web()); assertEquals(plain, one == null ? plain : first.get());
   }
 
   @Test public void 접고_펴도_창이_그대로다() {
