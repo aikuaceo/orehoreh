@@ -180,7 +180,7 @@ public final class MainActivity extends Activity {
   }
 
   // ── 화면 켜 두기: 노는 동안은 켜 두고, 10분 동안 손대지 않으면 전화기 설정대로 꺼지게 둔다. 점검하는 동안은 끝까지 켜 둔다
-  private void touch() { touched = SystemClock.elapsedRealtime(); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+  private void touch() { touched = SystemClock.elapsedRealtime(); if ((getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) == 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }   // 이미 켜 두었으면 다시 부탁하지 않는다: 부탁할 때마다 안드로이드가 창을 다시 짠다
   private final Runnable rest = new Runnable() { @Override public void run() { if (!awake && SystemClock.elapsedRealtime() - touched > REST) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); ui.postDelayed(this, 30_000); } };
   void awake(boolean on) { awake = on; touch(); }
 

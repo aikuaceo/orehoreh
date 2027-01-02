@@ -8,7 +8,7 @@ export function title(root,{onNew,onContinue}){
     h('div.tl-b',has?btn('이어하기',onContinue,{cls:'big'}):null,btn('시작',start,{cls:has?'big p':'big'})),h('div.tl-s',tap(h('button',icon('scroll',17),'기록관'),()=>nav.open('archive')),tap(h('button',icon('settings',17),'설정'),()=>nav.open('settings')),tap(h('button',icon('party',17),'주인공'),()=>nav.open('hero')) /* kit */)),
     h('p.tl-n','이 게임의 부대와 등장인물은 지어낸 것입니다. 전투의 날짜와 곳, 결과는 기록을 따랐습니다.'));
   root.append(el); let W=null; try{ W=new Weather(wc,app.stage); W.set('leaves') }catch(e){ console.warn(e) }
-  const show=()=>{ done=true; el.classList.add('on') };
+  const show=()=>{ done=true; el.classList.add('on') }; el.addEventListener('pointerdown',()=>{ if(!done) show() });   // 글씨가 다 그려지기를 기다리지 않아도 된다: 화면 아무 데나 누르면 단추가 바로 나온다
   (async()=>{ const ink=await loadInk('./assets/ui/title_ink.webp'); if(!ink||!alive) return show(); const r=new Reveal(cv,ink,{color:[20,16,13]}); r.clear(); if(window.__fast||document.hidden){ r.draw(1); return show() } await wait(450); if(!alive) return; sfx('sword_slash',{vol:.18,rate:.6}); await r.play(2500,{ease:t=>t<.5?t*.96:t*1.04-.04}); if(!alive) return; sfx('drum_hit',{vol:.5}); show() })();
   const loop=n=>{ if(!alive) return; const dt=Math.min(.05,(n-last)/1000); last=n; if(!document.hidden){ fig.tick(dt); W?.tick(dt) } requestAnimationFrame(loop) }; requestAnimationFrame(loop);
   return {el,get done(){ return done },remove(){ alive=false; W?.destroy?.(); el.remove() }} }

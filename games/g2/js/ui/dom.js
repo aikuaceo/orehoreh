@@ -22,11 +22,12 @@ export function h(spec, attrs, ...kids){
 }
 
 // 단추: 닿는 즉시 눌린 모양과 소리, 뗄 때 실행. 목록을 끌어 넘기는 중이면 실행하지 않는다.
+let fresh=0; /* 묻는 창이 막 떴을 때: 그보다 먼저, 또는 뜬 지 0.3초 안에 닿은 손가락은 받지 않는다. 빨리 두 번 누르거나 화면이 잠깐 멎은 사이에 누른 것이, 보지도 못한 물음에 답하지 않게 */
 export function press(el, fn, {sfx='ui_tap', hold=false}={}){
   el.addEventListener('pointerdown', e=>{ if(e.button) return; audio.init(); if(el.classList.contains('off')){ audio.sfx('ui_deny'); return } el.classList.add('down'); if(sfx&&!hold) audio.sfx(sfx); });
   const up=()=>el.classList.remove('down');
   for(const n of ['pointerup','pointercancel','pointerleave']) el.addEventListener(n,up);
-  el.addEventListener('click', e=>{ if(el.classList.contains('off')&&!el.dataset.offClick) return; fn(e) });
+  el.addEventListener('click', e=>{ if(el.classList.contains('off')&&!el.dataset.offClick||e.timeStamp<fresh&&performance.now()<fresh+3000) return; fn(e) });
   return el;
 }
 export const button = (spec, attrs, fn, opt, ...kids) => press(h('button'+spec, {type:'button',...attrs}, ...kids), fn, opt);
@@ -62,5 +63,5 @@ let toastEl; export function toast(text, {ms=1900, kind=''}={}){ const root=$('#
 // 물어보기 창(브라우저의 confirm 은 게시 환경에서 막힌다). ask({title,text,ok,no}) → true|false
 export function ask({title, text, ok='확인', no='취소', danger=false, body}){
   return new Promise(res=>{ const close=v=>{ audio.sfx(v?'ui_confirm':'ui_back'); back.classList.add('out'); setTimeout(()=>back.remove(),180); res(v) };
-    const back=h('div.sheet-back',h('div.sheet.plate',h('h3',title),text&&h('p',{html:markText(text)}),body,h('div.row',no&&button('.btn.ghost',{},()=>close(false),{sfx:null},no),button('.btn'+(danger?'.danger':''),{},()=>close(true),{sfx:null},ok)))); back._esc=()=>close(!no); $('#over').append(back); audio.sfx('ui_open') });
+    const back=h('div.sheet-back',h('div.sheet.plate',h('h3',title),text&&h('p',{html:markText(text)}),body,h('div.row',no&&button('.btn.ghost',{},()=>close(false),{sfx:null},no),button('.btn'+(danger?'.danger':''),{},()=>close(true),{sfx:null},ok)))); back._esc=()=>close(!no); $('#over').append(back); fresh=performance.now()+300; audio.sfx('ui_open') });
 }

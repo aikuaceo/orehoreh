@@ -469,21 +469,27 @@ part_deaths() {
 
 # 위가 덮인 동안, 그리고 적자마자 꺼졌을 때: cover <g>
 #   <g>-cover   알림 센터나 제어 센터가 위를 덮은 동안 싸움이 서 있고, 벗겨져도 멈춤 창에서 기다리다가, '이어서'를 누르면 이어지는가(App/bridge.js 의 ⑥). 시험기에서는 알림 센터를 내릴 길이 없다. 그래서 아이폰이 그때 앱에 하는 말(앞에서 물러남, 앞에 있음)을 시험용 앱이 스스로 되풀이한다
+#   <g>-rest    그 멈춤 창이 떠 있는 동안 뒤의 싸움터를 거의 그리지 않는가(열). 방어선은 1초에 다섯 장, 나머지 둘은 한 장도 그리지 않는다
 #   <g>-saved   저장을 적은 바로 그 순간에 앱이 죽어도 다시 켜면 남아 있는가. 이긴 직후에 앱을 밀어 닫는 것보다 더 모진 일이다. 웹 화면의 기록만 믿으면 가끔 사라진다(0.5초쯤 모았다가 적는다)
 #   <g>-mirror  웹 화면의 기록을 통째로 지워도, 앱 쪽에 적어 둔 것(App/Kept.swift)으로 되살아나는가
 CLOCK='(function(){var s=window.__game.state||{},b=s.battle&&typeof s.battle==="object"?s.battle:s.field&&typeof s.field==="object"?s.field:s,go=[].filter.call(document.querySelectorAll("button"),function(e){return /이어서|이어 하기|이어하기/.test(e.textContent)&&e.getBoundingClientRect().width>0})[0];'
 clock() { ask "${CLOCK}return \"t=\"+Number(b.t||0).toFixed(2)+\" hidden=\"+document.hidden+\" window=\"+!!go})()" 30 && fresh | grep -F '시킨 일의 답: ' | tail -1 | sed 's/.*시킨 일의 답: //'; }      # 싸움의 시계, 게임이 가려진 줄 아는지, 멈춤 창이 떠 있는지
 press() { ask "${CLOCK}if(!go)return \"none\";var r=go.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,pointerId:7,pointerType:\"touch\",isPrimary:true,button:0,clientX:r.x+r.width/2,clientY:r.y+r.height/2};go.dispatchEvent(new PointerEvent(\"pointerdown\",o));setTimeout(function(){go.dispatchEvent(new PointerEvent(\"pointerup\",o));go.click()},150);return \"pressed\"})()" 30 && said pressed; }
+# 그래픽 칩에 그리라고 시킨 적이 있는 장만 센다. count 로 세기 시작하고, rate 로 그때부터 1초에 몇 장이었는지 읽는다
+count() { ask '(function(){var C=window.__drawn={n:0,on:0,t:performance.now()},P=WebGL2RenderingContext.prototype;["drawArrays","drawElements","drawArraysInstanced","drawElementsInstanced"].forEach(function(k){var o=P[k];P[k]=function(){if(!C.on){C.on=1;C.n++;setTimeout(function(){C.on=0},0)}return o.apply(this,arguments)}});return "counting"})()' 30; }
+rate() { ask '(function(){var C=window.__drawn;return "drawn="+(C.n/(performance.now()-C.t)*1000).toFixed(1)})()' 30 && fresh | grep -F '시킨 일의 답: drawn=' | tail -1 | sed 's/.*drawn=//' | grep -oE '^[0-9.]+'; }
 bared() { tail -n +"$(($1 + 1))" "$LOG" | grep -qF '앞에 있음'; }
 dead() { ! lives "$1"; }
 part_cover() {
-  local g="$1" to a b c d m s p n; case "$g" in g1) to=battle:chuncheon ;; g2) to=mission:chuncheon ;; *) to=field:chuncheon ;; esac
+  local g="$1" to a b c d m s p n r k; case "$g" in g1) to=battle:chuncheon ;; g2) to=mission:chuncheon ;; *) to=field:chuncheon ;; esac
   quit; BID="$ID.$g.test"; calm 60; within 660
   if ! { launch "53-$g-cover" '' && titled "$g/index.html" && fight "$g" "$to"; }; then shot "53-$g-cover" 1; note "$g-cover" FAIL "싸움이 열리지 않아 해 보지 못함: $(probe)"; return; fi
   ask 'document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));"touched"' 30
   give '#cover 24'; m="$MARK"
   if seen '덮인 동안 게임을 세움' 15; then
     sleep 2; a=$(clock); sleep 5; b=$(clock); shot "53-$g-covered" 1; till 60 bared "$m"; sleep 2; c=$(clock); sleep 3; d=$(clock); s="덮인 동안 ${a} → ${b}, 벗겨진 뒤 ${c} → ${d}"
+    count; sleep 5; r=$(rate); case "$g" in g1) k=8 ;; *) k=1 ;; esac
+    if [ -z "$r" ]; then note "$g-rest" LOOK "그린 장수를 세지 못함: $(tell '시킨 일의 답')"; elif awk "BEGIN {exit !($r <= $k)}"; then note "$g-rest" PASS "멈춤 창이 떠 있는 동안 1초에 ${r}장만 그림(${k}장까지)"; else note "$g-rest" FAIL "멈춤 창 뒤에서 1초에 ${r}장을 그림(${k}장까지여야 함)"; fi
     case "$a" in *'hidden=true window=true') ;; *) a=bad ;; esac
     if [ "$a" = "$b" ] && [ "${a/hidden=true/hidden=false}" = "$c" ] && [ "$c" = "$d" ] && press && till 90 fights "$g"; then note "$g-cover" PASS "위가 덮인 동안 싸움이 서 있고, 벗겨져도 멈춤 창에서 기다리다가, 누르니 이어짐(53-$g-covered). $s"
     else shot "53-$g-uncovered" 1; note "$g-cover" FAIL "$s. 그 뒤: $(tell '시킨 일의 답') $(probe 300)"; fi

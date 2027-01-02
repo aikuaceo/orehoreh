@@ -23,7 +23,7 @@ export const app = {
   stage, el, save: new Profile(), art: new Art(null), camp: null, cur: null, q: Q, audio, busy: false,
   // 자동 품질: 그리는 크기는 2배(너비 2400점)에서 멈추니 화면 배율이 높다고 낮추지 않는다. 아이폰은 코어 수를 낮춰 알려 주므로 보지 않는다.
   // 느린 기기는 전투가 스스로 가볍게 하고(battle.js tune), 그 값을 이번에 켜 둔 동안 다음 전투도 쓴다(tuned).
-  get autoQ() { return (Q.get('q') || this.save.cfg.quality) === 'auto'; }, tuned: null,
+  get autoQ() { return (Q.get('q') || this.save.cfg.quality) === 'auto'; }, get tuned() { return this.save.session.tuned || null; }, set tuned(v) { this.save.session.tuned = v; },      // 여덟 판마다 화면을 새로 열어도 잇는다(pace.carry)
   get quality() { if (!this.autoQ) return Q.get('q') || this.save.cfg.quality; const n = navigator, ios = /iPhone|iPad|iPod/.test(n.userAgent) || n.platform === 'MacIntel' && n.maxTouchPoints > 1; return !ios && ((n.hardwareConcurrency || 4) < 4 || (n.deviceMemory || 4) < 3) ? 'low' : 'high'; },
   get dpr() { const low = this.quality === 'low'; return pace.dpr(stage.w, stage.h, Math.min(low ? 1.25 : 2, Math.max(1, 2400 / stage.w)), low ? 1.1e6 : undefined) * pace.k; },      // 큰 화면(펴는 전화기)에서도 화소가 상한을 넘지 않고, 뜨거우면 pace.k 가 줄인다
   applySettings() { const c = this.save.cfg; pace.saver(!!c.saver); el.style.setProperty('--t', c.text || 1); el.classList.toggle('mark', !!c.mark); },

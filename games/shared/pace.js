@@ -26,7 +26,7 @@ let live = null;
 function pump(t) {
   armed = false; const d = t - tPrev; tPrev = t; if (d > 2 && d < 60) { gaps.push(d); if (gaps.length > 40) gaps.shift() }
   if (Q.size === 0) return; const r = target / hz; acc += r > .92 ? 1 : r;
-  if (acc < .999) { armed = true; raf0(pump); return }                                   // 이번 번은 쉰다
+  if (acc < .999 && t - tDraw < 920 / target) { armed = true; raf0(pump); return }       // 이번 번은 쉰다. 앞 장이 오래 걸려 이미 때가 된 것은 쉬지 않고 그린다: 120번 바뀌는 화면에서 17.5ms 걸리는 장이 25ms 로 밀려(57장 → 40장) 게임이 해상도까지 깎았다
   acc = Math.min(1, acc - 1); if (acc < 0) acc = 0;
   if (tDraw && t - tDraw < 1000) { frames++; if (t - tDraw > worst) worst = t - tDraw } tDraw = t;
   live = Q; Q = new Map(); for (const [i, cb] of live) if (live.has(i)) { live.delete(i); try { cb(t) } catch (e) { (W.reportError || console.error)(e) } } live = null;

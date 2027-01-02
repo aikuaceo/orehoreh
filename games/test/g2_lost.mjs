@@ -1,0 +1,15 @@
+// 저격수(2안)의 '물러났습니다' 창: 떠 있는 동안 뒤의 싸움터를 그리지 않고(전화기가 뜨거워지지 않게), 세 단추가 모두 제 일을 하는가
+//   node test/pub.mjs <묶은 g2 폴더> --size 844x390 --dpr 1 --touch --query "q=low&seed=1&notut=1&mute=1" --time 150 --do test/g2_lost.mjs      (1분쯤)
+export default async ({page, sleep, log}) => {
+  let bad = 0; const must = (ok, what, more = '') => { if (!ok) bad++; log(ok ? '좋음  ' : '!! 안 됨  ', what, more) }, ev = f => page.evaluate(f).catch(() => null), until = async (f, n = 300) => { for (let i = 0; i < n; i++) { if (await ev(f)) return true; await sleep(150) } return false };
+  await page.evaluate(() => { const C = window.__c = {n: 0}; for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { C.n++; if (!window.__nodraw) return o.apply(this, a) } } window.__nodraw = true });      // 그래픽 칩이 없는 셈틀에서도 빨리 끝나게 진짜 그리기는 끄고 부른 수만 센다
+  const M = '__game.ctx.screen.m()', sheet = `/물러났/.test(document.querySelector('#over h3')?.textContent||'')`, press = re => page.evaluate(re => { const b = [...document.querySelectorAll('#over button')].find(b => new RegExp(re).test(b.textContent)); b.click(); return 1 }, re), calls = async s => { const a = await ev('__c.n'); await sleep(s * 1000); return Math.round((await ev('__c.n') - a) / s) };
+  const lose = async () => { await ev('__game.lose(),1'); return await until(sheet) };
+  await ev(`__game.goto('mission:chuncheon'),1`); await until(`__game.state.screen==='mission'&&!!${M}`); await sleep(900); await ev(`${M}.skipIntro?.(),1`); await until(`${M}.fightT>2`); const play = await calls(2);
+  must(await lose(), '지면 창이 뜬다'); await sleep(3400); const rest = await calls(3); must(play > 100 && rest === 0, `창 뒤에서는 그리지 않는다 (1초에 그리라고 시킨 수 ${play} → ${rest})`);
+  const a0 = await ev('__c.n'); await page.setViewportSize({width: 752, height: 788}); await sleep(1200); const a1 = await ev('__c.n'), still = await calls(1.5); must(a1 > a0 && still === 0, '창이 떠 있는 동안 전화기를 펴면 한 번만 다시 그린다', `${a1 - a0}, ${still}`); await page.setViewportSize({width: 844, height: 390}); await sleep(800);
+  await press('20초'); must(await until(`!(${sheet})&&!${M}.paused`), `'20초 앞에서 다시': 창이 닫힌다`); const t = await ev(`${M}.t`); await sleep(1500); must(await ev(`${M}.t`) > t + .5 && await calls(1.5) > 100, '싸움이 이어지고 다시 그린다');
+  must(await lose(), '또 지면 또 뜬다'); await sleep(3400); await press('처음부터'); must(await until(`!(${sheet})&&!${M}.paused`), `'처음부터 다시': 창이 닫힌다`); await sleep(1500); const f = await ev(`${M}.fightT`), c = await calls(1.5); must(f < 12 && c > 100, '처음부터 다시 싸운다', `싸운 시간 ${f?.toFixed?.(1)}`);
+  await until(`${M}.fightT>1`); must(await lose(), '또 지면 또 뜬다'); await sleep(3400); await press('마치기'); must(await until(`__game.state.screen==='result'`), `'여기서 마치기': 결과 화면으로`); must(await ev('Object.keys(__pace.slips).length') === 0, '넘긴 잘못 없음');
+  log(bad ? `안 된 것 ${bad}` : '모두 됨'); if (bad) throw Error('안 된 것이 있음');
+};

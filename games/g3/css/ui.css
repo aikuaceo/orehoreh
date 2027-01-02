@@ -385,7 +385,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .tl-b{display:flex;gap:calc(12*var(--u));opacity:0;transform:translateY(calc(6*var(--u)));transition:.5s .55s}
 .tl-s{display:flex;gap:calc(22*var(--u));margin-top:calc(2*var(--u));opacity:0;transition:.5s .8s}
 .tl.on .tl-b,.tl.on .tl-s{opacity:1;transform:none}
-.tl:not(.on) .tl-b,.tl:not(.on) .tl-s{pointer-events:none}
+.tl:not(.on) .hit{pointer-events:none}
 .tl-s button{height:calc(40*var(--u));display:flex;align-items:center;gap:calc(5*var(--u));font:400 calc(14*var(--t))/1 var(--ft);color:#2a231b;padding:0 calc(6*var(--u))}
 .b1.big{min-height:calc(42*var(--u));min-width:calc(128*var(--u));font-size:calc(19*var(--t));padding:0 calc(24*var(--u))}
 .tl-n{position:absolute;left:0;right:0;bottom:calc(5*var(--u));text-align:center;font:400 calc(9.6*var(--t))/1.3 var(--fb);color:#efe4cc;text-shadow:0 0 calc(2*var(--u)) rgba(0,0,0,.6);opacity:.9}
@@ -756,7 +756,7 @@ h1,h2,h3{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .rs-l .real small{display:block;font:400 calc(13*var(--t))/1.3 var(--ft);color:var(--red);letter-spacing:.04em}
 .rs-l .real p{font:400 calc(14*var(--t))/1.5 var(--fb);color:#2a211a;word-break:keep-all;text-wrap:balance}
 .told .real{opacity:1;transform:none}
-.rs-go{position:absolute;right:max(2.4%,calc(var(--sr) + calc(10*var(--u))));bottom:calc(20*var(--u));opacity:0;transform:translateY(calc(6*var(--u)));pointer-events:none;transition:opacity .35s,transform .35s}.rs-go.on{opacity:1;transform:none;pointer-events:auto}.rs-go .b1{min-width:calc(164*var(--u))}
+.rs-go{position:absolute;right:max(2.4%,calc(var(--sr) + calc(10*var(--u))));bottom:calc(20*var(--u));opacity:0;transform:translateY(calc(6*var(--u)));pointer-events:none;transition:opacity .35s,transform .35s}.rs-go.on{opacity:1;transform:none;pointer-events:auto}.rs-go:not(.on) .hit{pointer-events:none}/* 아직 보이지 않는 '이날의 기록'이 눌리면, 싸우던 손이 그날의 결과를 읽기도 전에 넘겨 버린다 */.rs-go .b1{min-width:calc(164*var(--u))}
 .solo .rs-l{padding-top:calc(26*var(--u))}.solo .walk{left:3%;right:30%}
 .walk{position:absolute;left:5%;right:5%;bottom:calc(26*var(--u));height:calc(62*var(--u));pointer-events:none}
 .pp:where(:not(.rec *)){position:absolute;bottom:calc(var(--h)*calc(9*var(--u)));width:calc(56*var(--u));height:calc(56*var(--u));margin-left:calc(-28*var(--u));background-repeat:no-repeat;opacity:0;transform:translateX(calc(-160*var(--u)))}

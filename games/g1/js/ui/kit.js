@@ -33,14 +33,16 @@ export function setStyle(el, k, v) { if (el['_s' + k] !== v) { el['_s' + k] = v;
 export function setBar(i, f) { f = Math.round(clamp(f, 0, 1) * 200) / 200; if (i._f !== f) { i._f = f; i.style.transform = `scaleX(${f})`; } }
 
 // 누르기: 눌림 모양과 소리, 끌고 난 뒤의 헛누름 막기
-let swallow = 0;
+let swallow = 0, fresh = 0;
 export const swallowTap = () => { swallow = performance.now() + 120; };
+// 묻는 창이 막 떴을 때: 그보다 먼저, 또는 뜬 지 0.3초 안에 닿은 손가락은 받지 않는다. 빨리 두 번 누르거나 화면이 잠깐 멎은 사이에 누른 것이, 보지도 못한 물음에 답하지 않게
+const freshAsk = () => { fresh = performance.now() + 300; };
 export function tap(el, fn, {sfx = 'ui_tap', hold, vol = .7} = {}) {
   let timer = 0, held = false;
   const up = () => { el.classList.remove('down'); clearTimeout(timer); };
   el.addEventListener('pointerdown', e => { if (e.button > 0) return; held = false; el.classList.add('down'); if (hold) timer = setTimeout(() => { held = true; up(); hold(e); }, 420); });
   for (const t of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(t, up);
-  el.addEventListener('click', e => { e.stopPropagation(); up(); if (held || performance.now() < swallow) return; audio.init(); if (el.classList.contains('off')) { audio.sfx('ui_deny'); if (el._why) toast(el._why); return; } if (sfx) audio.sfx(sfx, {vol}); fn(e); });
+  el.addEventListener('click', e => { e.stopPropagation(); up(); if (held || performance.now() < swallow || e.timeStamp < fresh && performance.now() < fresh + 3000) return; audio.init(); if (el.classList.contains('off')) { audio.sfx('ui_deny'); if (el._why) toast(el._why); return; } if (sfx) audio.sfx(sfx, {vol}); fn(e); });
   return el;
 }
 export function btn(label, kind, fn, opt = {}) {           // btn('출격','red big',fn,{icon,sfx,aria})
@@ -84,7 +86,7 @@ export function modal(build, {cls = 'pn-canvas', dismiss = true, esc} = {}) {
   const v = h('div.veil'), m = h('div.modal.' + cls.split(' ').join('.')); const close = () => { v.remove(); m._closed?.(); }; add(m, build(close)); v.append(m); layer.append(v); stack.push({v, m, esc: esc || (dismiss ? () => { audio.sfx('ui_back'); close(); } : null)});
   v.addEventListener('pointerdown', e => e.stopPropagation()); v.addEventListener('click', e => { if (e.target === v && dismiss) { audio.sfx('ui_back'); close(); } }); audio.sfx('ui_open', {vol: .6}); return {close, el: m};
 }
-export const confirmBox = (title, text, yes, no = '아니요') => new Promise(ok => { const M = modal(close => [h('div.h2', {style: {fontSize: U(18), marginBottom: U(6)}}, title), h('div', {style: {maxWidth: U(330), lineHeight: 1.55, textWrap: 'pretty'}}, text), h('div.row', {style: {gap: U(8), justifyContent: 'flex-end', marginTop: U(12)}}, btn(no, 'steel', () => { close(); ok(false); }, {sfx: 'ui_back'}), btn(yes, 'red', () => { close(); ok(true); }, {sfx: 'ui_confirm'}))], {dismiss: false, esc: () => { audio.sfx('ui_back'); M.close(); ok(false); }}); M.el.style.padding = U(8); });
+export const confirmBox = (title, text, yes, no = '아니요') => new Promise(ok => { const M = modal(close => [h('div.h2', {style: {fontSize: U(18), marginBottom: U(6)}}, title), h('div', {style: {maxWidth: U(330), lineHeight: 1.55, textWrap: 'pretty'}}, text), h('div.row', {style: {gap: U(8), justifyContent: 'flex-end', marginTop: U(12)}}, btn(no, 'steel', () => { close(); ok(false); }, {sfx: 'ui_back'}), btn(yes, 'red', () => { close(); ok(true); }, {sfx: 'ui_confirm'}))], {dismiss: false, esc: () => { audio.sfx('ui_back'); M.close(); ok(false); }}); M.el.style.padding = U(8); freshAsk(); });
 
 // 타자기 글: el 에 한 글자씩. skip() 하면 한꺼번에 보인다. marks: [['초록 막대', 'mg'], …] 그 말만 따로 꾸민다(차례대로)
 export function typer(el, text, {cps = 34, sound = 'typewriter', done, marks = []} = {}) {

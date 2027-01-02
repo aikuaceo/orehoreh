@@ -46,17 +46,17 @@ export async function createBattle(opts) {
   function update(dt) {
     if (dead) return; const sdt = paused || v.lost /* 그래픽이 끊겨 싸움터가 보이지 않는 동안 */ ? 0 : dt * (w.phase === 'fight' ? state.speed : 1); if (sdt > 0) { acc += sdt; let n = 0; const t0 = performance.now(); while (acc >= DT && n < 14) { acc -= DT; n++; try { w.step(); Qt?.step(); } catch (e) { pace.slip('전투', e); } } if (n >= 14) acc = 0; if (n) { simMs += ((performance.now() - t0) / n - simMs) * .1; } if (w.over && w.endT > 2.4 && !ended) { ended = true; sync(); emit('end', result()); } } cam.update(dt); sync(); pump(); drawnDt = sdt; realDt = dt; snd.frame(v, !paused && w.phase === 'fight');
   }
-  let drawnDt = 0, realDt = 0;
+  let drawnDt = 0, realDt = 0, rest = false, drew = 0, seen = 0;      // rest: 멈춤 창이 떠 있는 동안. 시계가 서 있으므로 1초에 다섯 장만 그린다(열)
   function render() { if (dead) return; const t0 = performance.now(); v.foc = focusOf(); v.box = box; v.draw(Math.min(1, acc / DT), drawnDt, realDt || .016); drawnDt = 0; realDt = 0; drawMs += (performance.now() - t0 - drawMs) * .1; }
   const focusOf = () => { for (const g of w.groups) if (g.side === 0 && g.focus && g.focus.live && !g.ally) return g.focus; return null; };
   // 셈이 틀려도 그림은 이어 그린다: 화면이 멎은 채로 두지 않는다
-  function loop(t) { if (dead) return; raf = requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (document.hidden) return; times.push(t); while (times.length && t - times[0] > 1000) times.shift(); fps = times.length; try { update(dt); } catch (e) { pace.slip('한 장', e); } try { render(); } catch (e) { pace.slip('그리기', e); } tune(dt); }
+  function loop(t) { if (dead) return; raf = requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (document.hidden || rest && t - drew < 190) return; drew = t; times.push(t); while (times.length && t - times[0] > 1000) times.shift(); fps = times.length; try { update(dt); } catch (e) { pace.slip('한 장', e); } try { render(); } catch (e) { pace.slip('그리기', e); } if (!rest) tune(dt); }
   // 느리면 해상도를 조금씩 낮추고, 여유가 있으면 되돌린다. 절전 상태의 전화기는 1초에 30장으로 묶이는데 그것은 느린 것이 아니다:
   // 세 번 낮춰도 똑같이 33ms 면 처음 크기로 되돌리고 목표를 30장으로 바꾼다. 한 번 버거웠던 크기(cap) 위로는 한동안 올리지 않는다(시험 art/g1lead/pace.mjs)
   let half = !!st.tuned?.half, tries = 0, from = null, cap = 1, calm = 0;
   function tune(dt) {
-    if (st.autoScale === false || navigator.webdriver || dt <= 0 || state.t < 2) return; const rs0 = v.rs, q0 = v.depQ, h0 = half, lim = ft > .045 ? .6 : 1.4, goal = half || pace.target < 45 ? .0333 : .0167; ft = ft ? ft + (dt - ft) * .05 : dt;
-    if (half && ft < .026) half = false; if (ft > goal * (half ? 1.25 : 1.4)) { slow += dt; quick = 0; } else if (ft < goal * 1.065) { quick += dt; slow = Math.max(0, slow - dt); if (!half) tries = 0; } else slow = quick = 0;
+    if (st.autoScale === false || navigator.webdriver || dt <= 0 || (seen += dt) < 2 || state.t < 2 && state.phase === 'fight' /* 싸움 앞의 이야기에서도 낮춘다 */) return; const rs0 = v.rs, q0 = v.depQ, h0 = half, lim = ft > .045 ? .6 : 1.4, goal = half || pace.target < 45 ? .0333 : .0167; ft = ft ? ft + (dt - ft) * .05 : dt;
+    if (half && ft < .026) half = false; if (ft > goal * (half ? 1.25 : 1.4)) { slow += dt; quick = 0; } else if (ft < goal * 1.065) { if (state.t >= 2) quick += dt /* 이야기는 싸움보다 가볍다: 거기서는 낮추기만 하고 올리지 않는다 */; slow = Math.max(0, slow - dt); if (!half) tries = 0; } else slow = quick = 0;
     if (slow > lim) { slow = 0; if (half || Math.abs(ft - .0333) > .0014) tries = 0; else { if (!tries) from = {q: v.depQ, rs: v.rs, cap}; tries++; }
       if (tries > 3) { half = true; tries = 0; if (v.depQ !== from.q) v.setDepth(undefined, from.q); v.rs = from.rs; cap = from.cap; v.resize(); } else if (!v.depEase() /* depth */ && v.rs > .56) { cap = Math.max(.55, v.rs * .97); calm = 0; v.rs = Math.max(.55, v.rs * .85); v.resize(); }
     } else if (quick > 9 && v.rs < cap - .01) { v.rs = Math.min(cap, v.rs * 1.12); v.resize(); quick = 0; } else if (quick && (calm += dt) > 100) { calm = 0; cap = Math.min(1, cap * 1.12); } if (v.rs !== rs0 || v.depQ !== q0 || half !== h0) opts.onTune?.({q: v.depQ, rs: v.rs, half});
@@ -78,7 +78,7 @@ export async function createBattle(opts) {
 
   const api = {
     state, on, world: w, view: v, cam, stage, map: state.map,
-    start() { w.start(); cam.gt = 0; cam.aim(); sync(); }, pause(x) { paused = !!x; state.paused = paused; if (paused) snd.frame(v, false); }, resize() { v.resize(); cam.bound(); }, update, render,
+    start() { w.start(); cam.gt = 0; cam.aim(); sync(); }, pause(x, r) { paused = !!x; rest = paused && !!r; state.paused = paused; if (paused) snd.frame(v, false); }, resize() { drew = 0 /* 크기가 바뀌면 그림이 지워진다: 멈춤 창 뒤에서도 곧바로 다시 그린다 */; v.resize(); cam.bound(); }, update, render,
     destroy() { if (dead) return; dead = true; cancelAnimationFrame(raf); snd.stop(); for (const [n, f] of EV) canvas.removeEventListener(n, f); v.dispose(); subs.clear(); },
     tapAt(px, py) { return tap(px, py, 0); }, suggest(id) { const l = w.leaders.find(l => l.skill?.id === id && l.u.live); return l ? autoPos(w, id, l.u) : null; }, focusUnit(uid) { const u = byUid.get(uid); if (u && u.uid === uid && u.st !== S.GONE) cam.to(u.x, u.y); },
     setMode(m, sq) { w.setMode(sq === undefined ? null : [w.squads[sq].g], m === 'attack' ? 'attack' : 'defend'); sync(); }, setFormation(f) { w.setFormation(f); state.formation = f; }, formations: ['line', 'wedge', 'column', 'loose', 'circle'],

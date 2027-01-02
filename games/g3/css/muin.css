@@ -15,7 +15,7 @@
 .mtl-b{display:flex;gap:calc(9*var(--u));opacity:0;transform:translateY(calc(6*var(--u)));transition:.5s .4s}
 /* 너비가 좁은 판(편 폴드, 아이패드): 단추 셋이 한 줄에 서면 '연무장'이 화면 밖으로 잘린다. 둘째 줄로 내린다 */.nar .mtl-b{flex-wrap:wrap;justify-content:center}
 .mtl-s{display:flex;gap:calc(14*var(--u));margin-top:calc(5*var(--u));opacity:0;transition:.5s .65s}
-.mtl.on .mtl-b,.mtl.on .mtl-s{opacity:1;transform:none}.mtl:not(.on) .mtl-b,.mtl:not(.on) .mtl-s{pointer-events:none}
+.mtl.on .mtl-b,.mtl.on .mtl-s{opacity:1;transform:none}.mtl:not(.on) .hit{pointer-events:none}
 .mtl .b1.big{min-width:calc(104*var(--u));padding:0 calc(18*var(--u));font-size:calc(18*var(--t))}
 .b1.lt{color:#1b1713;--bg:#ece2cc}.b1.dk{color:#f0e6d0;--bg:#2a323f}.b1.mtsky{color:#08131f;--bg:#9fd8ff}
 .mtl-s button{height:calc(40*var(--u));display:flex;align-items:center;gap:calc(5*var(--u));font:400 calc(14*var(--t))/1 var(--ft);color:#e4dcc8;padding:0 calc(7*var(--u));text-shadow:0 calc(1*var(--u)) calc(2*var(--u)) #000}

@@ -7,6 +7,6 @@ export function isLow(){ const q=profile.settings.quality; return q==='low'||(q=
 // 임무에서 쓸 품질. '자동'이면 약한 전화기는 가볍게, 오래된 컴퓨터와 앞 임무에서 해상도를 크게 낮춰야 했던 기기는 가운데(mid: 다듬기 2, 그림자 1536)로 연다
 export const quality=()=>{ const q=profile.settings.quality; return q!=='auto'?q:WEAK?'low':SLIGHT||(profile.perf?.s||1)<.66?'mid':'high' };
 // 앞 임무가 끝날 때의 해상도에서 시작한다(느린 기기가 임무마다 처음 몇 초를 버벅이지 않게). 조금 올려서 시작하므로 나아졌으면 다시 오른다
-export const startScale=()=>Math.min(1,(profile.perf?.s||1)*1.06);
+export const startScale=()=>Math.min(1,(profile.perf?.s||1)*1.15 /* 임무마다 첫머리에서 한 걸음(.88)씩 깎인다: 그만큼은 되돌려 놓고 시작해야 여러 임무에 걸쳐 흐려지지 않는다 */);
 export const startHalf=()=>!!profile.perf?.half;   // 절전 상태(초당 30장)로 알려진 전화기
 export function keepScale(s,half){ if(s>0&&s<=1){ profile.perf={s:+s.toFixed(2),half:!!half}; save() } }

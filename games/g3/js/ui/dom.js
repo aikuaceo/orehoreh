@@ -26,7 +26,7 @@ export function tap(el,fn,{sound='ui_tap'}={}){ el.classList.add('hit'); el._tap
 export function tapAll(el,fn,skip='.slog'){ const on=new Set(); let at=-1e9; const off=e=>{ const was=on.delete(e.pointerId); if(!on.size) el.classList.remove('tch'); return was };
   el.addEventListener('pointerdown',e=>{ if(e.button>0||e.target.closest?.('.hit,'+skip)) return; on.add(e.pointerId); el.classList.add('tch') }); el.addEventListener('pointercancel',off);
   el.addEventListener('pointerup',e=>{ if(!off(e)||e.timeStamp-at<90) return; at=e.timeStamp; fn(e) }); return el }
-addEventListener('pointerdown',e=>{ audio.init(); const el=e.target.closest?.('.hit'); if(!el||el.disabled||!el._tap||performance.now()<quiet) return; pressed={el,id:e.pointerId}; el.classList.add('press'); audio.sfx(el.dataset.snd||el._snd) },{capture:true});
+addEventListener('pointerdown',e=>{ audio.init(); const el=e.target.closest?.('.hit'); if(!el||el.disabled||!el._tap||e.timeStamp<quiet&&performance.now()<quiet+3000 /* 손가락이 닿은 때로 본다: 화면이 멎은 사이에 누른 것도 걸러진다 */) return; pressed={el,id:e.pointerId}; el.classList.add('press'); audio.sfx(el.dataset.snd||el._snd) },{capture:true});
 addEventListener('pointerup',e=>{ const p=pressed; pressed=null; if(!p) return; p.el.classList.remove('press'); if(p.dead||p.id!==e.pointerId) return; const t=document.elementFromPoint(e.clientX,e.clientY); if(t&&(t===p.el||p.el.contains(t)||t.contains(p.el))) p.el._tap(e,p.el) },{capture:true});
 addEventListener('pointercancel',cancelPress,{capture:true});
 addEventListener('contextmenu',e=>e.preventDefault()); addEventListener('dragstart',e=>e.preventDefault());

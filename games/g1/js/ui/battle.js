@@ -19,7 +19,7 @@ export async function open(app, p) {
   let b = null, why = null; for (let k = 0; k < 2 && !b; k++) try { if (k) { const c2 = h('canvas.field'); opts.canvas.replaceWith(c2); opts.canvas = c2; opts.settings.quality = 'low'; opts.settings.depth = false; await new Promise(r => setTimeout(r, 300)); } b = await (await import('../battle.js')).createBattle(opts); } catch (e) { why = e; }
   if (!b) return failed(app, el, why);
   const info = {n: B.order, name: st0.name || B.short, objectives: st0.objectives, weather: st0.weather, night: st0.light === 'night', mode: st0.mode, clock: st0.clock, lines: st0.lines, leaderLines: st0.leaderLines}, quiet = st0.mode === 'quiet'; let hud = null, air = null, over = false, paused = false, dlg = null, player = null, guide = null, ended = false; const S = b.state;
-  const pause = (v, talk) => { paused = v; b.pause(v); audio.pause?.(v, talk ? {music: 1} : undefined); };
+  const pause = (v, talk) => { paused = v; b.pause(v, !talk); audio.pause?.(v, talk ? {music: 1} : undefined); };
   const mid = []; const fired = new Set();
   const scr = {el, battle: b, get hud() { return hud; }, get player() { return player; }, frame(dt) { if (!over) { try { hud?.update(paused ? 0 : dt * (S.speed || 1)); } catch (e) { pace.slip('눈금', e); } try { player?.frame?.(dt); guide?.frame?.(paused ? 0 : dt); air?.frame(paused ? 0 : dt); } catch (e) { pace.slip('전투 화면', e); } watch(); } },
     step(dt, draw = true) { if (player && !p.freeze) { player.step?.(dt); } if (!paused) b.update(dt); if (draw) b.render(); scr.frame(dt); }, resize() { b.resize?.(); hud?.resize(); guide?.resize(); }, hide() { if (S.phase === 'fight' && !paused && !player) menu(); },

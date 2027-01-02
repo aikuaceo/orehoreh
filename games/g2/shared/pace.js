@@ -10,7 +10,7 @@ let live = null;
 function pump(t) {
 armed = false; const d = t - tPrev; tPrev = t; if (d > 2 && d < 60) { gaps.push(d); if (gaps.length > 40) gaps.shift() }
 if (Q.size === 0) return; const r = target / hz; acc += r > .92 ? 1 : r;
-if (acc < .999) { armed = true; raf0(pump); return }
+if (acc < .999 && t - tDraw < 920 / target) { armed = true; raf0(pump); return }
 acc = Math.min(1, acc - 1); if (acc < 0) acc = 0;
 if (tDraw && t - tDraw < 1000) { frames++; if (t - tDraw > worst) worst = t - tDraw } tDraw = t;
 live = Q; Q = new Map(); for (const [i, cb] of live) if (live.has(i)) { live.delete(i); try { cb(t) } catch (e) { (W.reportError || console.error)(e) } } live = null;
