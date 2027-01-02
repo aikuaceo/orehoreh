@@ -30,6 +30,7 @@ import android.webkit.ConsoleMessage;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -41,17 +42,21 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 「지켜낸 사람들」 시험 앱. 대문과 세 게임이 모두 앱 안에 들어 있어, 설치한 뒤에는 더 받는 것이 없다.
  * 게임은 웹 화면(WebView) 안에서 돌고, 이 창은 네 가지를 맡는다.
  *   1. 앱 안의 파일을 꺼내 주기(Shelf)
  *   2. 뜨거워지지 않게: 화면을 1초 60번으로 부탁하고, 뒤로 간 앱은 완전히 멈추고, 오래 두면 화면이 꺼지게 한다
- *   3. 꺼지지 않게: 게임을 옮길 때마다 앞 게임의 화면을 통째로 버리고, 화면을 그리는 과정이 죽으면 앱은 산 채로 같은 게임을 가볍게 다시 연다
+ *   3. 꺼지지 않게: 게임을 옮길 때마다 앞 게임의 화면을 통째로 버리고, 게임이 스스로를 다시 열 때(여덟 판마다)는 그리는 과정까지 새로 띄워 메모리를 비우고, 그 과정이 죽으면 앱은 산 채로 같은 게임을 가볍게 다시 연다
  *   4. 접고 펴도 싸움이 이어지게: 화면 크기가 바뀌어도 창을 새로 만들지 않는다
  * 게임 하나만 담은 앱(build.mjs --only)도 이 창을 그대로 쓴다. 대문이 들어 있지 않으면 그 게임의 첫 화면이 대문 노릇을 한다.
  */
@@ -62,6 +67,7 @@ public final class MainActivity extends Activity {
   private final Handler ui = new Handler(Looper.getMainLooper());
   private FrameLayout frame; private WebView web; private Shelf shelf; private Phone phone; private Dialog ask;
   private String home, at; private boolean hub, front, awake, later, played; private long touched, goneAt; private int row; private volatile int gone; private volatile String engine = "";
+  private String next, carry; private final AtomicReference<String> bag = new AtomicReference<>();      // 게임이 스스로를 다시 여는 동안: 갈 주소와 새 화면에 넘길 보따리(afresh). bag 은 새 화면의 첫 글에 심길 때까지 들고 있는 것이다
 
   @Override protected void onCreate(Bundle old) {
     super.onCreate(old);
@@ -103,8 +109,9 @@ public final class MainActivity extends Activity {
   }
 
   /** 화면을 새로 열어 그 주소로 간다. 앞의 화면은 통째로 버린다(앞 게임의 그림과 소리가 남지 않는다) */
-  private void go(String url) {
-    drop(); later = false; if (awake) { awake = false; touch(); }                                      // 점검이 켜 둔 화면은 여기서 놓는다. 점검을 이어 가는 쪽이면 게임이 다시 부탁한다
+  private void go(String url) { go(url, null); }
+  private void go(String url, String carry) {
+    drop(); later = false; next = this.carry = null; ui.removeCallbacks(move); bag.set(carry); if (awake) { awake = false; touch(); }                                      // 점검이 켜 둔 화면은 여기서 놓는다. 점검을 이어 가는 쪽이면 게임이 다시 부탁한다
     at = hub || part(url).equals(shelf.home) ? url : home; turn(); WebView v;                // 게임 하나만 담은 앱에는 갈 곳이 그 게임뿐이다
     try { v = new WebView(this); } catch (RuntimeException e) { sorry("화면을 여는 부품을 찾지 못했습니다.\nPlay 스토어에서 ‘Android System WebView’와 ‘Chrome’을 업데이트한 뒤 다시 열어 주세요.", null); return; }
     web = v; v.setBackgroundColor(NIGHT); v.setOverScrollMode(View.OVER_SCROLL_NEVER); v.setHapticFeedbackEnabled(false); v.setOnLongClickListener(x -> true); v.setHorizontalScrollBarEnabled(false); v.setVerticalScrollBarEnabled(false);
@@ -117,6 +124,30 @@ public final class MainActivity extends Activity {
     frame.addView(v, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)); v.loadUrl(at); v.requestFocus();
   }
   private void drop() { WebView v = web; web = null; if (v == null) return; v.stopLoading(); v.onPause(); frame.removeView(v); v.removeJavascriptInterface("OrehPhone"); v.destroy(); }
+  /** 게임이 스스로를 다시 여는 것(여덟 판마다, 그리고 점검을 시작하거나 마칠 때). 같은 화면에서 다시 읽기만 하면 그리는 과정이 쓰던 메모리를 다 내놓지 않는다(잰 값은 README). 그래서 그 과정을 닫고 새로 띄운다.
+   *  떠나는 쪽에는 다시 읽을 때처럼 떠난다고 알리고(그때 저장하는 게임이 있다), 이어 갈 자리를 적어 둔 보따리를 받아 새 화면에 넘긴다(plant). 2초 안에 답이 없으면 그냥 연다 */
+  private void afresh(String to) {
+    WebView v = web; if (v == null) return; boolean[] left = {false};
+    ValueCallback<String> leave = r -> {
+      if (left[0]) return; left[0] = true; if (web != v) return;                                     // 그 사이에 이미 새로 열었다
+      next = to; carry = r != null && r.startsWith("{") ? r.replace("<", "\\u003C") : null; if (end(v)) ui.postDelayed(move, 3_000); else move.run();      // 닫혔다는 알림(onRenderProcessGone)이 3초 안에 오지 않으면 기다리지 않는다
+    };
+    v.evaluateJavascript(FAREWELL, leave); ui.postDelayed(() -> leave.onReceiveValue(null), 2_000);
+  }
+  /** 그리는 과정을 닫는다. 안드로이드 9까지는 그럴 방법이 없어 화면만 새로 만든다 */
+  private static boolean end(WebView v) { if (Build.VERSION.SDK_INT < 29) return false; android.webkit.WebViewRenderProcess p = v.getWebViewRenderProcess(); return p != null && p.terminate(); }
+  private final Runnable move = () -> { if (next == null) return; if (front) go(next, carry); else { drop(); later = true; } };      // 그 사이에 앱이 뒤로 갔으면 돌아올 때 연다(reopen)
+  /** 떠나는 쪽에 시키는 말. 돌려받는 것은 이번에 켠 동안만 기억하는 것(sessionStorage)이고, 이어 갈 자리가 거기 있다(shared/pace.js 의 renew) */
+  static final String FAREWELL = "(function(){try{dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}))}catch(e){}var o={},i,k;try{for(i=0;i<sessionStorage.length;i++){k=sessionStorage.key(i);o[k]=sessionStorage.getItem(k)}}catch(e){}return o})()";
+  /** 새 화면이 읽을 첫 글에 보따리를 심는다: 게임의 코드가 돌기 전에 제자리에 놓인다 */
+  private static WebResourceResponse plant(WebResourceResponse a, String bag) {
+    try (InputStream in = a.getData()) {
+      ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+      String t = new String(o.toByteArray(), StandardCharsets.UTF_8); int i = t.indexOf("<head>") + 6; if (i > 5) t = t.substring(0, i) + "<script>(function(o){try{for(var k in o)sessionStorage.setItem(k,o[k])}catch(e){}})(" + bag + ")</script>" + t.substring(i);
+      a.setData(new ByteArrayInputStream(t.getBytes(StandardCharsets.UTF_8)));
+    } catch (IOException none) { a.setData(new ByteArrayInputStream(new byte[0])); }
+    return a;
+  }
   /** 게임 대신 보여 주는 글. 누르면 할 일이 있으면 화면 어디를 눌러도 된다 */
   private void sorry(String why, Runnable tap) { TextView t = new TextView(this); t.setText(why); t.setTextColor(0xFFF4EFE2); t.setTextSize(17); t.setGravity(Gravity.CENTER); t.setPadding(60, 60, 60, 60); if (tap != null) t.setOnClickListener(v -> { frame.removeView(t); tap.run(); }); frame.addView(t); }
 
@@ -130,10 +161,13 @@ public final class MainActivity extends Activity {
   }
 
   private final class Inside extends WebViewClient {
-    @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return answer(r.getUrl()); }
+    @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { WebResourceResponse a = answer(r.getUrl()); String b = r.isForMainFrame() && a != null && a.getStatusCode() == 200 ? bag.getAndSet(null) : null; return b == null ? a : plant(a, b); }
     @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
       Uri u = r.getUrl(); String to = u.toString();
-      if (Shelf.HOST.equals(u.getHost())) { if (!r.isForMainFrame() || part(to).equals(part(at))) return false; if (hub) ui.post(() -> go(to)); return true; }   // 다른 게임으로 갈 때는 화면을 새로 연다. 게임 하나만 담은 앱은 그대로 있는다
+      if (Shelf.HOST.equals(u.getHost())) {
+        if (!r.isForMainFrame()) return false; if (!part(to).equals(part(at))) { if (hub) ui.post(() -> go(to)); return true; }                  // 다른 게임으로 갈 때는 화면을 새로 연다. 게임 하나만 담은 앱은 그대로 있는다
+        if (v != web || part(at).equals("hub")) return false; ui.post(() -> afresh(to)); return true;                                         // 게임이 스스로를 다시 열 때도(shared/pace.js 의 renew, 점검의 시작과 끝)
+      }
       if ("https".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (ActivityNotFoundException none) { say("이 링크를 열 앱이 없습니다."); }   // 기록의 출처 같은 바깥 주소는 인터넷 앱에서
       return true;
     }
@@ -142,6 +176,7 @@ public final class MainActivity extends Activity {
      *  대문이 없는 앱은 그 게임의 첫 화면을 가볍게 열고, 거기서 또 죽으면 저절로 다시 열지 않고 누르기를 기다린다: 죽고 열기를 되풀이하면 전화기만 뜨거워진다 */
     @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
       boolean mine = v == web; if (mine) web = null; frame.removeView(v); v.destroy(); if (!mine) return true;                        // 죽은 화면에는 다른 일을 시키지 않고 바로 버린다
+      if (next != null) { move.run(); return true; }                            // 우리가 닫은 것이다(afresh)
       if (!front && !d.didCrash()) { later = true; return true; }                // 뒤로 가 있는 동안 전화기가 자리를 비운 것이다: 지금 다시 열면 모자란 메모리를 또 쓴다. 앞으로 돌아올 때 품질을 낮추지 않고 연다
       gone++; long t = SystemClock.elapsedRealtime(); boolean again = goneAt > 0 && t - goneAt < 60_000; goneAt = t; row = again ? row + 1 : 1; phone.error(d.didCrash() ? "화면 과정이 오류로 죽음" : "화면 과정이 메모리 때문에 닫힘");
       if (!hub && row > 2) { at = home; sorry("게임이 자꾸 멈춥니다.\n다른 앱을 닫거나 전화기를 잠시 식힌 뒤 화면을 눌러 주세요. 다시 엽니다.\n지난 싸움까지의 기록은 그대로입니다.", () -> go(lighter(home))); return true; }
@@ -157,7 +192,7 @@ public final class MainActivity extends Activity {
   }
 
   // ── 멈추고 잇기: 앱이 뒤로 가면 그림도 셈도 소리도 모두 멈춘다
-  private void reopen() { if (later && web == null) go(first()); later = false; }
+  private void reopen() { if (later && web == null) { if (next != null) go(next, carry); else go(first()); } later = false; }
   @Override protected void onStart() { super.onStart(); reopen(); if (web != null) web.resumeTimers(); }
   @Override protected void onResume() { super.onResume(); front = true; reopen(); touch(); if (web != null) { web.resumeTimers(); if (ask == null) web.onResume(); } phone.watch(true); bars(); }
   @Override protected void onPause() { front = false; phone.watch(false); if (web != null) web.onPause(); super.onPause(); }
