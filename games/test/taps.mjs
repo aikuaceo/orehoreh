@@ -7,16 +7,21 @@ export default async ({page, sleep, log, shot}) => {
   const G = await ev(() => __game.ctx ? 'g2' : __game.P ? 'g3' : 'g1'), say = {g1: ['처음부터 다시', '다시 하기'], g2: ['처음부터 다시', '다시 하기'], g3: ['시작', '처음부터']}[G];
   const spot = (t, last) => page.evaluate(([t, last]) => { const L = [...document.querySelectorAll('button,[role=button]')].filter(b => b.textContent.trim() === t && b.getClientRects().length), b = last ? L.at(-1) : L[0]; if (!b) return null; const r = b.getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)} }, [t, last]);
   const clock = {g1: '__game.app.cur?.battle?.state?.t||0', g2: '__game.state?.t||0', g3: '0'}[G];
-  if (G !== 'g3') {
+  const ready = async () => { if (G !== 'g3') {
     // 싸움 → 멈춤 창 → '처음부터 다시' → 묻는 창
     await ev(G === 'g1' ? `__game.app.go('battle',{id:'chuncheon',skipStory:true,skipGuide:true},{wipe:false}),1` : `__game.goto('mission:chuncheon'),1`); await until(G === 'g2' ? `__game.state.screen==='mission'&&!!__game.ctx.screen.m()&&!__game.state.paused&&__game.state.t>.6` : `(${clock})>1.2`);
     await ev(G === 'g1' ? '__game.app.cur.hide(),1' : '__game.back(),1'); await until(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='${say[0]}')`); await sleep(700);
-  } else { await ev(() => { __game.rich(.4); __game.goto('title'); return 1 }); await until(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='이어하기'&&b.getClientRects().length)`); await sleep(3600) }      // 제목 글씨가 다 그려질 때까지
-  const first = await spot(say[0]);
-  const t0 = await ev(clock), ask = `(()=>{ const L=[...document.querySelectorAll('button,[role=button]')].filter(b=>b.textContent.trim()==='${say[1]}'&&b.getClientRects().length); return L.length&&/할까요|시작할까요/.test(document.body.innerText) })()`;
-  await ev(() => { window.__mark = 1; return 1 }); await press(first); let yes = null; for (let i = 0; i < 40 && !yes; i++) { yes = await spot(say[1], true); if (yes && !(await ev(ask))) yes = null }                 // 창이 뜨자마자
-  must(!!yes, `${G}: 묻는 창이 뜸`, JSON.stringify([first, yes])); await press(yes); await sleep(350); must(await ev(ask) && await ev('window.__mark===1'), `${G}: 막 뜬 물음은 그 자리를 누르고 있던 손에 답하지 않음`); await shot?.(`taps_${G}_ask`);
-  await sleep(300); await press(yes); await sleep(500); must(!(await ev(ask)), `${G}: 조금 뒤에 누르면 듣는다`); if (G !== 'g3') { const again = await until(`(${clock})<${Math.max(.5, t0)}&&(${clock})>=0`, 100); must(again, `${G}: 싸움이 처음부터 다시 열림`) }
+  } else { await ev(() => { __game.rich(.4); __game.goto('title'); return 1 }); await until(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='이어하기'&&b.getClientRects().length)`); await sleep(3600) } };      // 제목 글씨가 다 그려질 때까지
+  const ask = `(()=>{ const L=[...document.querySelectorAll('button,[role=button]')].filter(b=>b.textContent.trim()==='${say[1]}'&&b.getClientRects().length); return L.length&&/할까요|시작할까요/.test(document.body.innerText) })()`;
+  // 창이 뜨자마자 누른다. 셈틀이 바쁘면 그 '뜨자마자'가 0.3초를 넘기도 한다(그때는 게임이 듣는 것이 맞다). 그래서 창이 뜬 때와 손가락이 닿은 때를 화면 안에서 재어, 늦게 들어간 누름이면 처음부터 다시 한다
+  let first, yes, t0, age; for (let k = 0; k < 8; k++) {
+    await ready(); first = await spot(say[0]); t0 = await ev(clock);
+    await ev(`(()=>{ const A=window.__ages={}; window.__mark=1; const mo=new MutationObserver(()=>{ if(!(${ask})) return; mo.disconnect(); A.born=performance.now(); const b=[...document.querySelectorAll('button,[role=button]')].filter(b=>b.textContent.trim()==='${say[1]}'&&b.getClientRects().length).at(-1), r=b.getBoundingClientRect(); A.yes={x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)} }); mo.observe(document.body,{childList:true,subtree:true,characterData:true}); if(!window.__agesOn){ window.__agesOn=1; for(const t of ['pointerdown','pointerup']) addEventListener(t,e=>{ const A=window.__ages; if(A?.born&&!A[t]) A[t]=e.timeStamp },true) } return 1 })()`);
+    const seen = ev(`new Promise(ok=>{ let n=0; const f=()=>__ages.yes||n++>2500?ok(__ages.yes||null):setTimeout(f,4); f() })`); await press(first); yes = await seen; if (!yes) break; await press(yes); await sleep(350);
+    age = await ev(`Math.round((__ages['${G === 'g3' ? 'pointerdown' : 'pointerup'}']||1e9)-__ages.born)`); if (age < 290) break; log(`창이 뜨고 ${age}ms 뒤에야 눌려 다시 해 봄`); if (G === 'g3') { await until(`__game.state.screen!=='title'`, 30); await sleep(1200) }      // 1안·2안은 손가락을 뗀 때로, 3안은 댄 때로 센다
+  }
+  must(!!yes && age < 290, `${G}: 묻는 창이 뜸`, JSON.stringify([first, yes, age])); must(await ev(ask) && await ev('window.__mark===1'), `${G}: 막 뜬 물음은 그 자리를 누르고 있던 손에 답하지 않음`); await shot?.(`taps_${G}_ask`);
+  await sleep(300); await press(yes); must(await until(`!(${ask})`, 25), `${G}: 조금 뒤에 누르면 듣는다`); if (G !== 'g3') { const again = await until(`(${clock})<${Math.max(.5, t0)}&&(${clock})>=0`, 100); must(again, `${G}: 싸움이 처음부터 다시 열림`) }
   if (G === 'g3') {
     // 이미 지난 장을 다시 이겼을 때: 결과 창의 '다음 장으로' 자리를 두드리고 있던 손
     await ev(() => { __game.rich(.5); __game.goto('field:chuncheon'); return 1 }); await until(`!!__game.app.field&&__game.state.screen==='field'&&!__game.state.busy`); await sleep(1200); await ev(() => { __game.app.field.setRender(false); __game.win(); return 1 });
